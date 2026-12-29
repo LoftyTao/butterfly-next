@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "butterfly-openfoam"
+version = "0.1.0"
+description = "OpenFOAM Foundation v13 & ESI execution, meshing, case writing, and post-processing extension for Butterfly (Ladybug Tools)."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "AGPL-3.0-or-later"
+authors = [
+    {name = "saberhaoren"},
+]
+dependencies = [
+    "butterfly-core>=0.1.0",
+    "ladybug-core>=0.44.0",
+    "ladybug-geometry>=1.35.0",
+    "click>=8.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[project.scripts]
+butterfly-openfoam = "butterfly_openfoam.cli:openfoam"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["butterfly_openfoam*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "wsl_live: integration tests that execute real OpenFOAM v13 commands inside WSL2",
+]

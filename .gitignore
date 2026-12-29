@@ -1,0 +1,35 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Packaging & build artifacts
+*.egg-info/
+*.egg
+dist/
+build/
+pip-wheel-metadata/
+
+# Simulation runs & temporary outputs
+runs/
+*.log
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local-only agent instructions and internal docs (excluded from public repo)
+AGENTS.md
+/docs/

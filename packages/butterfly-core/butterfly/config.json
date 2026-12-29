@@ -1,0 +1,8 @@
+{
+  "default_simulation_folder": "",
+  "wsl_distro": "Ubuntu-24.04",
+  "openfoam_dialect": "foundation_v13",
+  "openfoam_version": "13",
+  "openfoam_bashrc": "/opt/openfoam13/etc/bashrc",
+  "linux_work_root": "~/OpenFOAM/butterfly_runs"
+}

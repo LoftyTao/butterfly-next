@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "butterfly-carbonfly"
+version = "0.1.0"
+description = "Carbonfly indoor CO2 dispersion, multicomponent OpenFOAM v13 CFD, 7-standard IAQ, Gagge two-node thermal comfort, and parametric LOD0 manikin extension for Butterfly (Ladybug Tools)."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "AGPL-3.0-or-later"
+authors = [
+    {name = "saberhaoren"},
+]
+dependencies = [
+    "butterfly-core>=0.1.0",
+    "butterfly-openfoam>=0.1.0",
+    "ladybug-core>=0.45.0",
+    "ladybug-geometry>=1.35.0",
+    "click>=8.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "butterfly-schema>=0.1.0",
+]
+
+[project.scripts]
+butterfly-carbonfly = "butterfly_carbonfly.cli:carbonfly"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["butterfly_carbonfly*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "wsl_live: integration tests that execute real OpenFOAM v13 multicomponentFluid solver inside WSL2",
+]

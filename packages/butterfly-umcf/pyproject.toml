@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "butterfly-umcf"
+version = "0.1.0"
+description = "Urban Microclimate Foam (OpenFOAM v13 foamRun -solver urbanMicroclimate), wind-rose comfort, and spatial UTCI extension for Butterfly (Ladybug Tools)."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "AGPL-3.0-or-later"
+authors = [
+    {name = "saberhaoren"},
+]
+dependencies = [
+    "butterfly-core>=0.1.0",
+    "butterfly-openfoam>=0.1.0",
+    "ladybug-core>=0.44.0",
+    "ladybug-geometry>=1.35.0",
+    "click>=8.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "butterfly-schema>=0.1.0",
+]
+
+[project.scripts]
+butterfly-umcf = "butterfly_umcf.cli:umcf"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["butterfly_umcf*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "wsl_live: integration tests that execute real OpenFOAM v13 urbanMicroclimate solver inside WSL2",
+]

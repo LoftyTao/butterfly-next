@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "butterfly-solvers"
+version = "0.1.0"
+description = "OpenFOAM Foundation 13 sources and isolated builder for urbanMicroclimate and bfUrbanHAM."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [
+    {name = "saberhaoren"},
+]
+
+[project.scripts]
+butterfly-solvers = "butterfly_solvers.build:main"
+
+[tool.setuptools]
+packages = ["butterfly_solvers"]
+include-package-data = false
+
+[tool.setuptools.package-data]
+butterfly_solvers = ["**/*.C", "**/*.H", "**/Make/files", "**/Make/options", "**/Allwmake"]

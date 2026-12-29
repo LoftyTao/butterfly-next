@@ -1,0 +1,12 @@
+grassCoverSourceModel.C
+landCoverModel.C
+momentumPredictor.C
+moisturePredictor.C
+solarLoadMapModel.C
+thermophysicalPredictor.C
+vegetationSourceModel.C
+vegetationSourceModelIO.C
+waterSurfaceModel.C
+urbanMicroclimate.C
+
+LIB = $(FOAM_USER_LIBBIN)/liburbanMicroclimate

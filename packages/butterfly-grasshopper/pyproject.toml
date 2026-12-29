@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "butterfly-grasshopper"
+version = "0.1.0"
+description = "Ladybug Tools Butterfly-Next Grasshopper components on the Butterfly tab, Rhino 8 IronPython/CPython CLI bridge, and .ghuser tooling."
+readme = "README.md"
+requires-python = ">=3.9"
+license = "AGPL-3.0-or-later"
+authors = [
+    {name = "saberhaoren"},
+]
+keywords = [
+    "butterfly",
+    "ladybug-tools",
+    "grasshopper",
+    "rhino",
+    "cfd",
+    "openfoam",
+    "umcf",
+    "urban-microclimate",
+]
+dependencies = [
+    "butterfly-core>=0.1.0",
+    "ladybug-core>=0.44.0",
+    "ladybug-geometry>=1.35.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "ladybug-display>=0.14.5",
+    "ladybug-rhino>=1.45.1",
+]
+
+[project.scripts]
+butterfly-grasshopper-catalog = "butterfly_grasshopper.manifest:main"
+butterfly-grasshopper-install = "butterfly_grasshopper.install:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["butterfly_grasshopper*"]
+
+[tool.setuptools.package-data]
+butterfly_grasshopper = [
+    "ICONS.md",
+    "*/src/*.py",
+    "*/icon/*.svg",
+]
