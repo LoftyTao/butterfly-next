@@ -4,7 +4,7 @@
 
 ## 职责
 
-- 通过 `NoExtraBaseModel`（`extra='forbid'`）与 `IDdBaseModel` 执行严格字段校验。
+- 通过 `extra='forbid'` 的 `NoExtraBaseModel` 与 `IDdBaseModel` 执行严格字段校验。
 - 覆盖几何、边界条件、湍流、网格、求解器、探针、结果及 `butterfly-carbonfly`、`butterfly-umcf` 扩展属性。
 - 导出 JSON Schema 与 OpenAPI 3.0.2 规范。
 - 独立于 `butterfly-core` 运行时自动发现机制。

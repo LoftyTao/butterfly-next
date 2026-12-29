@@ -1,6 +1,6 @@
-# UMCF 热湿耦合（`bfUrbanHAM`）
+# UMCF 热湿耦合
 
-[6 个 Grasshopper UMCF 教程](../../grasshopper/umcf_tutorials/README.md)与 [`plans.py`](plans.py) 共用 `butterfly.model.Model`（`.bfjson`）与 [`butterfly_umcf.ham`](../../../packages/butterfly-umcf/butterfly_umcf/ham.py) 写出器。对于多区域多孔材料热湿耦合，本项目采用移植至 OpenFOAM Foundation v13 的 `bfUrbanHAM`，并与单域 `foamRun -solver urbanMicroclimate` 统一通过 `BF UMCF Properties` → `BF Run UMCF` 及 `butterfly umcf` CLI 调用。
+[6 个 Grasshopper UMCF 教程](../../grasshopper/umcf_tutorials/README.md)与 [`plans.py`](plans.py) 共用 `butterfly.model.Model` 对应的 `.bfjson` 模型与 [`butterfly_umcf.ham`](../../../packages/butterfly-umcf/butterfly_umcf/ham.py) 写出器。对于多区域多孔材料热湿耦合，本项目采用移植至 OpenFOAM Foundation v13 的 `bfUrbanHAM`，并与单域 `foamRun -solver urbanMicroclimate` 统一通过 `BF UMCF Properties` → `BF Run UMCF` 及 `butterfly umcf` CLI 调用。
 
 ## 构建 `bfUrbanHAM`
 
@@ -17,7 +17,7 @@
 ## 目录内容
 
 - [`plans.py`](plans.py)：6 个教程的 `.bfjson` 生成脚本，输出通过 `butterfly-schema` 校验。
-- `inputs/`：建筑群案例所需的 STL 文件（`buildings_refined.stl`、`ground_refined.stl`、`trees.stl`）。
+- `inputs/`：建筑群案例所需的 STL 文件，包括 `buildings_refined.stl`、`ground_refined.stl` 与 `trees.stl`。
 
 ## CLI 运行
 
@@ -26,10 +26,10 @@ $py = ".\.venv\Scripts\python.exe"
 $work = Join-Path $env:TEMP ("ham-" + [guid]::NewGuid())
 New-Item -ItemType Directory $work | Out-Null
 
-# 生成 .bfjson（支持 --hours 1..24 与 --fine）
+# 生成 .bfjson，支持 --hours 1..24 与 --fine
 & $py examples/openfoam/umcf/plans.py streetCanyon_CFDHAM_grass "$work/model.bfjson" --hours 1
 
-# 写出、分区建网、预处理并求解（支持 --action write 或 --action prepare）
+# 写出、分区建网、预处理并求解，支持 --action write 或 --action prepare
 & $py -m butterfly umcf run-ham "$work/model.bfjson" -o "$work/case" --ui cli
 ```
 
@@ -37,4 +37,4 @@ New-Item -ItemType Directory $work | Out-Null
 
 ## 上游来源
 
-几何、材料与气象参考 [OpenFOAM-BuildingPhysics/urbanMicroclimateFoam-tutorials](https://github.com/OpenFOAM-BuildingPhysics/urbanMicroclimateFoam-tutorials/tree/1e6d81393103d2cf3d0b5658ca484d986906a591)；求解器移植基于 Aytac Kubilay 等（ETH Zurich / Empa）维护的 [urbanMicroclimateFoam](https://github.com/OpenFOAM-BuildingPhysics/urbanMicroclimateFoam/tree/5da4b3a5efce8e94cf5284a234bd83196ca3556e)。
+几何、材料与气象参考 [OpenFOAM-BuildingPhysics/urbanMicroclimateFoam-tutorials](https://github.com/OpenFOAM-BuildingPhysics/urbanMicroclimateFoam-tutorials/tree/1e6d81393103d2cf3d0b5658ca484d986906a591)；求解器移植基于 ETH Zurich / Empa 的 Aytac Kubilay 等维护的 [urbanMicroclimateFoam](https://github.com/OpenFOAM-BuildingPhysics/urbanMicroclimateFoam/tree/5da4b3a5efce8e94cf5284a234bd83196ca3556e)。

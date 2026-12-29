@@ -1,31 +1,31 @@
 # Butterfly-Next
 
-本项目面向 Ladybug Tools Core SDK、WSL2 OpenFOAM Foundation v13 与 Rhino 8 / Grasshopper，重构了 `ladybug-tools/butterfly`。我们以纯 Python `.bfjson` 领域模型与 Pydantic v2 Schema 为核心，支持 OpenFOAM Foundation v13（常规单域算例兼顾 ESI 方言）、后置 `foamPostProcess` 采样、Carbonfly 室内多组分 CO₂ 与热舒适（`multicomponentFluid`）、urbanMicroclimateFoam（UMCF）单域与多区域热湿耦合（`bfUrbanHAM` / `foamMultiRun`），以及 Honeybee-Energy / Honeybee-Radiance 数据耦合。
+本项目面向 Ladybug Tools Core SDK、WSL2 OpenFOAM Foundation v13 与 Rhino 8 / Grasshopper，重构了 `ladybug-tools/butterfly`。我们以纯 Python `.bfjson` 领域模型与 Pydantic v2 Schema 为核心，支持 OpenFOAM Foundation v13 及常规单域算例的 ESI 方言、后置 `foamPostProcess` 采样、Carbonfly `multicomponentFluid` 室内多组分 CO₂ 与热舒适、urbanMicroclimateFoam（以下简称 UMCF）单域与多区域热湿耦合 `bfUrbanHAM` / `foamMultiRun`，以及 Honeybee-Energy / Honeybee-Radiance 数据耦合。
 
-[环境配置](#环境要求与安装) · [Grasshopper 案例（38）](examples/grasshopper/README.md) · [Grasshopper 组件（70）](packages/butterfly-grasshopper/README.md) · [UMCF 热湿耦合案例](examples/openfoam/umcf/README.md) · [求解器构建](packages/butterfly-solvers/README.md)
+[环境配置](#环境要求与安装) · [Grasshopper 案例](examples/grasshopper/README.md) · [Grasshopper 组件](packages/butterfly-grasshopper/README.md) · [UMCF 热湿耦合案例](examples/openfoam/umcf/README.md) · [求解器构建](packages/butterfly-solvers/README.md)
 
 ## 架构
 
 ```mermaid
 flowchart TB
-    subgraph GH["Grasshopper 插件层（Butterfly 标签页，70 组件）"]
+    subgraph GH["Grasshopper 插件层：Butterfly 标签页 70 组件"]
         BFGH["butterfly-grasshopper<br/>10 面板 · ladybug-rhino 桥接 + CPython CLI 桥接 + .ghuser 构建"]
     end
 
-    subgraph CLI["Schema 与 CLI 层（CPython 3）"]
+    subgraph CLI["Schema 与 CLI 层：CPython 3"]
         BFSCHEMA["butterfly-schema<br/>Pydantic v2 · OpenAPI 3.0.2 · JSON Schema"]
-        BFCLI["butterfly CLI (click)<br/>info / validate / translate / openfoam / carbonfly / umcf / honeybee"]
+        BFCLI["butterfly CLI<br/>info / validate / translate / openfoam / carbonfly / umcf / honeybee"]
     end
 
-    subgraph EXT["SDK 扩展层（_extend_butterfly.py 自动发现）"]
+    subgraph EXT["SDK 扩展层：_extend_butterfly.py 自动发现"]
         BFOF["butterfly-openfoam<br/>OF13/ESI 字典读写 · WSL2 执行 · polyMesh 切片 · checkMesh · foamPostProcess"]
         BFCF["butterfly-carbonfly<br/>multicomponentFluid · P1 辐射 · LOD0 人体 · 7 套 IAQ 标准 · Gagge 双节点"]
         BFUMCF["butterfly-umcf<br/>urbanMicroclimate · bfUrbanHAM · 风玫瑰 · 室外 UTCI"]
         BFHB["butterfly-honeybee<br/>HB Model 转换 · EnergyPlus .sql · Radiance .ill/.res"]
     end
 
-    subgraph CORE["核心层（纯 Python）"]
-        BFCORE["butterfly-core (import butterfly)<br/>Model · Face/BoundarySurface · Room/Zone · WindTunnelBuilder · ProbeCloud · Comfort · IAQ"]
+    subgraph CORE["核心层：纯 Python"]
+        BFCORE["butterfly-core<br/>Model · Face/BoundarySurface · Room/Zone · WindTunnelBuilder · ProbeCloud · Comfort · IAQ"]
     end
 
     GH --> BFCORE
@@ -42,9 +42,9 @@ flowchart TB
 
 在设计上，本项目遵循以下约定：
 
-- **几何表示**：核心层与扩展层使用 `ladybug-geometry`（`Polyface3D` / `Mesh3D` / `Face3D` / `Point3D`）；Grasshopper 层通过 `ladybug-rhino` 与 Rhino 几何转换。
+- **几何表示**：核心层与扩展层使用 `ladybug-geometry` 的 `Polyface3D`、`Mesh3D`、`Face3D` 与 `Point3D`；Grasshopper 层通过 `ladybug-rhino` 与 Rhino 几何转换。
 - **后置采样**：探针与切面统一由 `foamPostProcess -func` 提取；出界或固体内点位保持 1:1 索引对齐并输出 `NaN`/`None`。
-- **网格检查**：内置 ASCII / `.gz` `polyMesh` 解析、平面切片与 `checkMesh` 失败集解析，可离线运行。
+- **网格检查**：内置 ASCII 与 `.gz` 格式 `polyMesh` 解析、平面切片与 `checkMesh` 失败集解析，可离线运行。
 - **运行时兼容**：`butterfly-core` 与 `butterfly-grasshopper` 兼容 IronPython 2.7 与 CPython 3.12；求解与校验经 CLI 桥接调用 CPython 3。
 
 ## 仓库结构
@@ -54,7 +54,7 @@ flowchart TB
 | 包目录 | 导入名 | 自动发现 | 职责 |
 | :--- | :--- | :---: | :--- |
 | [`butterfly-core`](packages/butterfly-core/README.md) | `butterfly` | 核心 | 领域模型、风洞构建、探针与结果结构、舒适度与 IAQ、`_extend_butterfly` 加载器与根 CLI |
-| [`butterfly-schema`](packages/butterfly-schema/README.md) | `butterfly_schema` | 否 | Pydantic v2 校验（`extra='forbid'`）、`.bfjson` 校验、OpenAPI 3.0.2 / JSON Schema 导出 |
+| [`butterfly-schema`](packages/butterfly-schema/README.md) | `butterfly_schema` | 否 | Pydantic v2 `extra='forbid'` 校验、`.bfjson` 校验、OpenAPI 3.0.2 / JSON Schema 导出 |
 | [`butterfly-openfoam`](packages/butterfly-openfoam/README.md) | `butterfly_openfoam` | 是 | OpenFOAM v13 / ESI 字典读写、WSL2 执行与 `ext4` 暂存、网格解析切片、`foamMultiRun`、`foamPostProcess`、TUI 监控 |
 | [`butterfly-solvers`](packages/butterfly-solvers/README.md) | `butterfly_solvers` | 否 | OF13 `urbanMicroclimate`、`bfUrbanHAM` 及配套预处理工具 C++ 源码与构建入口 |
 | [`butterfly-carbonfly`](packages/butterfly-carbonfly/README.md) | `butterfly_carbonfly` | 是 | 室内多组分 `air`+`CO2`、P1 辐射、LOD0 人体、生理与自然通风公式、7 套 IAQ 标准、Gagge 双节点热舒适 |
@@ -64,9 +64,9 @@ flowchart TB
 
 ## 环境要求与安装
 
-### 1. Python 环境（Windows `.venv`）
+### 1. Python 环境
 
-在仓库根目录执行以下命令，通过 [requirements.txt](requirements.txt) 安装 8 个本地包及固定版本依赖（CPython 3.12）：
+在仓库根目录执行以下命令，通过 [requirements.txt](requirements.txt) 安装 8 个本地包及 CPython 3.12 固定版本依赖：
 
 ```powershell
 py -3.12 -m venv .venv
@@ -79,11 +79,11 @@ py -3.12 -m venv .venv
 
 ### 2. WSL2 与 OpenFOAM Foundation v13
 
-我们在 Windows 下默认通过 WSL2 发行版 `Ubuntu-24.04` 调度 OpenFOAM Foundation v13（`/opt/openfoam13`）。常规单域算例兼容 ESI（v2406 / v2412）方言；`foamMultiRun` 与 Carbonfly 依赖 OpenFOAM Foundation v13；UMCF 另需执行步骤 5。
+我们在 Windows 下默认通过 WSL2 发行版 `Ubuntu-24.04` 调度位于 `/opt/openfoam13` 的 OpenFOAM Foundation v13。常规单域算例兼容 ESI v2406 / v2412 方言；`foamMultiRun` 与 Carbonfly 依赖 OpenFOAM Foundation v13；UMCF 另需执行步骤 5。
 
-#### 步骤 1：安装 WSL2（`Ubuntu-24.04`）
+#### 步骤 1：安装 WSL2 与 `Ubuntu-24.04`
 
-前置条件：Windows 10（Build 19041+）或 Windows 11，已启用虚拟化。在管理员 PowerShell 中执行：
+需要已启用虚拟化的 Windows 10 Build 19041+ 或 Windows 11。在管理员 PowerShell 中执行：
 
 ```powershell
 wsl --install -d Ubuntu-24.04
@@ -92,7 +92,7 @@ wsl --set-version Ubuntu-24.04 2
 wsl -d Ubuntu-24.04 -- echo ok
 ```
 
-如需限制 WSL2 资源（如出现 `ERROR_NO_SYSTEM_RESOURCES`），可编辑 `%USERPROFILE%\.wslconfig` 并执行 `wsl --shutdown`：
+如需限制 WSL2 资源以缓解 `ERROR_NO_SYSTEM_RESOURCES`，可编辑 `%USERPROFILE%\.wslconfig` 并执行 `wsl --shutdown`：
 
 ```ini
 [wsl2]
@@ -103,7 +103,7 @@ swap=8GB
 
 #### 步骤 2：安装 OpenFOAM Foundation v13
 
-在 `Ubuntu-24.04` 终端中配置官方源并安装（参见 [OpenFOAM 13 Ubuntu 安装说明](https://openfoam.org/download/13-ubuntu/)）：
+在 `Ubuntu-24.04` 终端中配置官方源并安装，参见 [OpenFOAM 13 Ubuntu 安装说明](https://openfoam.org/download/13-ubuntu/)：
 
 ```bash
 sudo mkdir -p /usr/share/keyrings
@@ -118,7 +118,7 @@ sudo apt-get install -y build-essential git python3
 
 #### 步骤 3：配置登录 Shell
 
-执行器统一以登录 Shell（`wsl -d Ubuntu-24.04 --exec bash -lc "..."`）调用 OpenFOAM。在 WSL2 中执行：
+执行器统一以登录 Shell `wsl -d Ubuntu-24.04 --exec bash -lc "..."` 调用 OpenFOAM。在 WSL2 中执行：
 
 ```bash
 echo 'source /opt/openfoam13/etc/bashrc' >> ~/.bashrc
@@ -142,7 +142,7 @@ wsl -d Ubuntu-24.04 --exec bash -lc 'echo WM_PROJECT_VERSION=$WM_PROJECT_VERSION
 
 `openfoam check-env` 正常返回值包含 `"wsl_available": true`、`"openfoam_available": true`、`"openfoam_version": "13"` 与 `"dialect": "foundation_v13"`。Grasshopper 中可用 `3 :: Serialize` 面板的 `BF Check WSL Env` 执行相同检查。
 
-#### 步骤 5：构建 UMCF 求解器（可选）
+#### 步骤 5：构建 UMCF 求解器
 
 仅使用 UMCF 扩展时需要此步骤。[butterfly-solvers](packages/butterfly-solvers/README.md) 已包含 `liburbanMicroclimate.so`、`bfUrbanHAM`、`calcLAI` 与 `solarRayTracingGen` 源码。在仓库根目录执行：
 
@@ -158,7 +158,7 @@ wsl -d Ubuntu-24.04 --exec bash -lc 'echo WM_PROJECT_VERSION=$WM_PROJECT_VERSION
 
 默认配置见 [`packages/butterfly-core/butterfly/config.json`](packages/butterfly-core/butterfly/config.json)：`wsl_distro: "Ubuntu-24.04"`、`openfoam_dialect: "foundation_v13"`、`openfoam_bashrc: "/opt/openfoam13/etc/bashrc"`、`linux_work_root: "~/OpenFOAM/butterfly_runs"`。
 
-- 非默认发行版或 ESI 路径（如 `/usr/lib/openfoam/openfoam2412/etc/bashrc`）可通过 CLI `--distro` / `--bashrc`、SDK `WSLConfig` 或 `config.json` 覆盖。
+- 非默认发行版或 ESI 路径如 `/usr/lib/openfoam/openfoam2412/etc/bashrc`，可通过 CLI `--distro` / `--bashrc`、SDK `WSLConfig` 或 `config.json` 覆盖。
 - CLI 默认启用 `--stage`，将算例复制到 WSL `ext4` 暂存目录运行后回传结果，避免 `/mnt/*` 9P I/O 损耗；调试时可用 `--no-stage`。手动清理暂存目录前确认进程已退出且结果已回传。
 
 | 报错 / 现象 | 常见原因 | 处理方式 |
@@ -178,13 +178,13 @@ wsl -d Ubuntu-24.04 --exec bash -lc 'echo WM_PROJECT_VERSION=$WM_PROJECT_VERSION
 # 确认预览输出 can_apply 为 true 后写入 NTFS Junction 与 .pth
 .\.venv\Scripts\butterfly-grasshopper-install.exe --apply
 
-# 检查组件目录元数据（可加 -o 导出 JSON）
+# 检查组件目录元数据，加 -o 可导出 JSON
 .\.venv\Scripts\butterfly-grasshopper-catalog.exe
 ```
 
-开发安装需完整的 8 包源码目录。若 `conflicts` 非空，安装器在写入前退出；详见[安装说明](packages/butterfly-grasshopper/README.md#安装与构建-ghuser)。安装用户对象前，确认 Rhino IronPython 搜索路径包含 `%USERPROFILE%\ladybug_tools\python\Lib\site-packages`。当前版本使用 Grasshopper 默认图标。
+开发安装需完整的 8 包源码目录。若 `conflicts` 非空，安装器在写入前退出，详见[安装说明](packages/butterfly-grasshopper/README.md#安装与构建-ghuser)。安装用户对象前，确认 Rhino IronPython 搜索路径包含 `%USERPROFILE%\ladybug_tools\python\Lib\site-packages`。当前版本使用 Grasshopper 默认图标。
 
-在 Rhino 8 Python 环境（ScriptEditor / GhPython）中构建并注册 70 个 `.ghuser`：
+在 Rhino 8 的 ScriptEditor 或 GhPython 环境中构建并注册 70 个 `.ghuser`：
 
 ```python
 from butterfly_grasshopper.ghuser_builder import build_all_user_objects
@@ -197,7 +197,7 @@ build_all_user_objects(register_proxies=True, clean_legacy=True)
 
 ### 室外风环境模型
 
-在仓库根目录使用 `.venv` Python 运行。代码构建 10 m × 10 m × 10 m 建筑（西风沿 +X 方向，1.5 m 高处布置 3 个测点与水平切面）并写入 `runs/`。重跑前请使用空目录。
+在仓库根目录使用 `.venv` Python 运行。代码构建 10 m × 10 m × 10 m 建筑，西风沿 +X 方向，1.5 m 高处布置 3 个测点与水平切面，结果写入 `runs/`。重跑前请使用空目录。
 
 <!-- example:wind -->
 ```python
@@ -238,7 +238,7 @@ model = Model(
 print(model.to_bfjson('./runs/urban_wind_demo'))
 ```
 
-校验模型并写出 OpenFOAM 字典（仅需 Python 环境）：
+仅需 Python 环境即可校验模型并写出 OpenFOAM 字典：
 
 <!-- example:wind-write -->
 ```powershell
@@ -248,7 +248,7 @@ print(model.to_bfjson('./runs/urban_wind_demo'))
 
 ### 网格、求解与后处理
 
-需要 WSL2 与 OpenFOAM Foundation v13。确认网格报告中 `passed` 为 `true` 后执行求解。
+以下步骤需要 WSL2 与 OpenFOAM Foundation v13。确认网格报告中 `passed` 为 `true` 后执行求解。
 
 <!-- example:wind-run -->
 ```powershell
@@ -277,7 +277,7 @@ print(model.to_bfjson('./runs/urban_wind_demo'))
 
 ### Carbonfly 通风与舒适度
 
-使用标准 OpenFOAM Foundation v13。示例教室为等温送风（500 ppm，关闭辐射模型），两个测点的 CO₂ 浓度应接近送风值：
+使用标准 OpenFOAM Foundation v13。示例教室采用 500 ppm 等温送风并关闭辐射模型，两个测点的 CO₂ 浓度应接近送风值：
 
 <!-- example:carbonfly-run -->
 ```powershell
@@ -296,9 +296,9 @@ print(model.to_bfjson('./runs/urban_wind_demo'))
 
 ## Grasshopper 插件与案例
 
-70 个组件统一置于 `Butterfly` 标签页的 10 个面板（`0 :: Create` 至 `9 :: Coupling & Comfort`），详情见[组件列表](packages/butterfly-grasshopper/README.md)。
+70 个组件统一置于 `Butterfly` 标签页的 10 个面板 `0 :: Create` 至 `9 :: Coupling & Comfort` 中，详情见[组件列表](packages/butterfly-grasshopper/README.md)。
 
-[`examples/grasshopper/`](examples/grasshopper/README.md) 包含 38 个 `.gh` 案例（综合 4、Carbonfly 13、UMCF/CHT 4、通道基准 5、经典流场 6、UMCF 教程 6）。案例仅使用原生 Grasshopper、Butterfly-Next 与 Ladybug Tools 组件，所有运行开关默认关闭。
+[`examples/grasshopper/`](examples/grasshopper/README.md) 提供 38 个 `.gh` 案例，包括综合案例 4 个、Carbonfly 13 个、UMCF/CHT 4 个、通道基准 5 个、经典流场 6 个和 UMCF 教程 6 个。案例仅使用原生 Grasshopper、Butterfly-Next 与 Ladybug Tools 组件，所有运行开关默认关闭。
 
 ## 测试与验证
 
@@ -320,15 +320,15 @@ print(model.to_bfjson('./runs/urban_wind_demo'))
 
 本项目在设计、实现或数据上参考了以下开源项目与文献：
 
-- **Ladybug Tools**：`ladybug-tools/butterfly`、`honeybee-core`、`ladybug-geometry`、`ladybug-rhino`、`ladybug-display`（Core SDK 架构与插件扩展约定）。
-- **Carbonfly**（[GitHub: `RWTH-E3D/carbonfly`](https://github.com/RWTH-E3D/carbonfly)，LGPL-3.0）：Qirui Huang、Anna Langenbeck、Jérôme Frisch、Christoph van Treeck（E3D, RWTH Aachen University）。
+- **Ladybug Tools**：`ladybug-tools/butterfly`、`honeybee-core`、`ladybug-geometry`、`ladybug-rhino`、`ladybug-display`，提供 Core SDK 架构与插件扩展约定。
+- **Carbonfly**：[GitHub: `RWTH-E3D/carbonfly`](https://github.com/RWTH-E3D/carbonfly)，LGPL-3.0；作者为 RWTH Aachen University E3D 的 Qirui Huang、Anna Langenbeck、Jérôme Frisch 与 Christoph van Treeck。
   - Huang, Q., Langenbeck, A., Frisch, J., & van Treeck, C. (2026). *Carbonfly: An open-source Grasshopper plugin for indoor CO₂ dispersion and thermal comfort CFD simulation*. SoftwareX. DOI: [`10.1016/j.softx.2026.102580`](https://doi.org/10.1016/j.softx.2026.102580).
   - Zenodo: [`10.5281/zenodo.17117827`](https://doi.org/10.5281/zenodo.17117827).
-- **`pythermalcomfort`**（[GitHub: `CenterForTheBuiltEnvironment/pythermalcomfort`](https://github.com/CenterForTheBuiltEnvironment/pythermalcomfort)，MIT，Federico Tartarini）：`butterfly-carbonfly` Gagge 双节点热舒适模型（清醒与睡眠）依据其算法实现。
+- **`pythermalcomfort`**：[GitHub: `CenterForTheBuiltEnvironment/pythermalcomfort`](https://github.com/CenterForTheBuiltEnvironment/pythermalcomfort)，MIT，Federico Tartarini。`butterfly-carbonfly` 中的 Gagge 清醒与睡眠双节点热舒适模型依据其算法实现。
   - Gagge, A. P., Fobelets, A. P., & Berglund, L. G. (1986). *A standard predictive index of human response to the thermal environment*. ASHRAE Transactions, 92(2B), 709–731.
   - Yan, S., Xiong, J., Kim, J., & de Dear, R. (2022). *Adapting the Gagge two-node model for sleeping thermal environments*. Building and Environment.
-- **OpenFOAM Foundation**：OpenFOAM v13（`foamRun`、`multicomponentFluid`、`foamMultiRun`、`foamPostProcess`、`snappyHexMesh`、`checkMesh`）。
-- **urbanMicroclimateFoam (UMCF)**：Aytac Kubilay 等（ETH Zurich / Empa），[`OpenFOAM-BuildingPhysics/urbanMicroclimateFoam`](https://github.com/OpenFOAM-BuildingPhysics/urbanMicroclimateFoam) 与 [`urbanMicroclimateFoam-tutorials`](https://github.com/OpenFOAM-BuildingPhysics/urbanMicroclimateFoam-tutorials)。
+- **OpenFOAM Foundation**：OpenFOAM v13 中的 `foamRun`、`multicomponentFluid`、`foamMultiRun`、`foamPostProcess`、`snappyHexMesh` 与 `checkMesh`。
+- **urbanMicroclimateFoam**：ETH Zurich / Empa 的 Aytac Kubilay 等维护的 [`OpenFOAM-BuildingPhysics/urbanMicroclimateFoam`](https://github.com/OpenFOAM-BuildingPhysics/urbanMicroclimateFoam) 与 [`urbanMicroclimateFoam-tutorials`](https://github.com/OpenFOAM-BuildingPhysics/urbanMicroclimateFoam-tutorials)。
 
 ## 许可证
 

@@ -1,14 +1,14 @@
 # butterfly-openfoam
 
-本包是 `butterfly-next` 的 OpenFOAM 扩展，面向 OpenFOAM Foundation v13，常规单域算例兼顾 ESI（v2406 / v2412）方言。
+本包是 `butterfly-next` 的 OpenFOAM 扩展，面向 OpenFOAM Foundation v13，常规单域算例兼顾 ESI v2406 / v2412 方言。
 
 ## 模块范围
 
-- **字典与方言**：字典 AST、读写与解析（`foamfile`）及 Foundation v13 / ESI 语法适配（`dialect`）。
-- **WSL2 执行与监控**：经登录 Shell（`wsl -d Ubuntu-24.04 -- bash -lc`）调度 OpenFOAM，支持 `ext4` 暂存（`wsl`）、算例步骤管理（`workflow`、`case_steps`）及纯 Python 残差 TUI（`tui`、`monitor`）。
-- **网格与检查**：`blockMesh`、`surfaceFeatures`、`snappyHexMesh`、`sector_mesh`（圆柱扇区网格）、`planar`（二维挤出网格）与 `checkMesh` 解析（`meshing`、`checkmesh_parser`）；纯 Python ASCII / `.gz` `polyMesh` 加载与切片（`polymesh`，可离线运行）。
-- **算例写出与 CHT**：`butterfly.Model` 算例写出器（`writer`）与 `foamMultiRun` 多区域共轭传热（`multiregion`）。
-- **后置采样**：基于 `foamPostProcess -func` 的探针、切面与流线采样及解析（`postprocess`、`postprocess_parser`），出界或固体内点位按 1:1 索引输出 `NaN`/`None`。
+- **字典与方言**：`foamfile` 提供字典 AST、读写与解析，`dialect` 负责 Foundation v13 与 ESI 语法适配。
+- **WSL2 执行与监控**：`wsl` 经登录 Shell `wsl -d Ubuntu-24.04 -- bash -lc` 调度 OpenFOAM 并支持 `ext4` 暂存；`workflow` 与 `case_steps` 管理算例步骤；`tui` 与 `monitor` 提供纯 Python 残差监控。
+- **网格与检查**：`meshing` 与 `checkmesh_parser` 覆盖 `blockMesh`、`surfaceFeatures`、`snappyHexMesh`、`sector_mesh` 圆柱扇区网格、`planar` 二维挤出网格与 `checkMesh` 解析；`polymesh` 提供可离线运行的纯 Python ASCII / `.gz` `polyMesh` 加载与切片。
+- **算例写出与 CHT**：`writer` 将 `butterfly.Model` 写出为 OpenFOAM 算例；`multiregion` 支持 `foamMultiRun` 多区域共轭传热。
+- **后置采样**：`postprocess` 与 `postprocess_parser` 基于 `foamPostProcess -func` 完成探针、切面与流线采样及解析，出界或固体内点位按 1:1 索引输出 `NaN`/`None`。
 - **扩展与 CLI**：经 `_extend_butterfly.py` 注册 `model.properties.openfoam`，提供 `butterfly openfoam` 子命令组。
 
 ## CLI

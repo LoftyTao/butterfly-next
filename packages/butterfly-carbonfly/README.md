@@ -1,17 +1,17 @@
 # butterfly-carbonfly
 
-本包是 `butterfly-next` 的室内 CFD 扩展，提供 CO₂ 多组分扩散与浮力通风（OpenFOAM Foundation v13 `foamRun -solver multicomponentFluid`）、7 套国际 IAQ 标准、纯 Python Gagge 双节点热舒适（清醒与睡眠）、生理与自然通风公式及 LOD0 人体模型。
+本包是 `butterfly-next` 的室内 CFD 扩展，提供 OpenFOAM Foundation v13 `foamRun -solver multicomponentFluid` 驱动的 CO₂ 多组分扩散与浮力通风、7 套国际 IAQ 标准、纯 Python Gagge 清醒与睡眠双节点热舒适、生理与自然通风公式及 LOD0 人体模型。
 
 ## 模块范围
 
 - **扩展注册**：由 `butterfly.extensionutil` 挂载 `model.properties.carbonfly`、`surface.properties.carbonfly`、`zone.properties.carbonfly` 与 `model.to_carbonfly_case(case_dir, ...)`，提供 `butterfly carbonfly` 子命令组。
 - **求解写出**：
-  - `multicomponent`：`air` + `CO2` 的 `heRhoThermo` / `multicomponentMixture` / Sutherland 输运，支持 P1 辐射、`outletMappedUniformInlet` 回流、`flowRateInletVelocity` 正弦呼吸、`externalTemperature` 壁面与 `pressureInletOutletVelocity` 开窗。
+  - `multicomponent`：写出 `air` + `CO2` 的 `heRhoThermo` / `multicomponentMixture` / Sutherland 输运，支持 P1 辐射、`outletMappedUniformInlet` 回流、`flowRateInletVelocity` 正弦呼吸、`externalTemperature` 壁面与 `pressureInletOutletVelocity` 开窗。
   - `passive_scalar`：委托至 `butterfly_openfoam.writer`。
-- **LOD0 人体**：基于 `ladybug-geometry` 生成闭合躯干棱柱与嘴部补丁（`WallBC` + `HumanRespirationBC`）。
+- **LOD0 人体**：基于 `ladybug-geometry` 生成闭合躯干棱柱与包含 `WallBC` / `HumanRespirationBC` 的嘴部补丁。
 - **生理与自然通风公式**：Du Bois 体表面积、Persily & De Jonge (2017) CO₂ 产生率、Maas (1995) 单侧开窗换气量、DIN EN 1991-1-4:2010-12 外部风压与 ppm / 质量分数换算。
-- **IAQ 标准**：`EN`（EN 16798-1:2019）、`LEHB`（日本）、`SS`（新加坡 SS 554:2016）、`HK`（香港 EPD）、`UBA`（德国）、`DOSH`（马来西亚 ICOP 2010）、`NBR`（巴西 ABNT NBR 16401-3 / 17037），保留 1:1 `None`/`NaN` 索引。
-- **Gagge 双节点热舒适**：纯 Python 实现清醒（Gagge et al., 1986）与睡眠（Yan et al., 2022）模型，支持 `ProbeResult` 评估与 Ladybug `DataCollection` 导出。
+- **IAQ 标准**：支持 `EN`、`LEHB`、`SS`、`HK`、`UBA`、`DOSH`、`NBR` 共 7 套国际标准，分别对应 EN 16798-1:2019、日本 LEHB、新加坡 SS 554:2016、香港 EPD、德国 UBA、马来西亚 ICOP 2010 与巴西 ABNT NBR 16401-3 / 17037，保留 1:1 `None`/`NaN` 索引。
+- **Gagge 双节点热舒适**：纯 Python 实现 Gagge et al. (1986) 清醒模型与 Yan et al. (2022) 睡眠模型，支持 `ProbeResult` 评估与 Ladybug `DataCollection` 导出。
 
 ## SDK 示例
 
@@ -51,10 +51,10 @@ print(len(manikin.surfaces), iaq.n_valid, comfort)
 
 许可证：AGPL-3.0-or-later。上游参考与文献：
 
-- **Carbonfly**（[GitHub: `RWTH-E3D/carbonfly`](https://github.com/RWTH-E3D/carbonfly)，LGPL-3.0）：Qirui Huang、Anna Langenbeck、Jérôme Frisch、Christoph van Treeck（E3D, RWTH Aachen University）。
+- **Carbonfly**：[GitHub: `RWTH-E3D/carbonfly`](https://github.com/RWTH-E3D/carbonfly)，LGPL-3.0；作者为 RWTH Aachen University E3D 的 Qirui Huang、Anna Langenbeck、Jérôme Frisch 与 Christoph van Treeck。
   - SoftwareX (2026), DOI: [`10.1016/j.softx.2026.102580`](https://doi.org/10.1016/j.softx.2026.102580).
   - Zenodo: [`10.5281/zenodo.17117827`](https://doi.org/10.5281/zenodo.17117827).
-- **`pythermalcomfort`**（[GitHub: `CenterForTheBuiltEnvironment/pythermalcomfort`](https://github.com/CenterForTheBuiltEnvironment/pythermalcomfort)，MIT，Federico Tartarini）：
+- **`pythermalcomfort`**：[GitHub: `CenterForTheBuiltEnvironment/pythermalcomfort`](https://github.com/CenterForTheBuiltEnvironment/pythermalcomfort)，MIT，Federico Tartarini。
   - Gagge, A. P., Fobelets, A. P., & Berglund, L. G. (1986). *A standard predictive index of human response to the thermal environment*. ASHRAE Transactions, 92(2B), 709–731.
   - Yan, S., Xiong, J., Kim, J., & de Dear, R. (2022). *Adapting the Gagge two-node model for sleeping thermal environments*. Building and Environment.
-- **OpenFOAM Foundation**（OpenFOAM v13 `multicomponentFluid`）与 **Ladybug Tools**（`ladybug-geometry`、`honeybee-core`、`butterfly`）。
+- **OpenFOAM Foundation** `multicomponentFluid`（v13）与 **Ladybug Tools** 的 `ladybug-geometry`、`honeybee-core`、`butterfly`。

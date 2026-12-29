@@ -10,7 +10,7 @@
 
 ## 构建与检查
 
-环境要求见[根目录 README](../../README.md)。WSL2（默认 `Ubuntu-24.04`）需安装 OpenFOAM Foundation v13、`wmake`、`build-essential` 与 Python 3，登录 Shell 中 `echo "$WM_PROJECT_VERSION"` 应输出 `13`。
+环境要求见[根目录 README](../../README.md)。WSL2 默认发行版为 `Ubuntu-24.04`，需安装 OpenFOAM Foundation v13、`wmake`、`build-essential` 与 Python 3，登录 Shell 中 `echo "$WM_PROJECT_VERSION"` 应输出 `13`。
 
 ```powershell
 .\.venv\Scripts\python.exe -m butterfly_solvers --jobs 4
@@ -20,7 +20,7 @@
 
 其他发行版通过 `--distro` 指定。在已加载 OF13 的 Linux 环境中可直接运行 `python3 packages/butterfly-solvers/butterfly_solvers/build.py --jobs 4`。
 
-默认安装路径为 WSL `~/.local/share/butterfly-solvers/of13`。构建在临时目录完成，通过动态库与可执行文件检查后安装。重编译时使用 `--prefix /绝对路径`（不含空格与冒号）指定新目录，检查时传入相同参数，并在 Windows 调用 Butterfly 前将 `BUTTERFLY_SOLVERS_ROOT` 设为该 WSL 路径。
+默认安装路径为 WSL `~/.local/share/butterfly-solvers/of13`。构建在临时目录完成，通过动态库与可执行文件检查后安装。重编译时使用 `--prefix /绝对路径` 指定不含空格与冒号的新目录，检查时传入相同参数，并在 Windows 调用 Butterfly 前将 `BUTTERFLY_SOLVERS_ROOT` 设为该 WSL 路径。
 
 Butterfly 仅在 OF13 子进程中注入库与可执行路径；`BUTTERFLY_UMCF_LIBDIR` 或虚拟环境中的 `etc/butterfly/umcf-libdir` 优先级更高。在 Linux Shell 中直接运行可执行文件前需导出环境变量：
 
@@ -42,7 +42,7 @@ export LD_LIBRARY_PATH="$root/lib:$LD_LIBRARY_PATH"
 
 ## 来源与许可
 
-许可证：[GPL-3.0-or-later](LICENSE)，各源文件保留原版权与许可声明。上游来源：OpenFOAM Foundation、Aytac Kubilay 等（ETH Zurich / Empa，OpenFOAM-BuildingPhysics）。
+许可证：[GPL-3.0-or-later](LICENSE)，各源文件保留原版权与许可声明。上游来源为 OpenFOAM Foundation 与 ETH Zurich / Empa 的 Aytac Kubilay 等维护的 OpenFOAM-BuildingPhysics。
 
 - `modules/urbanMicroclimate`：基于 Butterfly OF13 `fluid` 模块整理，2026-12-29 合并太阳得热、蒸散水汽与植被阻力方向修正。
 - `bfUrbanHAM`：基于 [`urbanMicroclimateFoam` commit `5da4b3a`](https://github.com/OpenFOAM-BuildingPhysics/urbanMicroclimateFoam/tree/5da4b3a5efce8e94cf5284a234bd83196ca3556e)。2026-12-29 移植至 OF13，调整了程序名、分布式表面搜索、网格查询、混合层、辐射边界与湍流模型接口。

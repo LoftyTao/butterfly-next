@@ -1,13 +1,13 @@
 # butterfly-honeybee
 
-本包负责 `butterfly-next` 与 Honeybee（`honeybee-core`）、HB-Energy（EnergyPlus `.sql`）及 HB-Radiance（`.pts` / `.ill` / `.res`）的耦合。
+本包负责 `butterfly-next` 与 `honeybee-core`、HB-Energy 的 EnergyPlus `.sql` 以及 HB-Radiance 的 `.pts` / `.ill` / `.res` 耦合。
 
 ## 模块范围
 
 - **扩展注册**：挂载 `model.properties.honeybee`、`surface.properties.honeybee` 与 `zone.properties.honeybee`，提供 `butterfly honeybee` 子命令组。
-- **模型转换**（`convert`）：在 `butterfly.Model.from_honeybee()` 基础上保留 Room / Face / Aperture / Door / Shade 来源元数据，提取 `emissivity` 与 `solar_absorptance`，将 `SensorGrid` 转为 1:1 索引对齐的 `ProbeCloud`。
-- **EnergyPlus `.sql` 耦合**（`energy`）：经 `ladybug.sql.SQLiteResult`（含 `sqlite3` 回退）读取表面温度、区域空气温度、对流换热系数与通风/渗透风量，按 HOY、时间戳或统计窗口映射至边界条件。
-- **Radiance 与舒适度**（`radiance`）：读取 `.pts` / `.ill` / `.res` / `.da` / `.cda`，将吸收太阳热流（`q = α·I`）写入壁面边界或 `umcf.solar_load`；基于 `ProbeResult` 计算室外 UTCI（Bröde/Fiala 多项式）与室内 PMV / PPD / DR（ISO 7730）。
+- **模型转换**：`convert` 在 `butterfly.Model.from_honeybee()` 基础上保留 Room / Face / Aperture / Door / Shade 来源元数据，提取 `emissivity` 与 `solar_absorptance`，将 `SensorGrid` 转为 1:1 索引对齐的 `ProbeCloud`。
+- **EnergyPlus `.sql` 耦合**：`energy` 经 `ladybug.sql.SQLiteResult` 读取表面温度、区域空气温度、对流换热系数与通风/渗透风量，按 HOY、时间戳或统计窗口映射至边界条件。
+- **Radiance 与舒适度**：`radiance` 读取 `.pts` / `.ill` / `.res` / `.da` / `.cda`，将吸收太阳热流 `q = α·I` 写入壁面边界或 `umcf.solar_load`；基于 `ProbeResult` 计算 Bröde/Fiala 多项式室外 UTCI 与 ISO 7730 室内 PMV / PPD / DR。
 
 ## CLI
 
@@ -38,7 +38,7 @@ result = json.loads((runs / 'classroom_results.json').read_text(encoding='utf-8'
 (runs / 'probe_result.json').write_text(json.dumps(result['probe_result']), encoding='utf-8')
 ```
 
-计算 PMV 与 UTCI（以下 UTCI 参数仅作接口演示）：
+计算 PMV 与 UTCI，以下 UTCI 参数仅作接口演示：
 
 <!-- example:probe-comfort -->
 ```powershell
@@ -48,4 +48,4 @@ result = json.loads((runs / 'classroom_results.json').read_text(encoding='utf-8'
 
 ## 来源与许可
 
-基于 Ladybug Tools（`honeybee-core`、`honeybee-energy`、`honeybee-radiance`、`ladybug-core`）。许可证：AGPL-3.0-or-later。
+基于 Ladybug Tools 的 `honeybee-core`、`honeybee-energy`、`honeybee-radiance` 与 `ladybug-core`。许可证：AGPL-3.0-or-later。
