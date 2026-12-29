@@ -1,56 +1,62 @@
-# Butterfly-Next 的 31 个 Grasshopper 案例
+# Grasshopper 案例（38 个）
 
-本目录及子目录提供 **31 个原生 Grasshopper 案例（`.gh`）**。打开前请使用米制 Rhino 8 文档，并确保已安装 **Ladybug Tools** 与本仓库的 [70 个 Grasshopper 组件](../../packages/butterfly-grasshopper/README.md)（统一位于 `Butterfly` 标签页）。
+本目录及子目录提供 38 个 `.gh` 案例。使用前请在米制 Rhino 8 文档中安装 Ladybug Tools 与 [Butterfly-Next Grasshopper 组件（70 个）](../../packages/butterfly-grasshopper/README.md)。
 
-## 设计原则
+## 约定
 
-- **纯原生组件构建**：全部 31 个 `.gh` 文件均由原生 Grasshopper 组件、最新版 Butterfly-Next 组件与 Ladybug Tools 组件组成，并附有清晰的 `Scribble` 流程注释。
-- **零冗余载荷**：不包含任何预计算内嵌结果、原始 OpenFOAM 字典 JSON 文本或自定义 Python 建模/解析脚本。
-- **安全打开**：所有网格生成、求解与后处理运行开关默认设为 `False`，打开文件不会触发任何重型计算或 WSL 子进程。
+- 我们仅使用原生 Grasshopper、Butterfly-Next 与 Ladybug Tools 组件搭建案例，并附 `Scribble` 分组注释。
+- 全部网格、求解与后处理开关默认设为 `False`。
 
-## 使用步骤
+## 运行流程
 
-1. 在 Rhino 8 中打开米制文档，加载任一 `.gh` 文件。
-2. 按画布上的 `Scribble` 分组注释从左到右浏览几何、边界/材料、网格、配方、求解与后处理链路。
-3. 需要实算时，先确认 WSL2 OpenFOAM Foundation v13 环境就绪（`BF Check WSL Env`），再将对应运行开关拨为 `True`（`UMCF` / `bfUrbanHAM` 案例需预先准备对应求解器）。
-4. 计算完成后使用 `BF Run PostProcess` / `BF Probe Series` 与 `BF Load Probe Result` 结合 Ladybug `LB Preview VisualizationSet` 查看结果。
+1. 在米制 Rhino 8 文档中打开目标 `.gh` 文件。
+2. 按画布 `Scribble` 分组从左到右检查几何、边界、网格、求解与后处理接线。
+3. 执行计算前通过 `BF Check WSL Env` 确认 WSL2 OpenFOAM Foundation v13 可用（UMCF / `bfUrbanHAM` 案例需预先构建对应求解器），再启用运行开关。
+4. 通过 `BF Run PostProcess` / `BF Probe Series` 与 `BF Load Probe Result` 结合 `LB Preview VisualizationSet` 查看结果。
 
----
+## 案例索引
 
-## 案例总览（共 31 个）
+### 综合工作流（4）
 
-### 1. 综合工作流（4 个）
-
-| 文件 | 工作流 |
+| 文件 | 内容 |
 | :--- | :--- |
-| [`01_outdoor_wind_tunnel_and_lawson.gh`](01_outdoor_wind_tunnel_and_lawson.gh) | 室外风洞、解耦切面/探针后处理与行人风舒适度 |
-| [`02_indoor_carbonfly_co2_and_hb_energy.gh`](02_indoor_carbonfly_co2_and_hb_energy.gh) | 室内 Carbonfly CO₂ 扩散、热舒适与可选 HB-Energy `.sql` 耦合 |
-| [`03_outdoor_umcf_microclimate_and_radiance.gh`](03_outdoor_umcf_microclimate_and_radiance.gh) | 室外 UMCF 微气候、建筑加密网格与可选 HB-Radiance 耦合 |
-| [`04_wind_rose_pedestrian_comfort.gh`](04_wind_rose_pedestrian_comfort.gh) | 圆形风洞多风向风玫瑰求解与年度行人风舒适度（Lawson / NEN 8100） |
+| [`01_outdoor_wind_tunnel_and_lawson.gh`](01_outdoor_wind_tunnel_and_lawson.gh) | 室外风洞、切面/探针后处理与行人风舒适度 |
+| [`02_indoor_carbonfly_co2_and_hb_energy.gh`](02_indoor_carbonfly_co2_and_hb_energy.gh) | 室内 Carbonfly CO₂ 扩散、热舒适与 HB-Energy `.sql` 耦合 |
+| [`03_outdoor_umcf_microclimate_and_radiance.gh`](03_outdoor_umcf_microclimate_and_radiance.gh) | 室外 UMCF 微气候、建筑加密网格与 HB-Radiance 耦合 |
+| [`04_wind_rose_pedestrian_comfort.gh`](04_wind_rose_pedestrian_comfort.gh) | 圆形风洞多风向风玫瑰与年度行人风舒适度（Lawson / NEN 8100） |
 
-### 2. Carbonfly 室内 CO₂ 与热舒适（6 个）
+### Carbonfly 室内 CO₂ 与热舒适（13）
+
+详情见 [carbonfly/README.md](carbonfly/README.md)。
 
 | 文件 | 场景 |
 | :--- | :--- |
-| [`carbonfly/CF_01_mech_vent_mixing_room.gh`](carbonfly/CF_01_mech_vent_mixing_room.gh) | 机械通风混合室 CO₂ 与热舒适 |
-| [`carbonfly/CF_02_mech_vent_manikin_lod0_gagge.gh`](carbonfly/CF_02_mech_vent_manikin_lod0_gagge.gh) | 机械通风房间 + LOD0 人体模型 + Gagge 双节点舒适 |
-| [`carbonfly/CF_03_nat_vent_dynamic_window_probes.gh`](carbonfly/CF_03_nat_vent_dynamic_window_probes.gh) | 自然通风动态开窗与呼吸高度探针 |
-| [`carbonfly/CF_04_dynamic_sinusoidal_respiration.gh`](carbonfly/CF_04_dynamic_sinusoidal_respiration.gh) | 正弦周期性人体呼吸羽流 |
-| [`carbonfly/CF_05_split_ac_recirculation.gh`](carbonfly/CF_05_split_ac_recirculation.gh) | 分体式空调送回风映射回流 |
-| [`carbonfly/CF_06_fan_recirculation.gh`](carbonfly/CF_06_fan_recirculation.gh) | 风机回流与人体呼吸区域 CO₂ 分布 |
+| [`carbonfly/01a_simple_mech_vent_transient.gh`](carbonfly/01a_simple_mech_vent_transient.gh) | 机械通风混合室与中央热体（瞬态 0–300 s） |
+| [`carbonfly/01b_simple_mech_vent_steadystate.gh`](carbonfly/01b_simple_mech_vent_steadystate.gh) | 机械通风混合室与中央热体（稳态 2000 步） |
+| [`carbonfly/02a_simple_mech_vent_human_lod0_transient.gh`](carbonfly/02a_simple_mech_vent_human_lod0_transient.gh) | 机械通风房间与 LOD0 人体（瞬态 0–300 s） |
+| [`carbonfly/02b_simple_mech_vent_human_lod0_steadystate.gh`](carbonfly/02b_simple_mech_vent_human_lod0_steadystate.gh) | 机械通风房间与 LOD0 人体（稳态 2000 步） |
+| [`carbonfly/03a_simple_nat_vent_human_lod0_transient.gh`](carbonfly/03a_simple_nat_vent_human_lod0_transient.gh) | 自然通风动态开窗与 LOD0 人体（瞬态 0–300 s） |
+| [`carbonfly/03b_simple_nat_vent_human_lod0_steadystate.gh`](carbonfly/03b_simple_nat_vent_human_lod0_steadystate.gh) | 自然通风上下分区窗与 LOD0 人体（稳态 5000 步） |
+| [`carbonfly/03c_simple_nat_vent_human_lod0_boundingbox.gh`](carbonfly/03c_simple_nat_vent_human_lod0_boundingbox.gh) | 单侧 36° 平开窗、室外包围盒与 LOD0 人体（瞬态 0–600 s） |
+| [`carbonfly/04_thermal_comfort_Gagge_two_node_model.gh`](carbonfly/04_thermal_comfort_Gagge_two_node_model.gh) | 双人体与 Gagge 双节点舒适度（清醒与 Yan 2022 睡眠） |
+| [`carbonfly/05_dynamic_respiration.gh`](carbonfly/05_dynamic_respiration.gh) | 12 bpm 正弦周期人体呼吸（瞬态 0–120 s） |
+| [`carbonfly/06_split_ac_recirc_transient.gh`](carbonfly/06_split_ac_recirc_transient.gh) | 分体空调回流映射、门底缝与动态呼吸（瞬态 0–180 s） |
+| [`carbonfly/07_postprocessing_points.gh`](carbonfly/07_postprocessing_points.gh) | 多监测点时序后处理与 7 套 IAQ 评估（对接 `03a`） |
+| [`carbonfly/08_postprocessing_heatmap.gh`](carbonfly/08_postprocessing_heatmap.gh) | 垂直切片热力图、风速矢量与 EN 16798-1 分级（对接 `01a`） |
+| [`carbonfly/09_fan_recirc_transient.gh`](carbonfly/09_fan_recirc_transient.gh) | 落地扇等温等浓度回流、门底缝与动态呼吸（瞬态 0–180 s） |
 
-### 3. UMCF 室外微气候与多区域 CHT（4 个）
+### UMCF 室外微气候与多区域 CHT（4）
 
 | 文件 | 场景 |
 | :--- | :--- |
 | [`umcf/UMCF_01_streetCanyon_CFD_grass.gh`](umcf/UMCF_01_streetCanyon_CFD_grass.gh) | 街谷草地微气候与太阳辐射热源 |
-| [`umcf/UMCF_02_streetCanyon_vegetation.gh`](umcf/UMCF_02_streetCanyon_vegetation.gh) | 街谷树冠植被阻力与蒸散 |
-| [`umcf/UMCF_03_urbanCourtyard_blueGreen_UTCI.gh`](umcf/UMCF_03_urbanCourtyard_blueGreen_UTCI.gh) | 蓝绿庭院（水体、草地、日照、树冠）与室外空间 UTCI |
-| [`umcf/UMCF_04_multiRegion_foamMultiRun_CHT.gh`](umcf/UMCF_04_multiRegion_foamMultiRun_CHT.gh) | `foamMultiRun` 空气与土壤双区域共轭传热（CHT） |
+| [`umcf/UMCF_02_streetCanyon_vegetation.gh`](umcf/UMCF_02_streetCanyon_vegetation.gh) | 街谷树冠阻力与蒸散 |
+| [`umcf/UMCF_03_urbanCourtyard_blueGreen_UTCI.gh`](umcf/UMCF_03_urbanCourtyard_blueGreen_UTCI.gh) | 蓝绿庭院与室外空间 UTCI |
+| [`umcf/UMCF_04_multiRegion_foamMultiRun_CHT.gh`](umcf/UMCF_04_multiRegion_foamMultiRun_CHT.gh) | `foamMultiRun` 空气与土壤双区域共轭传热 |
 
-### 4. 通道与绕流基准（5 个）
+### 通道与绕流基准（5）
 
-详见 [benchmarks/README.md](benchmarks/README.md)：
+详情见 [benchmarks/README.md](benchmarks/README.md)。
 
 - [`benchmarks/01_cylinder_steady.gh`](benchmarks/01_cylinder_steady.gh)（稳态圆柱绕流 Re 20）
 - [`benchmarks/02_cylinder_shedding.gh`](benchmarks/02_cylinder_shedding.gh)（非稳态圆柱脱涡 Re 100）
@@ -58,9 +64,9 @@
 - [`benchmarks/04_plane_poiseuille.gh`](benchmarks/04_plane_poiseuille.gh)（平行板抛物线入口）
 - [`benchmarks/05_constricted_duct.gh`](benchmarks/05_constricted_duct.gh)（弧壁收缩通道）
 
-### 5. 六组经典流场（6 个）
+### 经典流场（6）
 
-详见 [classics/README.md](classics/README.md)：
+详情见 [classics/README.md](classics/README.md)。
 
 - [`classics/01_backward_step.gh`](classics/01_backward_step.gh)（后向台阶）
 - [`classics/02_annex20_slot.gh`](classics/02_annex20_slot.gh)（IEA Annex 20 槽口送风）
@@ -69,9 +75,9 @@
 - [`classics/05_tower_district.gh`](classics/05_tower_district.gh)（高层街区行人风）
 - [`classics/06_roof_lantern.gh`](classics/06_roof_lantern.gh)（天窗中庭混合对流）
 
-### 6. UMCF 官方教程复刻（6 个）
+### UMCF 官方教程复刻（6）
 
-详见 [umcf_tutorials/README.md](umcf_tutorials/README.md)：
+详情见 [umcf_tutorials/README.md](umcf_tutorials/README.md)。
 
 - [`umcf_tutorials/01_streetCanyon_CFD.gh`](umcf_tutorials/01_streetCanyon_CFD.gh)
 - [`umcf_tutorials/02_streetCanyon_CFDHAM.gh`](umcf_tutorials/02_streetCanyon_CFDHAM.gh)
@@ -80,9 +86,4 @@
 - [`umcf_tutorials/05_windAroundBuildings_CFDHAM.gh`](umcf_tutorials/05_windAroundBuildings_CFDHAM.gh)
 - [`umcf_tutorials/06_windAroundBuildings_CFDHAM_veg.gh`](umcf_tutorials/06_windAroundBuildings_CFDHAM_veg.gh)
 
----
-
-## 相关说明
-
-- 案例由维护脚本 [`tools/example_builder/build_native_examples.py`](../../tools/example_builder/README.md) 生成，仅作流程模板与教学演示。
-- 工程项目请结合自身边界条件独立完成网格无关性验证、残差收敛评估与实测标定。
+案例由 [`tools/example_builder/build_native_examples.py`](../../tools/example_builder/README.md) 生成，仅作流程模板。工程项目须独立完成网格无关性验证、收敛评估与实测标定。

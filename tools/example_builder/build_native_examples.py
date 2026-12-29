@@ -72,6 +72,13 @@ GUIDS = {
     "Cap Holes": "b648d933-ddea-4e75-834c-8f6f3793e311",
     "Join Curves": "8073a420-6bec-49e3-9b18-367f6fd76ac3",
     "Plane Surface": "439a55a5-2f9e-4f66-9de2-32f24fec2ef5",
+    "Solid Difference": "fab11c30-2d9c-4d15-ab3c-2289f1ae5c21",
+    "Region Difference": "f72c480b-7ee6-42ef-9821-c371e9203b44",
+    "Rotate 3D": "3dfb9a77-6e05-4016-9f20-94f78607d672",
+    "Stream Filter": "eeafc956-268e-461d-8e73-ee05c6f72c01",
+    "Text Tag 3D": "5a41528b-12b9-40dc-a3f2-842034d267c4",
+    "Format": "758d91a0-4aec-47f8-9671-16739a8a2c5d",
+    "Colour Swatch": "9c53bac0-ba66-40bd-8154-ce9829b9db1a",
 }
 
 
@@ -283,6 +290,79 @@ class CanvasBuilder(object):
             m.Params.RegisterInputParam(pn)
         _layout_bounds(m)
         return m
+
+    def stream_filter(self, x, y, n_streams=3, nick="Preview Layer"):
+        sf = self.comp("Stream Filter", x, y, nick=nick)
+        while sf.Params.Input.Count < int(n_streams) + 1:
+            param = sf.CreateParameter(gh.Kernel.GH_ParameterSide.Input, sf.Params.Input.Count)
+            sf.Params.RegisterInputParam(param)
+        sf.VariableParameterMaintenance()
+        _layout_bounds(sf)
+        return sf
+
+    def planar_rect_curve(self, plane_name, origin_xyz, u_dom, v_dom, x, y, nick="Rect"):
+        """Create a native GH planar Rectangle curve without creating a surface yet."""
+        pln = self.comp(plane_name, x - 180, y, preview=False)
+        ox, oy, oz = origin_xyz
+        self.attach_inputs(pln, [("O", self.panel("{},{},{}".format(ox, oy, oz), x - 310, y))], gap_x=38.0)
+        rect = self.comp("Rectangle", x, y, nick=nick, preview=False)
+        self.wire(pln, rect, "P")
+        self.attach_inputs(
+            rect,
+            [("X", self.panel(u_dom, x - 120, y + 25)), ("Y", self.panel(v_dom, x - 120, y + 55))],
+            gap_x=40.0,
+        )
+        return pln, rect
+
+    def cutout_planar_surface(
+        self, plane_name, origin_xyz, outer_u, outer_v, holes_uv, x, y,
+        nick="Cutout Wall", edge_touching=False, preview=True, create_hole_surfaces=True,
+    ):
+        """Create a planar Brep face with rectangular cutouts and return (wall_srf, [hole_srfs]).
+
+        Uses native Boundary Surfaces for strictly interior holes, or Region Difference +
+        Boundary Surfaces when a cutout touches the outer boundary edge (e.g. door gap).
+        """
+        pln, r_out = self.planar_rect_curve(plane_name, origin_xyz, outer_u, outer_v, x - 440, y, nick="Outer Rect")
+        hole_rects = []
+        hole_srfs = []
+        for idx, (h_nick, hu, hv) in enumerate(holes_uv):
+            hy = y + (idx + 1) * 140
+            r_h = self.comp("Rectangle", x - 440, hy, nick=h_nick + " Rect", preview=False)
+            self.wire(pln, r_h, "P", faint=True)
+            self.attach_inputs(
+                r_h,
+                [("X", self.panel(hu, x - 560, hy + 20)), ("Y", self.panel(hv, x - 560, hy + 50))],
+                gap_x=40.0,
+            )
+            hole_rects.append(r_h)
+            if create_hole_surfaces:
+                s_h = self.comp("Boundary Surfaces", x - 180, hy, nick=h_nick, preview=preview)
+                self.wire(r_h, s_h, "E", "R")
+                hole_srfs.append(s_h)
+
+        if edge_touching:
+            if len(hole_rects) == 1:
+                b_src, b_port = hole_rects[0], "R"
+            else:
+                hm = self.merge_comp(x - 280, y + 90, len(hole_rects), nick="Holes")
+                for idx, rh in enumerate(hole_rects):
+                    self.wire(rh, hm, idx, "R")
+                b_src, b_port = hm, "R"
+            rd = self.comp("Region Difference", x - 180, y, nick="Cutout Curves", preview=False)
+            self.wire(r_out, rd, "A", "R")
+            self.wire(b_src, rd, "B", b_port)
+            self.wire(pln, rd, "P", faint=True)
+            wall_srf = self.comp("Boundary Surfaces", x, y, nick=nick, preview=preview)
+            self.wire(rd, wall_srf, "E", "R")
+        else:
+            cm = self.merge_comp(x - 200, y, 1 + len(hole_rects), nick="Outer+Holes")
+            self.wire(r_out, cm, 0, "R")
+            for idx, rh in enumerate(hole_rects):
+                self.wire(rh, cm, idx + 1, "R")
+            wall_srf = self.comp("Boundary Surfaces", x, y, nick=nick, preview=preview)
+            self.wire(cm, wall_srf, "E", "R")
+        return wall_srf, hole_srfs
 
     def _get_param(self, obj, key, is_input=True):
         if not hasattr(obj, "Params"):
@@ -2144,5 +2224,1817 @@ def build_all_umcf_tutorials():
     return paths
 
 
+# ---------------------------------------------------------------------------
+# 4. Carbonfly Official 13 Examples Alignment (01a..09)
+# ---------------------------------------------------------------------------
+
+_IAQ_STD_ITEMS = [
+    ("EN 16798-1 (EU)", '"EN"'),
+    ("LEHB (DE)", '"LEHB"'),
+    ("SS 554 (SG)", '"SS"'),
+    ("HK EPD", '"HK"'),
+    ("UBA (DE)", '"UBA"'),
+    ("DOSH (MY)", '"DOSH"'),
+    ("NBR (BR)", '"NBR"'),
+]
+
+
+def _cf_room_walls_with_cutouts(
+    b, lx, ly, lz, cutout_face, holes_uv, x0=520, y0=120, edge_touching=False, create_hole_surfaces=True,
+):
+    """Build a watertight 6-face room [0..lx]x[0..ly]x[0..lz] with non-overlapping cutouts.
+
+    cutout_face: 'ceiling' (z=lz) or 'south' (y=0).
+    Returns (walls_merge, hole_srfs, room_env_box).
+    """
+    env_box = b.domain_box(0, lx, 0, ly, 0, lz, x0 - 40, y0, nick="Room Envelope", preview=False)
+    xs = "0 To {}".format(lx)
+    ys = "0 To {}".format(ly)
+    zs = "0 To {}".format(lz)
+
+    # 5 intact walls + 1 wall with clean cutout(s)
+    srfs = []
+    srfs.append(b.planar_rect_surface("XY Plane", (0, 0, 0), xs, ys, x0, y0 + 130, nick="Floor", preview=True))
+    srfs.append(b.planar_rect_surface("YZ Plane", (0, 0, 0), ys, zs, x0, y0 + 250, nick="West Wall", preview=True))
+    srfs.append(b.planar_rect_surface("YZ Plane", (lx, 0, 0), ys, zs, x0, y0 + 370, nick="East Wall", preview=True))
+    srfs.append(b.planar_rect_surface("XZ Plane", (0, ly, 0), xs, zs, x0, y0 + 490, nick="North Wall", preview=True))
+
+    if cutout_face == "ceiling":
+        srfs.append(b.planar_rect_surface("XZ Plane", (0, 0, 0), xs, zs, x0, y0 + 610, nick="South Wall", preview=True))
+        cut_wall, hole_srfs = b.cutout_planar_surface(
+            "XY Plane", (0, 0, lz), xs, ys, holes_uv, x0 + 220, y0 + 760,
+            nick="Ceiling (Cutout)", edge_touching=edge_touching, preview=True,
+            create_hole_surfaces=create_hole_surfaces,
+        )
+    elif cutout_face == "south":
+        srfs.append(b.planar_rect_surface("XY Plane", (0, 0, lz), xs, ys, x0, y0 + 610, nick="Ceiling", preview=True))
+        cut_wall, hole_srfs = b.cutout_planar_surface(
+            "XZ Plane", (0, 0, 0), xs, zs, holes_uv, x0 + 220, y0 + 760,
+            nick="South Wall (Cutout)", edge_touching=edge_touching, preview=True,
+            create_hole_surfaces=create_hole_surfaces,
+        )
+    else:
+        raise ValueError("Unsupported cutout_face: " + str(cutout_face))
+
+    srfs.append(cut_wall)
+    walls_m = b.merge_comp(x0 + 480, y0 + 420, len(srfs), nick="Room Walls")
+    for idx, s in enumerate(srfs):
+        b.wire(s, walls_m, idx, "S")
+    return walls_m, hole_srfs, env_box
+
+
+def _cf_attach_mesh_solve_post(
+    b,
+    *,
+    case_id,
+    faces_src,
+    faces_port,
+    domain_room,
+    cell_size,
+    loc_in_mesh_xyz,
+    sim_mode,
+    amb_co2_ppm,
+    amb_temp_c,
+    end_time,
+    delta_t,
+    write_int,
+    probe_spec,
+    block_mesh_override=None,
+    refinement_src=None,
+    gagge_cfg=None,
+    sleep_gagge_cfg=None,
+    slice_slider_axis=None,
+    slice_slider_cfg=None,
+):
+    """Attach Stages 2..5 (Mesh/Model/CFProps -> Validate/Run/CheckMesh -> Post/IAQ/Gagge -> LB Preview)."""
+    is_transient = (sim_mode == "transient")
+
+    # Stage 2: Mesh, Model & Carbonfly Properties
+    b.begin_stage(
+        "2 :: 网格设置、BF Model 与 Carbonfly 物理配置",
+        "构建贴体 snappyHexMesh 背景网格，组装 BF Model 并挂载 Carbonfly 多组分（air+CO2）与 P1 辐射属性；\n"
+        "左侧 BF Visualize by BC 可在未运行求解前直接预览全部边界类型。",
+        color_key="mesh",
+    )
+    lx, ly, lz = loc_in_mesh_xyz
+    loc_pt = b.point_3d(lx, ly, lz, 200, 340, nick="Inside Point")
+
+    if block_mesh_override is not None:
+        bmin_s, bmax_s, bcs_s = block_mesh_override
+        bm_min = b.point_3d(*bmin_s, 200, 120, nick="Box Min")
+        bm_max = b.point_3d(*bmax_s, 200, 230, nick="Box Max")
+        bm = b.comp("BF BlockMesh Settings", 480, 170)
+        b.wire(bm_min, bm, "_min_pt")
+        b.wire(bm_max, bm, "_max_pt")
+        b.attach_inputs(bm, [("_cell_size_", b.panel(str(bcs_s), 360, 205))])
+
+        snappy = b.comp("BF SnappyHexMesh Settings", 820, 220)
+        b.wire(bm, snappy, "block_mesh_", "block_mesh")
+        b.wire(loc_pt, snappy, "loc_in_mesh_")
+        b.attach_inputs(snappy, [("_n_procs_", b.panel("4", 660, 310))])
+        mesh_src, mesh_port = snappy, "mesh_settings"
+    else:
+        am = b.comp("BF Auto Mesh", 480, 200)
+        b.wire(domain_room, am, "_domain", "room", faint=True)
+        b.wire(loc_pt, am, "loc_in_mesh_")
+        b.attach_inputs(am, [("cell_size_", b.panel(str(cell_size), 340, 200))])
+
+        snappy = b.comp("BF SnappyHexMesh Settings", 820, 200)
+        b.wire(am, snappy, "block_mesh_", "block_mesh")
+        b.wire(am, snappy, "loc_in_mesh_", "loc_in_mesh")
+        b.attach_inputs(snappy, [("_n_procs_", b.panel("4", 660, 300))])
+        mesh_src, mesh_port = snappy, "mesh_settings"
+
+    mdl = b.comp("BF Model", 1180, 220)
+    b.wire(faces_src, mdl, "faces_", faces_port, faint=True)
+    b.flatten(mdl, "faces_")
+    b.wire(mesh_src, mdl, "mesh_settings_", mesh_port)
+    if refinement_src is not None:
+        b.wire(refinement_src, mdl, "refinements_", "refinement", faint=True)
+    b.attach_inputs(mdl, [
+        ("_study_type_", b.panel("indoor", 1020, 270)),
+        ("_name_", b.panel(case_id, 980, 310)),
+    ])
+
+    cf_props = b.comp("BF Carbonfly Properties", 1560, 220)
+    b.wire(mdl, cf_props, "_model", "model")
+    b.attach_inputs(cf_props, [
+        ("_sim_mode_", b.panel(sim_mode, 1380, 120)),
+        ("_amb_co2_ppm_", b.panel(str(amb_co2_ppm), 1380, 155)),
+        ("_amb_temp_c_", b.panel(str(amb_temp_c), 1380, 190)),
+        ("_radiation_", b.toggle("P1 Radiation", True, 1380, 225)),
+        ("_turbulence_", b.panel("RNGkEpsilon", 1360, 260)),
+        ("_end_time_", b.slider("End Time", end_time, 10, max(5000, int(end_time * 2)), 0, 1300, 300)),
+        ("_delta_t_", b.panel(str(delta_t), 1380, 345)),
+        ("_write_int_", b.panel(str(write_int), 1380, 380)),
+    ])
+
+    viz_bc = b.comp("BF Visualize by BC", 1560, 480)
+    b.wire(mdl, viz_bc, "_bf_objs", "model", faint=True)
+    b.end_stage()
+
+    # Stage 3: Validate, Run Carbonfly & Mesh QA
+    b.begin_stage(
+        "3 :: 模型校验、WSL2 Carbonfly 求解与网格检查",
+        "打开文件时默认仅启用 Validate Model；实算时先确认 WSL2 OF13 就绪，再将 Write Case 与 Run Solver 设为 True（或 2 静默运行）。",
+        color_key="solve",
+    )
+    val = b.comp("BF Validate Model", 280, 120)
+    b.wire(cf_props, val, "_model", "model", faint=True)
+    b.attach_inputs(val, [("_validate", b.toggle("Validate", True, 120, 155))])
+    b.attach_report(val, nick="Validation", width=250, height=96)
+
+    run_cf = b.comp("BF Run Carbonfly", 280, 320)
+    b.wire(cf_props, run_cf, "_model", "model", faint=True)
+    b.attach_inputs(run_cf, [
+        ("_run_mesh_", b.toggle("Run Mesh", True, 110, 305)),
+        ("_stage_", b.toggle("Stage ext4", True, 110, 340)),
+        ("_write", b.toggle("Write Case", False, 110, 375)),
+        ("run_", b.toggle("Run Solver", False, 110, 410)),
+    ])
+    b.attach_report(run_cf, nick="Solver Report", width=260, height=110)
+
+    chk = b.comp("BF Check Mesh", 280, 560)
+    b.wire(run_cf, chk, "_case_dir", "case_dir", faint=True)
+    b.attach_inputs(chk, [("_run", b.toggle("Check Mesh", False, 110, 600))])
+    b.attach_report(chk, nick="Mesh Quality", width=250, height=96)
+
+    ld_msh = b.comp("BF Load Mesh", 820, 560)
+    b.wire(run_cf, ld_msh, "_case_dir", "case_dir", faint=True)
+    b.attach_inputs(ld_msh, [("_load", b.toggle("Load Mesh", False, 660, 600))])
+    b.end_stage()
+
+    # Stage 4: Decoupled Post-Process, 7-Standard IAQ & Gagge Two-Node Comfort
+    b.begin_stage(
+        "4 :: 解耦后处理、7 国 IAQ 分级与 Gagge 双节点舒适度",
+        "求解完成后启用 Run Post，按需采样空间切片（修改切片位置或 IAQ 标准无需重算 CFD）；\n"
+        "CO2 场为 OpenFOAM multicomponentFluid 组分质量分数，由 BF Carbonfly IAQ Comfort 统一换算为 ppmv。",
+        color_key="post",
+    )
+    x_org, y_org, z_org, sx, sy, u_cnt, v_cnt, plane_type = probe_spec
+    probe_mesh = _plane_probe_mesh(
+        b, x_org, y_org, z_org, sx, sy, u_cnt, v_cnt, plane_type, 220, 200,
+        slider_axis=slice_slider_axis, slider_cfg=slice_slider_cfg,
+    )
+
+    pg = b.comp("BF Post Probe Grid", 1120, 200)
+    b.wire(probe_mesh, pg, "_geo", "M")
+    b.attach_inputs(pg, [
+        ("_name_", b.panel("cf_slice", 960, 215)),
+        ("_fields_", b.panel("CO2\nT\nU", 960, 260, width=82, height=74)),
+    ])
+
+    if is_transient:
+        runner = b.comp("BF Probe Series", 1480, 200)
+        b.wire(run_cf, runner, "_case_dir", "solution", faint=True)
+        b.wire(pg, runner, "_probe_cloud", "probe_cloud")
+        b.attach_inputs(runner, [("run_", b.toggle("Run Post", False, 1320, 260))])
+
+        pick = b.comp("List Item", 1820, 200, nick="Time Frame")
+        b.wire(runner, pick, "L", "results")
+        b.attach_inputs(pick, [("i", b.slider("Frame Index", 0, 0, 60, 0, 1620, 235))])
+        res_src, res_port = pick, "i"
+        lx_post = 2220
+    else:
+        runner = b.comp("BF Run PostProcess", 1480, 200)
+        b.wire(run_cf, runner, "_case_dir", "solution", faint=True)
+        b.wire(pg, runner, "samplers_", "probe_cloud")
+        b.attach_inputs(runner, [("_run", b.toggle("Run Post", False, 1320, 260))])
+        res_src, res_port = runner, "result_json"
+        lx_post = 1920
+
+    # Branch A: Physical CFD field loader (CO2 / T_C / U + velocity arrows)
+    field_vl = b.value_list(
+        "CFD Field",
+        [("CO2 (mass frac)", '"CO2"'), ("Air Temp (C)", '"T_C"'), ("Velocity (U)", '"U"')],
+        0, lx_post - 240, 150,
+    )
+    ld_res = b.comp("BF Load Probe Result", lx_post, 150)
+    b.wire(res_src, ld_res, "_probe_result", res_port)
+    b.attach_inputs(ld_res, [
+        ("_field_", field_vl),
+        ("vector_scale_", b.slider("Arrow Scale", 0.0, 0.0, 1.0, 2, lx_post - 240, 215)),
+        ("color_mode_", b.panel("1", lx_post - 190, 260)),
+    ])
+
+    # Branch B: Carbonfly IAQ (7 standards) + Gagge two-node comfort (awake)
+    g = gagge_cfg or {"met": 1.2, "clo": 0.5, "rh": 50.0, "position": "sitting"}
+    iaq_vl = b.value_list("IAQ Standard", _IAQ_STD_ITEMS, 0, lx_post - 240, 420)
+    iaq_comp = b.comp("BF Carbonfly IAQ Comfort", lx_post, 460, nick="IAQ & Gagge")
+    b.wire(res_src, iaq_comp, "_probe_result", res_port, faint=True)
+    b.attach_inputs(iaq_comp, [
+        ("_iaq_std_", iaq_vl),
+        ("_outdoor_co2_", b.panel("400", lx_post - 190, 465)),
+        ("_rh_", b.panel(str(g.get("rh", 50.0)), lx_post - 190, 500)),
+        ("_met_", b.panel(str(g.get("met", 1.2)), lx_post - 190, 535)),
+        ("_clo_", b.panel(str(g.get("clo", 0.5)), lx_post - 190, 570)),
+        ("_position_", b.panel(str(g.get("position", "sitting")), lx_post - 190, 605)),
+        ("co2_unit_", b.panel("mass_fraction", lx_post - 220, 640)),
+    ])
+    b.attach_report(iaq_comp, nick="IAQ / Gagge Summary", width=270, height=110)
+
+    sleep_comp = None
+    if sleep_gagge_cfg is not None:
+        sg = sleep_gagge_cfg
+        sleep_comp = b.comp("BF Carbonfly IAQ Comfort", lx_post, 780, nick="Gagge Sleep")
+        b.wire(res_src, sleep_comp, "_probe_result", res_port, faint=True)
+        b.attach_inputs(sleep_comp, [
+            ("_iaq_std_", b.panel("EN", lx_post - 190, 745)),
+            ("_outdoor_co2_", b.panel("400", lx_post - 190, 780)),
+            ("_rh_", b.panel(str(sg.get("rh", 50.0)), lx_post - 190, 815)),
+            ("_clo_", b.panel(str(sg.get("clo", 0.5)), lx_post - 190, 850)),
+            ("_position_", b.panel("sleeping", lx_post - 190, 885)),
+            ("_quilt_cm_", b.slider("Quilt (cm)", sg.get("quilt_cm", 3.0), 0.5, 8.0, 1, lx_post - 240, 920)),
+            ("co2_unit_", b.panel("mass_fraction", lx_post - 220, 965)),
+        ])
+        b.attach_report(sleep_comp, nick="Gagge Sleep Summary", width=270, height=110)
+    b.end_stage()
+
+    # Stage 5: Ladybug Tools Visualization
+    b.begin_stage(
+        "5 :: Ladybug Tools 空间可视化",
+        "默认显示 0（Model BCs 边界条件着色）；求解并后处理完成后可切换至 1（物理场切片）或 2（CO₂ ppm / Gagge 热舒适）"
+        + (" 或 3（睡眠 Gagge 热舒适）。" if sleep_comp is not None else "。"),
+        color_key="preview",
+    )
+    cr = b.comp("LB Color Range", 240, 380)
+    b.attach_inputs(cr, [("_index_", b.panel("0", 140, 380))])
+    lp = b.comp("LB Legend Parameters", 480, 380)
+    b.wire(cr, lp, "colors_", "colors")
+    b.wire(lp, ld_res, "legend_par_", "leg_par", faint=True)
+    b.wire(lp, iaq_comp, "legend_par_", "leg_par", faint=True)
+    if sleep_comp is not None:
+        b.wire(lp, sleep_comp, "legend_par_", "leg_par", faint=True)
+
+    layer_items = [
+        ("0: Model BCs", "0"),
+        ("1: CFD Slice (CO2/T/U)", "1"),
+        ("2: Carbonfly IAQ / Gagge", "2"),
+    ]
+    if sleep_comp is not None:
+        layer_items.append(("3: Gagge Sleep (Yan 2022)", "3"))
+    layer_vl = b.value_list("Preview Layer", layer_items, 0, 200, 170)
+
+    sf = b.stream_filter(520, 200, n_streams=len(layer_items), nick="Layer")
+    b.wire(layer_vl, sf, "G")
+    b.wire(viz_bc, sf, "0", "vis_set", faint=True)
+    b.wire(ld_res, sf, "1", "vis_set", faint=True)
+    b.wire(iaq_comp, sf, "2", "vis_set", faint=True)
+    if sleep_comp is not None:
+        b.wire(sleep_comp, sf, "3", "vis_set", faint=True)
+
+    ds_vl = b.value_list(
+        "IAQ / Comfort Metric",
+        [("CO2 (ppm)", "0"), ("SET (C)", "1"), ("PMV (Gagge)", "2"), ("T_skin (C)", "3"), ("T_core (C)", "4")],
+        0, 620, 380,
+    )
+    vis = b.comp("LB Preview VisualizationSet", 880, 220)
+    b.wire(sf, vis, "_vis_set", "S")
+    b.wire(ds_vl, vis, "data_set_")
+    b.end_stage()
+
+
+def build_carbonfly_01(variant):
+    """01a (transient) and 01b (steady-state): Simple mechanically ventilated mixing room + heated cube."""
+    is_transient = (variant == "01a_simple_mech_vent_transient")
+    heading = (
+        "Carbonfly 官方案例对齐 01a · 机械通风混合室（瞬态 0–300 s）"
+        if is_transient
+        else "Carbonfly 官方案例对齐 01b · 机械通风混合室（稳态 2000 步）"
+    )
+    summary = (
+        "对齐 RWTH-E3D/carbonfly 官方示例 {}：3×3×3 m 房间、顶部送风（0.5 m/s, 10 °C, 400 ppm）与回风口、"
+        "中央 0.9 m 高温热体（31.85 °C），初始场 26.85 °C / 1000 ppm，全程采用原生 GH + Butterfly-Next + Ladybug Tools 组件。"
+    ).format(variant)
+    b = CanvasBuilder(heading, summary)
+
+    b.begin_stage(
+        "1 :: 原生参数化房间、顶部送回风与中央热体",
+        "天花板经原生 Boundary Surfaces 精确开洞，与送回风口 0 重叠；中央高温体（31.85 °C）驱动浮力羽流。",
+        color_key="geo",
+    )
+    walls_m, [in_srf, out_srf], env_box = _cf_room_walls_with_cutouts(
+        b, 3.0, 3.0, 3.0, "ceiling",
+        [("Inlet Patch", "1.5 To 2.1", "0.3 To 0.9"), ("Outlet Patch", "1.5 To 2.1", "1.8 To 2.4")],
+    )
+    rm_env = b.comp("BF Room", 1040, 120, nick="Mesh Envelope")
+    b.wire(env_box, rm_env, "_geo")
+    b.attach_inputs(rm_env, [("_name_", b.panel("room_env", 890, 155))])
+
+    bc_wall = b.comp("BF Wall", 1060, 380, nick="Wall 22C")
+    b.attach_inputs(bc_wall, [("temperature_c_", b.slider("Wall T (C)", 22.0, 15.0, 30.0, 1, 840, 380))])
+    f_wall = b.comp("BF Face", 1360, 380, nick="wall")
+    b.wire(walls_m, f_wall, "_geo", "R")
+    b.wire(bc_wall, f_wall, "_bc_", "bc")
+    b.attach_inputs(f_wall, [
+        ("_name_", b.panel("wall", 1220, 355)),
+        ("_refine_min_", b.panel("1", 1220, 410)),
+        ("_refine_max_", b.panel("2", 1220, 445)),
+    ])
+
+    # Ceiling supply inlet (0, 0, -0.5) m/s, 10 C, 400 ppm
+    vec_in = b.comp("Unit Z", 1000, 620, nick="Supply U")
+    b.attach_inputs(vec_in, [("F", b.slider("U_in (m/s)", -0.5, -2.0, -0.05, 2, 760, 620))], gap_x=38.0)
+    bc_in = b.comp("BF HVAC Inlet", 1220, 620, nick="Supply BC")
+    b.wire(vec_in, bc_in, "_velocity_", "V")
+    b.attach_inputs(bc_in, [
+        ("_role_", b.panel("supply", 1080, 560)),
+        ("_supply_temp_c_", b.slider("Supply T (C)", 10.0, 5.0, 26.0, 1, 880, 670)),
+        ("co2_ppm_", b.panel("400", 1080, 720)),
+    ])
+    f_in = b.comp("BF Face", 1540, 620, nick="inlet")
+    b.wire(in_srf, f_in, "_geo", "S", faint=True)
+    b.wire(bc_in, f_in, "_bc_", "bc")
+    b.attach_inputs(f_in, [
+        ("_name_", b.panel("inlet", 1400, 595)),
+        ("_type_", b.panel("Inlet", 1400, 630)),
+        ("_refine_min_", b.panel("2", 1400, 665)),
+        ("_refine_max_", b.panel("3", 1400, 700)),
+    ])
+
+    # Ceiling exhaust outlet
+    bc_out = b.comp("BF HVAC Inlet", 1220, 880, nick="Return BC")
+    b.attach_inputs(bc_out, [("_role_", b.panel("return", 1080, 880))])
+    f_out = b.comp("BF Face", 1540, 880, nick="outlet")
+    b.wire(out_srf, f_out, "_geo", "S", faint=True)
+    b.wire(bc_out, f_out, "_bc_", "bc")
+    b.attach_inputs(f_out, [
+        ("_name_", b.panel("outlet", 1400, 855)),
+        ("_type_", b.panel("Outlet", 1400, 890)),
+        ("_refine_min_", b.panel("2", 1400, 925)),
+        ("_refine_max_", b.panel("3", 1400, 960)),
+    ])
+
+    # Central heated solid cube [1.05..1.95]^3, T = 31.85 C (305 K)
+    body_box = b.domain_box(1.05, 1.95, 1.05, 1.95, 1.05, 1.95, 1020, 1120, nick="Heated Cube", preview=True)
+    bc_body = b.comp("BF Wall", 1260, 1180, nick="Body 31.85C")
+    b.attach_inputs(bc_body, [("temperature_c_", b.slider("Body T (C)", 31.85, 25.0, 45.0, 2, 1000, 1220))])
+    f_body = b.comp("BF Face", 1540, 1120, nick="body")
+    b.wire(body_box, f_body, "_geo")
+    b.wire(bc_body, f_body, "_bc_", "bc")
+    b.attach_inputs(f_body, [
+        ("_name_", b.panel("body", 1400, 1095)),
+        ("_refine_min_", b.panel("2", 1400, 1140)),
+        ("_refine_max_", b.panel("3", 1400, 1175)),
+        ("_as_mesh_", b.toggle("Single Patch", True, 1380, 1215)),
+    ])
+
+    faces_m = b.merge_comp(1820, 700, 4, nick="All Faces")
+    b.wire(f_wall, faces_m, 0, "faces")
+    b.wire(f_in, faces_m, 1, "faces")
+    b.wire(f_out, faces_m, 2, "faces")
+    b.wire(f_body, faces_m, 3, "faces")
+    b.end_stage()
+
+    _cf_attach_mesh_solve_post(
+        b,
+        case_id=variant,
+        faces_src=faces_m,
+        faces_port="R",
+        domain_room=rm_env,
+        cell_size=0.25,
+        loc_in_mesh_xyz=("0.597", "1.5", "1.5"),
+        sim_mode="transient" if is_transient else "steady",
+        amb_co2_ppm=1000.0,
+        amb_temp_c=26.85,
+        end_time=300 if is_transient else 2000,
+        delta_t=0.05 if is_transient else 1.0,
+        write_int=5 if is_transient else 100,
+        probe_spec=("1.5", "0.0", "0.0", "3.0", "3.0", "24", "24", "YZ Plane"),
+        slice_slider_axis="X",
+        slice_slider_cfg=("Slice X (m)", 1.5, 0.2, 2.8, 2),
+    )
+    return b.save(EXAMPLES / "carbonfly" / "{}.gh".format(variant))
+
+
+def build_carbonfly_02(variant):
+    """02a (transient) and 02b (steady-state): Mechanically ventilated room + LOD0 Manikin."""
+    is_transient = (variant == "02a_simple_mech_vent_human_lod0_transient")
+    heading = (
+        "Carbonfly 官方案例对齐 02a · 机械通风 + LOD0 人体模型（瞬态 0–300 s）"
+        if is_transient
+        else "Carbonfly 官方案例对齐 02b · 机械通风 + LOD0 人体模型（稳态 2000 步）"
+    )
+    summary = (
+        "对齐 RWTH-E3D/carbonfly 官方示例 {}：3.5×3.5×3 m 房间、顶部送风（0.2 m/s, 20 °C, 400 ppm）与回风口、"
+        "BF Carbonfly Manikin 参数化 LOD0 人体（34.7 °C 体表、7.2 L/min 呼气、36 °C、46000 ppm CO₂）。"
+    ).format(variant)
+    b = CanvasBuilder(heading, summary)
+
+    b.begin_stage(
+        "1 :: 原生房间、顶部送回风与 LOD0 人体（BF Carbonfly Manikin）",
+        "使用 BF Carbonfly Manikin 自动生成 9 面水密躯干 + 嘴部呼吸补丁并计算 Du Bois BSA 与质量守恒呼气风速。",
+        color_key="geo",
+    )
+    walls_m, [in_srf, out_srf], env_box = _cf_room_walls_with_cutouts(
+        b, 3.5, 3.5, 3.0, "ceiling",
+        [("Inlet Patch", "1.75 To 2.45", "0.35 To 1.05"), ("Outlet Patch", "1.75 To 2.45", "2.10 To 2.80")],
+    )
+    rm_env = b.comp("BF Room", 1040, 120, nick="Mesh Envelope")
+    b.wire(env_box, rm_env, "_geo")
+    b.attach_inputs(rm_env, [("_name_", b.panel("room_env", 890, 155))])
+
+    bc_wall = b.comp("BF Wall", 1060, 380, nick="Wall 22C")
+    b.attach_inputs(bc_wall, [("temperature_c_", b.panel("22.0", 940, 380))])
+    f_wall = b.comp("BF Face", 1360, 380, nick="wall")
+    b.wire(walls_m, f_wall, "_geo", "R")
+    b.wire(bc_wall, f_wall, "_bc_", "bc")
+    b.attach_inputs(f_wall, [
+        ("_name_", b.panel("wall", 1220, 355)),
+        ("_refine_min_", b.panel("1", 1220, 410)),
+        ("_refine_max_", b.panel("2", 1220, 445)),
+    ])
+
+    vec_in = b.comp("Unit Z", 1000, 620, nick="Supply U")
+    b.attach_inputs(vec_in, [("F", b.slider("U_in (m/s)", -0.2, -1.5, -0.05, 2, 760, 620))], gap_x=38.0)
+    bc_in = b.comp("BF HVAC Inlet", 1220, 620, nick="Supply BC")
+    b.wire(vec_in, bc_in, "_velocity_", "V")
+    b.attach_inputs(bc_in, [
+        ("_role_", b.panel("supply", 1080, 560)),
+        ("_supply_temp_c_", b.panel("20.0", 1080, 650)),
+        ("co2_ppm_", b.panel("400", 1080, 690)),
+    ])
+    f_in = b.comp("BF Face", 1540, 620, nick="inlet")
+    b.wire(in_srf, f_in, "_geo", "S", faint=True)
+    b.wire(bc_in, f_in, "_bc_", "bc")
+    b.attach_inputs(f_in, [
+        ("_name_", b.panel("inlet", 1400, 595)),
+        ("_type_", b.panel("Inlet", 1400, 630)),
+        ("_refine_min_", b.panel("2", 1400, 665)),
+        ("_refine_max_", b.panel("3", 1400, 700)),
+    ])
+
+    bc_out = b.comp("BF HVAC Inlet", 1220, 860, nick="Return BC")
+    b.attach_inputs(bc_out, [("_role_", b.panel("return", 1080, 860))])
+    f_out = b.comp("BF Face", 1540, 860, nick="outlet")
+    b.wire(out_srf, f_out, "_geo", "S", faint=True)
+    b.wire(bc_out, f_out, "_bc_", "bc")
+    b.attach_inputs(f_out, [
+        ("_name_", b.panel("outlet", 1400, 835)),
+        ("_type_", b.panel("Outlet", 1400, 870)),
+        ("_refine_min_", b.panel("2", 1400, 905)),
+        ("_refine_max_", b.panel("3", 1400, 940)),
+    ])
+
+    # LOD0 Manikin centered at (2.0, 2.2, 0.2), facing -Y (180 deg)
+    mk_pt = b.point_3d("2.0", "2.2", "0.2", 1120, 1120, nick="Occupant Base")
+    mk = b.comp("BF Carbonfly Manikin", 1520, 1180, nick="LOD0 Manikin")
+    b.wire(mk_pt, mk, "_base_pt_")
+    b.attach_inputs(mk, [
+        ("_name_", b.panel("occupant_1", 1320, 1080)),
+        ("_width_", b.panel("0.34", 1320, 1115)),
+        ("_height_", b.panel("1.08", 1320, 1150)),
+        ("_stv_height_", b.panel("0.17", 1320, 1185)),
+        ("_activity_", b.panel("heavy", 1320, 1220)),
+        ("_breath_rate_", b.panel("7.2", 1320, 1255)),
+        ("_mouth_scale_", b.panel("10.0", 1320, 1290)),
+        ("_angle_", b.panel("180.0", 1320, 1325)),
+        ("_body_temp_c_", b.panel("34.7", 1320, 1360)),
+        ("_exhale_temp_c_", b.panel("36.0", 1320, 1395)),
+        ("_exhale_co2_", b.panel("46000", 1320, 1430)),
+        ("_transient_", b.toggle("Sinusoidal Breath", False, 1300, 1465)),
+        ("_weight_kg_", b.panel("60.0", 1320, 1500)),
+    ])
+
+    faces_m = b.merge_comp(1860, 760, 4, nick="All Faces")
+    b.wire(f_wall, faces_m, 0, "faces")
+    b.wire(f_in, faces_m, 1, "faces")
+    b.wire(f_out, faces_m, 2, "faces")
+    b.wire(mk, faces_m, 3, "faces")
+    b.end_stage()
+
+    _cf_attach_mesh_solve_post(
+        b,
+        case_id=variant,
+        faces_src=faces_m,
+        faces_port="R",
+        domain_room=rm_env,
+        cell_size=0.28,
+        loc_in_mesh_xyz=("0.597", "1.5", "1.5"),
+        sim_mode="transient" if is_transient else "steady",
+        amb_co2_ppm=1000.0,
+        amb_temp_c=26.85,
+        end_time=300 if is_transient else 2000,
+        delta_t=0.05 if is_transient else 1.0,
+        write_int=5 if is_transient else 100,
+        probe_spec=("2.0", "0.0", "0.0", "3.5", "3.0", "24", "24", "YZ Plane"),
+        slice_slider_axis="X",
+        slice_slider_cfg=("Slice X (m)", 2.0, 0.2, 3.3, 2),
+    )
+    return b.save(EXAMPLES / "carbonfly" / "{}.gh".format(variant))
+
+
+def build_carbonfly_03a():
+    """03a: Naturally ventilated room + Dynamic Window (OpeningBC) + LOD0 Manikin (transient)."""
+    variant = "03a_simple_nat_vent_human_lod0_transient"
+    b = CanvasBuilder(
+        "Carbonfly 官方案例对齐 03a · 自然通风动态开窗 + LOD0 人体（瞬态 0–300 s）",
+        "对齐 RWTH-E3D/carbonfly 官方示例 03a：3.5×3.5×3 m 房间、南向双向动态开窗（OpeningBC: pressureInletOutletVelocity, "
+        "室外 12 °C / 400 ppm）与室内 LOD0 人体，模拟浮力驱动单侧自然通风与 CO₂ 稀释。",
+    )
+
+    b.begin_stage(
+        "1 :: 原生房间、动态开窗（OpeningBC）与 LOD0 人体",
+        "南墙经 Boundary Surfaces 精确扣除 1.4×1.2 m 窗洞并赋予 OpeningBC（室外 12 °C / 400 ppm / 0 Pa 表压）。",
+        color_key="geo",
+    )
+    walls_m, [win_srf], env_box = _cf_room_walls_with_cutouts(
+        b, 3.5, 3.5, 3.0, "south",
+        [("Dynamic Window", "1.2 To 2.6", "1.1 To 2.3")],
+    )
+    rm_env = b.comp("BF Room", 1040, 120, nick="Mesh Envelope")
+    b.wire(env_box, rm_env, "_geo")
+    b.attach_inputs(rm_env, [("_name_", b.panel("room_env", 890, 155))])
+
+    bc_wall = b.comp("BF Wall", 1060, 380, nick="Wall 22C")
+    b.attach_inputs(bc_wall, [("temperature_c_", b.panel("22.0", 940, 380))])
+    f_wall = b.comp("BF Face", 1360, 380, nick="wall")
+    b.wire(walls_m, f_wall, "_geo", "R")
+    b.wire(bc_wall, f_wall, "_bc_", "bc")
+    b.attach_inputs(f_wall, [
+        ("_name_", b.panel("wall", 1220, 355)),
+        ("_refine_min_", b.panel("1", 1220, 410)),
+        ("_refine_max_", b.panel("2", 1220, 445)),
+    ])
+
+    # Dynamic Window (OpeningBC)
+    bc_win = b.comp("BF Boundary Condition", 1220, 660, nick="Dynamic Window BC")
+    b.attach_inputs(bc_win, [
+        ("_bc_type_", b.panel("OpeningBC", 1040, 600)),
+        ("temperature_c_", b.slider("Outdoor T (C)", 12.0, 0.0, 26.0, 1, 860, 645)),
+        ("pressure_", b.panel("0.0", 1060, 695)),
+        ("co2_ppm_", b.panel("400", 1060, 730)),
+    ])
+    f_win = b.comp("BF Face", 1540, 660, nick="window")
+    b.wire(win_srf, f_win, "_geo", "S", faint=True)
+    b.wire(bc_win, f_win, "_bc_", "bc")
+    b.attach_inputs(f_win, [
+        ("_name_", b.panel("window", 1400, 635)),
+        ("_type_", b.panel("Opening", 1400, 670)),
+        ("_refine_min_", b.panel("2", 1400, 705)),
+        ("_refine_max_", b.panel("3", 1400, 740)),
+    ])
+
+    # LOD0 Manikin
+    mk_pt = b.point_3d("2.0", "2.2", "0.2", 1120, 960, nick="Occupant Base")
+    mk = b.comp("BF Carbonfly Manikin", 1520, 1020, nick="LOD0 Manikin")
+    b.wire(mk_pt, mk, "_base_pt_")
+    b.attach_inputs(mk, [
+        ("_name_", b.panel("occupant_1", 1320, 920)),
+        ("_width_", b.panel("0.34", 1320, 955)),
+        ("_height_", b.panel("1.08", 1320, 990)),
+        ("_stv_height_", b.panel("0.17", 1320, 1025)),
+        ("_activity_", b.panel("heavy", 1320, 1060)),
+        ("_breath_rate_", b.panel("7.2", 1320, 1095)),
+        ("_mouth_scale_", b.panel("10.0", 1320, 1130)),
+        ("_angle_", b.panel("180.0", 1320, 1165)),
+        ("_body_temp_c_", b.panel("34.7", 1320, 1200)),
+        ("_exhale_temp_c_", b.panel("36.0", 1320, 1235)),
+        ("_exhale_co2_", b.panel("46000", 1320, 1270)),
+        ("_transient_", b.toggle("Sinusoidal Breath", False, 1300, 1305)),
+        ("_weight_kg_", b.panel("60.0", 1320, 1340)),
+    ])
+
+    faces_m = b.merge_comp(1860, 680, 3, nick="All Faces")
+    b.wire(f_wall, faces_m, 0, "faces")
+    b.wire(f_win, faces_m, 1, "faces")
+    b.wire(mk, faces_m, 2, "faces")
+    b.end_stage()
+
+    _cf_attach_mesh_solve_post(
+        b,
+        case_id=variant,
+        faces_src=faces_m,
+        faces_port="R",
+        domain_room=rm_env,
+        cell_size=0.28,
+        loc_in_mesh_xyz=("0.6", "2.1", "1.5"),
+        sim_mode="transient",
+        amb_co2_ppm=1000.0,
+        amb_temp_c=26.85,
+        end_time=300,
+        delta_t=0.05,
+        write_int=5,
+        probe_spec=("2.0", "0.0", "0.0", "3.5", "3.0", "24", "24", "YZ Plane"),
+        slice_slider_axis="X",
+        slice_slider_cfg=("Slice X (m)", 2.0, 0.2, 3.3, 2),
+    )
+    return b.save(EXAMPLES / "carbonfly" / "{}.gh".format(variant))
+
+
+def build_carbonfly_03b():
+    """03b: Naturally ventilated room + simplified two-patch split window + LOD0 Manikin (steady)."""
+    variant = "03b_simple_nat_vent_human_lod0_steadystate"
+    b = CanvasBuilder(
+        "Carbonfly 官方案例对齐 03b · 自然通风双分区简化窗 + LOD0 人体（稳态 5000 步）",
+        "对齐 RWTH-E3D/carbonfly 官方示例 03b：将南向窗户划分为下部进风（window_bottom, 0.01 m/s, 12 °C, 400 ppm）"
+        "与上部排风（window_top, PressureOutlet），在稳态下高效估算冷空气下沉、热羽流上排的单侧自然通风分布。",
+    )
+
+    b.begin_stage(
+        "1 :: 原生房间、上下双分区窗口与 LOD0 人体",
+        "南墙扣除完整窗洞 [1.2..2.6]×[1.1..2.3]，独立构造 window_bottom [1.1..1.94]（进风）与 window_top [1.94..2.3]（排风）。",
+        color_key="geo",
+    )
+    walls_m, _, env_box = _cf_room_walls_with_cutouts(
+        b, 3.5, 3.5, 3.0, "south",
+        [("Window Hole", "1.2 To 2.6", "1.1 To 2.3")],
+        create_hole_surfaces=False,
+    )
+    rm_env = b.comp("BF Room", 1040, 120, nick="Mesh Envelope")
+    b.wire(env_box, rm_env, "_geo")
+    b.attach_inputs(rm_env, [("_name_", b.panel("room_env", 890, 155))])
+
+    bc_wall = b.comp("BF Wall", 1060, 380, nick="Wall 22C")
+    b.attach_inputs(bc_wall, [("temperature_c_", b.panel("22.0", 940, 380))])
+    f_wall = b.comp("BF Face", 1360, 380, nick="wall")
+    b.wire(walls_m, f_wall, "_geo", "R")
+    b.wire(bc_wall, f_wall, "_bc_", "bc")
+    b.attach_inputs(f_wall, [
+        ("_name_", b.panel("wall", 1220, 355)),
+        ("_refine_min_", b.panel("1", 1220, 410)),
+        ("_refine_max_", b.panel("2", 1220, 445)),
+    ])
+
+    # Two split window patches on y=0: bottom inlet (z 1.1..1.94) + top outlet (z 1.94..2.3)
+    win_bot_srf = b.planar_rect_surface("XZ Plane", (0, 0, 0), "1.2 To 2.6", "1.1 To 1.94", 1180, 600, nick="Window Bottom", preview=True)
+    vec_wb = b.comp("Unit Y", 1000, 720, nick="Inflow U")
+    b.attach_inputs(vec_wb, [("F", b.slider("U_win (m/s)", 0.01, 0.005, 0.5, 3, 760, 720))], gap_x=38.0)
+    bc_wb = b.comp("BF HVAC Inlet", 1240, 720, nick="Win Bottom BC")
+    b.wire(vec_wb, bc_wb, "_velocity_", "V")
+    b.attach_inputs(bc_wb, [
+        ("_role_", b.panel("supply", 1100, 670)),
+        ("_supply_temp_c_", b.slider("Outdoor T (C)", 12.0, 0.0, 26.0, 1, 880, 770)),
+        ("co2_ppm_", b.panel("400", 1100, 815)),
+    ])
+    f_wb = b.comp("BF Face", 1560, 640, nick="window_bottom")
+    b.wire(win_bot_srf, f_wb, "_geo", "S")
+    b.wire(bc_wb, f_wb, "_bc_", "bc")
+    b.attach_inputs(f_wb, [
+        ("_name_", b.panel("window_bottom", 1400, 610)),
+        ("_type_", b.panel("Inlet", 1420, 645)),
+        ("_refine_min_", b.panel("2", 1420, 680)),
+        ("_refine_max_", b.panel("3", 1420, 715)),
+    ])
+
+    win_top_srf = b.planar_rect_surface("XZ Plane", (0, 0, 0), "1.2 To 2.6", "1.94 To 2.3", 1180, 920, nick="Window Top", preview=True)
+    bc_wt = b.comp("BF Outlet", 1260, 1020, nick="Win Top BC")
+    f_wt = b.comp("BF Face", 1560, 940, nick="window_top")
+    b.wire(win_top_srf, f_wt, "_geo", "S")
+    b.wire(bc_wt, f_wt, "_bc_", "bc")
+    b.attach_inputs(f_wt, [
+        ("_name_", b.panel("window_top", 1400, 910)),
+        ("_type_", b.panel("Outlet", 1420, 945)),
+        ("_refine_min_", b.panel("2", 1420, 980)),
+        ("_refine_max_", b.panel("3", 1420, 1015)),
+    ])
+
+    # LOD0 Manikin
+    mk_pt = b.point_3d("2.0", "2.2", "0.2", 1120, 1180, nick="Occupant Base")
+    mk = b.comp("BF Carbonfly Manikin", 1540, 1240, nick="LOD0 Manikin")
+    b.wire(mk_pt, mk, "_base_pt_")
+    b.attach_inputs(mk, [
+        ("_name_", b.panel("occupant_1", 1340, 1140)),
+        ("_width_", b.panel("0.34", 1340, 1175)),
+        ("_height_", b.panel("1.08", 1340, 1210)),
+        ("_stv_height_", b.panel("0.17", 1340, 1245)),
+        ("_activity_", b.panel("heavy", 1340, 1280)),
+        ("_breath_rate_", b.panel("7.2", 1340, 1315)),
+        ("_mouth_scale_", b.panel("10.0", 1340, 1350)),
+        ("_angle_", b.panel("180.0", 1340, 1385)),
+        ("_body_temp_c_", b.panel("34.7", 1340, 1420)),
+        ("_exhale_temp_c_", b.panel("36.0", 1340, 1455)),
+        ("_exhale_co2_", b.panel("46000", 1340, 1490)),
+        ("_transient_", b.toggle("Sinusoidal Breath", False, 1320, 1525)),
+        ("_weight_kg_", b.panel("60.0", 1340, 1560)),
+    ])
+
+    faces_m = b.merge_comp(1880, 780, 4, nick="All Faces")
+    b.wire(f_wall, faces_m, 0, "faces")
+    b.wire(f_wb, faces_m, 1, "faces")
+    b.wire(f_wt, faces_m, 2, "faces")
+    b.wire(mk, faces_m, 3, "faces")
+    b.end_stage()
+
+    _cf_attach_mesh_solve_post(
+        b,
+        case_id=variant,
+        faces_src=faces_m,
+        faces_port="R",
+        domain_room=rm_env,
+        cell_size=0.28,
+        loc_in_mesh_xyz=("0.6", "2.1", "1.5"),
+        sim_mode="steady",
+        amb_co2_ppm=1000.0,
+        amb_temp_c=26.85,
+        end_time=5000,
+        delta_t=1.0,
+        write_int=100,
+        probe_spec=("2.0", "0.0", "0.0", "3.5", "3.0", "24", "24", "YZ Plane"),
+        slice_slider_axis="X",
+        slice_slider_cfg=("Slice X (m)", 2.0, 0.2, 3.3, 2),
+    )
+    return b.save(EXAMPLES / "carbonfly" / "{}.gh".format(variant))
+
+
+def build_carbonfly_03c():
+    """03c: Single-side casement window + external outdoor bounding box + LOD0 Manikin."""
+    variant = "03c_simple_nat_vent_human_lod0_boundingbox"
+    b = CanvasBuilder(
+        "Carbonfly 官方案例对齐 03c · 单侧平开窗 + 室外包围盒自然通风 + LOD0 人体",
+        "对齐 RWTH-E3D/carbonfly 官方示例 03c（Wang et al. 2017）：7×14×7.5 m 室外流场包围盒（0.1 m/s 来流、12 °C、400 ppm）"
+        "包裹 3.5×3.5×3 m 实体厚墙房间（带南窗洞口）、36° 开启单侧平开窗扇与室内 LOD0 人体，支持稳态或瞬态耦合分析。",
+    )
+
+    b.begin_stage(
+        "1 :: 室外流场包围盒、厚墙开窗房间、36° 平开窗扇与 LOD0 人体",
+        "外盒 6 面与 blockMesh 精确对齐（_select_snappy_surfaces 仅导出室内实体墙壳、平开窗扇与人体至 STL），\n"
+        "并通过 BF Refinement Region 对房间与窗口区域局部 2 级加密，实现室内外空气经窗洞无缝连通。",
+        color_key="geo",
+    )
+    # 1A. Outer bounding box faces: [-1.75..5.25] x [-7.0..7.0] x [0.0..7.5]
+    bb_in_srf = b.planar_rect_surface("XZ Plane", (0, -7.0, 0), "-1.75 To 5.25", "0 To 7.5", 480, 120, nick="BBox Inlet", preview=False)
+    vec_bb = b.comp("Unit Y", 700, 180, nick="Wind U")
+    b.attach_inputs(vec_bb, [("F", b.slider("Wind (m/s)", 0.1, 0.02, 2.0, 2, 480, 190))], gap_x=38.0)
+    bc_bb_in = b.comp("BF HVAC Inlet", 920, 160, nick="BBox In BC")
+    b.wire(vec_bb, bc_bb_in, "_velocity_", "V")
+    b.attach_inputs(bc_bb_in, [
+        ("_role_", b.panel("supply", 780, 115)),
+        ("_supply_temp_c_", b.panel("12.0", 780, 210)),
+        ("co2_ppm_", b.panel("400", 780, 245)),
+    ])
+    f_bb_in = b.comp("BF Face", 1220, 140, nick="boundingBoxIn")
+    b.wire(bb_in_srf, f_bb_in, "_geo", "S")
+    b.wire(bc_bb_in, f_bb_in, "_bc_", "bc")
+    b.attach_inputs(f_bb_in, [
+        ("_name_", b.panel("boundingBoxIn", 1070, 120)),
+        ("_type_", b.panel("Inlet", 1080, 155)),
+    ])
+
+    bb_out_srf = b.planar_rect_surface("XZ Plane", (0, 7.0, 0), "-1.75 To 5.25", "0 To 7.5", 480, 320, nick="BBox Outlet", preview=False)
+    bc_bb_out = b.comp("BF Outlet", 920, 350, nick="BBox Out BC")
+    f_bb_out = b.comp("BF Face", 1220, 320, nick="boundingBoxOut")
+    b.wire(bb_out_srf, f_bb_out, "_geo", "S")
+    b.wire(bc_bb_out, f_bb_out, "_bc_", "bc")
+    b.attach_inputs(f_bb_out, [
+        ("_name_", b.panel("boundingBoxOut", 1070, 300)),
+        ("_type_", b.panel("Outlet", 1080, 335)),
+    ])
+
+    bb_w = b.planar_rect_surface("YZ Plane", (-1.75, 0, 0), "-7.0 To 7.0", "0 To 7.5", 480, 480, nick="BBox West", preview=False)
+    bb_e = b.planar_rect_surface("YZ Plane", (5.25, 0, 0), "-7.0 To 7.0", "0 To 7.5", 480, 600, nick="BBox East", preview=False)
+    bb_g = b.planar_rect_surface("XY Plane", (0, 0, 0.0), "-1.75 To 5.25", "-7.0 To 7.0", 480, 720, nick="BBox Ground", preview=False)
+    bb_t = b.planar_rect_surface("XY Plane", (0, 0, 7.5), "-1.75 To 5.25", "-7.0 To 7.0", 480, 840, nick="BBox Top", preview=False)
+    bb_walls_m = b.merge_comp(760, 660, 4, nick="BBox Sides")
+    for idx, s in enumerate((bb_w, bb_e, bb_g, bb_t)):
+        b.wire(s, bb_walls_m, idx, "S")
+    bc_bb_wall = b.comp("BF Wall", 940, 720, nick="Outdoor 12C")
+    b.attach_inputs(bc_bb_wall, [("temperature_c_", b.panel("12.0", 820, 720))])
+    f_bb_walls = b.comp("BF Face", 1220, 660, nick="boundingBox")
+    b.wire(bb_walls_m, f_bb_walls, "_geo", "R")
+    b.wire(bc_bb_wall, f_bb_walls, "_bc_", "bc")
+    b.attach_inputs(f_bb_walls, [("_name_", b.panel("boundingBox", 1070, 640))])
+
+    # 1B. Thick architectural room shell (0.20 m walls) with punched south window opening (watertight solid)
+    rm_outer = b.domain_box(-0.20, 3.70, -0.20, 3.70, 0.0, 3.20, 480, 1020, nick="Room Outer", preview=False)
+    rm_inner = b.domain_box(0.0, 3.5, 0.0, 3.5, 0.20, 3.0, 480, 1180, nick="Room Interior", preview=False)
+    win_cut = b.domain_box(1.2, 2.6, -0.35, 0.35, 1.1, 2.3, 480, 1340, nick="Window Opening", preview=False)
+    cav_m = b.merge_comp(700, 1260, 2, nick="Cavity Pair")
+    b.wire(rm_inner, cav_m, 0)
+    b.wire(win_cut, cav_m, 1)
+    cav_u = b.comp("Solid Union", 880, 1260, nick="Room+Win Cavity", preview=False)
+    b.wire(cav_m, cav_u, "B", "R")
+    rm_shell = b.comp("Solid Difference", 1080, 1120, nick="Hollow Room Shell", preview=True)
+    b.wire(rm_outer, rm_shell, "A")
+    b.wire(cav_u, rm_shell, "B", "R")
+
+    bc_rm = b.comp("BF Wall", 1100, 1300, nick="Room Wall 22C")
+    b.attach_inputs(bc_rm, [("temperature_c_", b.panel("22.0", 980, 1300))])
+    f_rm_shell = b.comp("BF Face", 1420, 1120, nick="wall")
+    b.wire(rm_shell, f_rm_shell, "_geo", "R")
+    b.wire(bc_rm, f_rm_shell, "_bc_", "bc")
+    b.attach_inputs(f_rm_shell, [
+        ("_name_", b.panel("wall", 1280, 1090)),
+        ("_refine_min_", b.panel("1", 1280, 1135)),
+        ("_refine_max_", b.panel("2", 1280, 1170)),
+        ("_as_mesh_", b.toggle("Single Patch", True, 1260, 1210)),
+    ])
+
+    # 1C. Single-side casement window leaf (0.08 m thick, clean 8 cm clearance around jamb/lintel to prevent skewed cells)
+    leaf0 = b.domain_box(1.28, 2.52, 0.10, 0.18, 1.18, 2.22, 480, 1540, nick="Casement Leaf", preview=False)
+    hinge_pt = b.point_3d("1.28", "0.14", "1.18", 480, 1690, nick="Hinge Point")
+    hinge_ax = b.comp("Unit Z", 700, 1730, nick="Hinge Axis")
+    ang_rad = b.comp("Multiplication", 740, 1600, nick="Deg->Rad")
+    b.attach_inputs(ang_rad, [
+        ("A", b.slider("Casement Angle (deg)", 36.0, 5.0, 90.0, 0, 480, 1595)),
+        ("B", b.panel("0.01745329", 580, 1635)),
+    ])
+    leaf_rot = b.comp("Rotate 3D", 1040, 1580, nick="Open Casement", preview=True)
+    b.wire(leaf0, leaf_rot, "G")
+    b.wire(ang_rad, leaf_rot, "A", "R")
+    b.wire(hinge_pt, leaf_rot, "C")
+    b.wire(hinge_ax, leaf_rot, "X", "V")
+
+    f_leaf = b.comp("BF Face", 1420, 1580, nick="window")
+    b.wire(leaf_rot, f_leaf, "_geo", "G")
+    b.wire(bc_rm, f_leaf, "_bc_", "bc", faint=True)
+    b.attach_inputs(f_leaf, [
+        ("_name_", b.panel("window", 1280, 1550)),
+        ("_refine_min_", b.panel("2", 1280, 1595)),
+        ("_refine_max_", b.panel("3", 1280, 1630)),
+        ("_as_mesh_", b.toggle("Single Patch", True, 1260, 1670)),
+    ])
+
+    # 1D. Local Refinement Region covering room + window wake (level 1 brings 0.40 m -> 0.20 m inside room)
+    ref_box = b.domain_box(-0.6, 4.2, -1.6, 4.2, 0.0, 3.8, 1020, 1840, nick="Room Refine Box", preview=False)
+    ref_reg = b.comp("BF Refinement Region", 1420, 1840, nick="Room Zone Refine")
+    b.wire(ref_box, ref_reg, "_geo")
+    b.attach_inputs(ref_reg, [
+        ("_name_", b.panel("room_zone", 1260, 1810)),
+        ("_level", b.panel("1", 1260, 1860)),
+    ])
+
+    # 1E. LOD0 Manikin inside room (z base 0.25 m above 0.20 m floor)
+    mk_pt = b.point_3d("2.0", "2.2", "0.25", 1120, 2040, nick="Occupant Base")
+    mk = b.comp("BF Carbonfly Manikin", 1480, 2100, nick="LOD0 Manikin")
+    b.wire(mk_pt, mk, "_base_pt_")
+    b.attach_inputs(mk, [
+        ("_name_", b.panel("occupant_1", 1280, 2000)),
+        ("_width_", b.panel("0.34", 1280, 2035)),
+        ("_height_", b.panel("1.08", 1280, 2070)),
+        ("_stv_height_", b.panel("0.17", 1280, 2105)),
+        ("_activity_", b.panel("heavy", 1280, 2140)),
+        ("_breath_rate_", b.panel("7.2", 1280, 2175)),
+        ("_mouth_scale_", b.panel("10.0", 1280, 2210)),
+        ("_angle_", b.panel("180.0", 1280, 2245)),
+        ("_body_temp_c_", b.panel("34.7", 1280, 2280)),
+        ("_exhale_temp_c_", b.panel("36.0", 1280, 2315)),
+        ("_exhale_co2_", b.panel("46000", 1280, 2350)),
+        ("_transient_", b.toggle("Sinusoidal Breath", False, 1260, 2385)),
+        ("_weight_kg_", b.panel("60.0", 1280, 2420)),
+    ])
+
+    faces_m = b.merge_comp(1820, 1080, 6, nick="All Faces")
+    b.wire(f_bb_in, faces_m, 0, "faces")
+    b.wire(f_bb_out, faces_m, 1, "faces")
+    b.wire(f_bb_walls, faces_m, 2, "faces")
+    b.wire(f_rm_shell, faces_m, 3, "faces")
+    b.wire(f_leaf, faces_m, 4, "faces")
+    b.wire(mk, faces_m, 5, "faces")
+    b.end_stage()
+
+    _cf_attach_mesh_solve_post(
+        b,
+        case_id=variant,
+        faces_src=faces_m,
+        faces_port="R",
+        domain_room=None,
+        cell_size=0.40,
+        loc_in_mesh_xyz=("0.6", "2.1", "1.5"),
+        sim_mode="transient",
+        amb_co2_ppm=1000.0,
+        amb_temp_c=26.85,
+        end_time=600,
+        delta_t=0.05,
+        write_int=10,
+        probe_spec=("2.0", "-3.0", "0.0", "7.5", "4.0", "30", "16", "YZ Plane"),
+        block_mesh_override=(("-1.75", "-7.0", "0.0"), ("5.25", "7.0", "7.5"), 0.40),
+        refinement_src=ref_reg,
+        slice_slider_axis="X",
+        slice_slider_cfg=("Slice X (m)", 2.0, 0.2, 3.3, 2),
+    )
+    return b.save(EXAMPLES / "carbonfly" / "{}.gh".format(variant))
+
+
+def build_carbonfly_04():
+    """04: Mechanically ventilated room with TWO LOD0 manikins (sleeping + sitting) & Gagge two-node comfort."""
+    variant = "04_thermal_comfort_Gagge_two_node_model"
+    b = CanvasBuilder(
+        "Carbonfly 官方案例对齐 04 · 双人体（睡眠 + 坐姿）与 Gagge 双节点热舒适模型",
+        "对齐 RWTH-E3D/carbonfly 官方示例 04：4×4×3 m 机械通风房间（送风 0.05 m/s, 20 °C）内含卧姿睡眠人体（被厚 3 cm、"
+        "体表 33.67 °C、核心 37.03 °C）与坐姿人体（体表 34.44 °C、核心 36.89 °C），瞬态 600 s 并行评估坐姿与睡眠双节点热舒适。",
+    )
+
+    b.begin_stage(
+        "1 :: 原生房间、送回风与双人体（卧姿睡眠 + 坐姿 LOD0）",
+        "卧姿睡眠人体由原生 GH 精确开洞构造（口部向上呼气），坐姿人体由 BF Carbonfly Manikin 生成，双方均保持 7.2 L/min、46000 ppm CO₂。",
+        color_key="geo",
+    )
+    walls_m, [in_srf, out_srf], env_box = _cf_room_walls_with_cutouts(
+        b, 4.0, 4.0, 3.0, "ceiling",
+        [("Inlet Patch", "2.0 To 2.6", "0.667 To 1.267"), ("Outlet Patch", "2.0 To 2.6", "2.667 To 3.267")],
+    )
+    rm_env = b.comp("BF Room", 1040, 120, nick="Mesh Envelope")
+    b.wire(env_box, rm_env, "_geo")
+    b.attach_inputs(rm_env, [("_name_", b.panel("room_env", 890, 155))])
+
+    bc_wall = b.comp("BF Wall", 1060, 380, nick="Wall 22C")
+    b.attach_inputs(bc_wall, [("temperature_c_", b.panel("22.0", 940, 380))])
+    f_wall = b.comp("BF Face", 1360, 380, nick="wall")
+    b.wire(walls_m, f_wall, "_geo", "R")
+    b.wire(bc_wall, f_wall, "_bc_", "bc")
+    b.attach_inputs(f_wall, [
+        ("_name_", b.panel("wall", 1220, 355)),
+        ("_refine_min_", b.panel("1", 1220, 410)),
+        ("_refine_max_", b.panel("2", 1220, 445)),
+    ])
+
+    vec_in = b.comp("Unit Z", 1000, 620, nick="Supply U")
+    b.attach_inputs(vec_in, [("F", b.slider("U_in (m/s)", -0.05, -0.5, -0.01, 2, 760, 620))], gap_x=38.0)
+    bc_in = b.comp("BF HVAC Inlet", 1220, 620, nick="Supply BC")
+    b.wire(vec_in, bc_in, "_velocity_", "V")
+    b.attach_inputs(bc_in, [
+        ("_role_", b.panel("supply", 1080, 560)),
+        ("_supply_temp_c_", b.panel("20.0", 1080, 650)),
+        ("co2_ppm_", b.panel("400", 1080, 690)),
+    ])
+    f_in = b.comp("BF Face", 1540, 620, nick="inlet")
+    b.wire(in_srf, f_in, "_geo", "S", faint=True)
+    b.wire(bc_in, f_in, "_bc_", "bc")
+    b.attach_inputs(f_in, [
+        ("_name_", b.panel("inlet", 1400, 595)),
+        ("_type_", b.panel("Inlet", 1400, 630)),
+        ("_refine_min_", b.panel("2", 1400, 665)),
+        ("_refine_max_", b.panel("3", 1400, 700)),
+    ])
+
+    bc_out = b.comp("BF HVAC Inlet", 1220, 860, nick="Return BC")
+    b.attach_inputs(bc_out, [("_role_", b.panel("return", 1080, 860))])
+    f_out = b.comp("BF Face", 1540, 860, nick="outlet")
+    b.wire(out_srf, f_out, "_geo", "S", faint=True)
+    b.wire(bc_out, f_out, "_bc_", "bc")
+    b.attach_inputs(f_out, [
+        ("_name_", b.panel("outlet", 1400, 835)),
+        ("_type_", b.panel("Outlet", 1400, 870)),
+        ("_refine_min_", b.panel("2", 1400, 905)),
+        ("_refine_max_", b.panel("3", 1400, 940)),
+    ])
+
+    # Manikin 1: Sleeping (horizontal box [2.0765..3.10] x [0.35..0.75] x [0.30..0.70], mouth on top z=0.70)
+    slp_bot = b.planar_rect_surface("XY Plane", (0, 0, 0.30), "2.0765 To 3.10", "0.35 To 0.75", 480, 1140, nick="Sleep Bot", preview=True)
+    slp_s = b.planar_rect_surface("XZ Plane", (0, 0.35, 0), "2.0765 To 3.10", "0.30 To 0.70", 480, 1260, nick="Sleep South", preview=True)
+    slp_n = b.planar_rect_surface("XZ Plane", (0, 0.75, 0), "2.0765 To 3.10", "0.30 To 0.70", 480, 1380, nick="Sleep North", preview=True)
+    slp_w = b.planar_rect_surface("YZ Plane", (2.0765, 0, 0), "0.35 To 0.75", "0.30 To 0.70", 480, 1500, nick="Sleep Head", preview=True)
+    slp_e = b.planar_rect_surface("YZ Plane", (3.10, 0, 0), "0.35 To 0.75", "0.30 To 0.70", 480, 1620, nick="Sleep Foot", preview=True)
+    slp_top, [slp_mouth_srf] = b.cutout_planar_surface(
+        "XY Plane", (0, 0, 0.70), "2.0765 To 3.10", "0.35 To 0.75",
+        [("Sleep Mouth", "2.21 To 2.27", "0.51 To 0.59")],
+        740, 1760, nick="Sleep Top", preview=True,
+    )
+    slp_body_m = b.merge_comp(1040, 1460, 6, nick="Sleeping Body")
+    for idx, s in enumerate((slp_bot, slp_s, slp_n, slp_w, slp_e, slp_top)):
+        b.wire(s, slp_body_m, idx, "S")
+
+    bc_slp = b.comp("BF Wall", 1220, 1520, nick="Sleep Skin 33.67C")
+    b.attach_inputs(bc_slp, [("temperature_c_", b.panel("33.67", 1080, 1520))])
+    f_slp_body = b.comp("BF Face", 1540, 1460, nick="sleeping_body")
+    b.wire(slp_body_m, f_slp_body, "_geo", "R")
+    b.wire(bc_slp, f_slp_body, "_bc_", "bc")
+    b.attach_inputs(f_slp_body, [
+        ("_name_", b.panel("sleeping_body", 1380, 1430)),
+        ("_refine_min_", b.panel("2", 1400, 1475)),
+        ("_refine_max_", b.panel("3", 1400, 1510)),
+        ("_as_mesh_", b.toggle("Single Patch", True, 1380, 1550)),
+    ])
+
+    vec_sm = b.comp("Unit Z", 1020, 1800, nick="Sleep Breath U")
+    b.attach_inputs(vec_sm, [("F", b.panel("0.025", 900, 1800))], gap_x=38.0)
+    bc_sm = b.comp("BF HVAC Inlet", 1260, 1800, nick="Sleep Mouth BC")
+    b.wire(vec_sm, bc_sm, "_velocity_", "V")
+    b.attach_inputs(bc_sm, [
+        ("_role_", b.panel("supply", 1120, 1745)),
+        ("_supply_temp_c_", b.panel("37.03", 1120, 1835)),
+        ("co2_ppm_", b.panel("46000", 1120, 1875)),
+    ])
+    f_slp_mouth = b.comp("BF Face", 1560, 1800, nick="sleeping_mouth")
+    b.wire(slp_mouth_srf, f_slp_mouth, "_geo", "S", faint=True)
+    b.wire(bc_sm, f_slp_mouth, "_bc_", "bc")
+    b.attach_inputs(f_slp_mouth, [
+        ("_name_", b.panel("sleeping_mouth", 1400, 1770)),
+        ("_type_", b.panel("Inlet", 1420, 1805)),
+        ("_refine_min_", b.panel("4", 1420, 1840)),
+        ("_refine_max_", b.panel("5", 1420, 1875)),
+    ])
+
+    # Manikin 2: Sitting LOD0 at (2.35, 2.80, 0.20), T_skin = 34.44 C, T_core = 36.89 C
+    mk_pt = b.point_3d("2.35", "2.80", "0.20", 1120, 2080, nick="Sitting Base")
+    mk = b.comp("BF Carbonfly Manikin", 1540, 2140, nick="Sitting Manikin")
+    b.wire(mk_pt, mk, "_base_pt_")
+    b.attach_inputs(mk, [
+        ("_name_", b.panel("sitting_occupant", 1320, 2040)),
+        ("_width_", b.panel("0.40", 1340, 2075)),
+        ("_height_", b.panel("0.99", 1340, 2110)),
+        ("_stv_height_", b.panel("0.17", 1340, 2145)),
+        ("_activity_", b.panel("heavy", 1340, 2180)),
+        ("_breath_rate_", b.panel("7.2", 1340, 2215)),
+        ("_mouth_scale_", b.panel("10.0", 1340, 2250)),
+        ("_angle_", b.panel("180.0", 1340, 2285)),
+        ("_body_temp_c_", b.panel("34.44", 1340, 2320)),
+        ("_exhale_temp_c_", b.panel("36.89", 1340, 2355)),
+        ("_exhale_co2_", b.panel("46000", 1340, 2390)),
+        ("_transient_", b.toggle("Sinusoidal Breath", False, 1320, 2425)),
+        ("_weight_kg_", b.panel("75.0", 1340, 2460)),
+    ])
+
+    faces_m = b.merge_comp(1900, 1180, 6, nick="All Faces")
+    b.wire(f_wall, faces_m, 0, "faces")
+    b.wire(f_in, faces_m, 1, "faces")
+    b.wire(f_out, faces_m, 2, "faces")
+    b.wire(f_slp_body, faces_m, 3, "faces")
+    b.wire(f_slp_mouth, faces_m, 4, "faces")
+    b.wire(mk, faces_m, 5, "faces")
+    b.end_stage()
+
+    _cf_attach_mesh_solve_post(
+        b,
+        case_id=variant,
+        faces_src=faces_m,
+        faces_port="R",
+        domain_room=rm_env,
+        cell_size=0.28,
+        loc_in_mesh_xyz=("0.597", "1.5", "1.5"),
+        sim_mode="transient",
+        amb_co2_ppm=1000.0,
+        amb_temp_c=26.85,
+        end_time=600,
+        delta_t=0.05,
+        write_int=5,
+        probe_spec=("2.35", "0.0", "0.0", "4.0", "3.0", "24", "20", "YZ Plane"),
+        gagge_cfg={"met": 1.2, "clo": 0.5, "rh": 50.0, "position": "sitting"},
+        sleep_gagge_cfg={"clo": 0.5, "rh": 50.0, "quilt_cm": 3.0},
+        slice_slider_axis="X",
+        slice_slider_cfg=("Slice X (m)", 2.35, 0.2, 3.8, 2),
+    )
+    return b.save(EXAMPLES / "carbonfly" / "{}.gh".format(variant))
+
+
+def build_carbonfly_05():
+    """05: Mechanically ventilated room + LOD0 Manikin with Sinusoidal Dynamic Respiration (12 bpm)."""
+    variant = "05_dynamic_respiration"
+    b = CanvasBuilder(
+        "Carbonfly 官方案例对齐 05 · 周期性正弦动态呼吸（12 bpm, 0–120 s）",
+        "对齐 RWTH-E3D/carbonfly 官方示例 05：4×4×3 m 机械通风房间（送风 0.05 m/s, 20 °C）+ BF Carbonfly Manikin "
+        "启用原生 OF13 flowRateInletVelocity 正弦呼吸（12 次/分、7.2 L/min、Persily & De Jonge 46667 ppm CO₂），瞬态 120 s。",
+    )
+
+    b.begin_stage(
+        "1 :: 原生房间、顶部送回风与动态正弦呼吸人体",
+        "BF Carbonfly Manikin 开启 _transient_=True 与 _breath_bpm_=12，自动写出零编译 OF13 正弦呼吸边界条件。",
+        color_key="geo",
+    )
+    walls_m, [in_srf, out_srf], env_box = _cf_room_walls_with_cutouts(
+        b, 4.0, 4.0, 3.0, "ceiling",
+        [("Inlet Patch", "2.0 To 2.6", "0.667 To 1.267"), ("Outlet Patch", "2.0 To 2.6", "2.667 To 3.267")],
+    )
+    rm_env = b.comp("BF Room", 1040, 120, nick="Mesh Envelope")
+    b.wire(env_box, rm_env, "_geo")
+    b.attach_inputs(rm_env, [("_name_", b.panel("room_env", 890, 155))])
+
+    bc_wall = b.comp("BF Wall", 1060, 380, nick="Wall 22C")
+    b.attach_inputs(bc_wall, [("temperature_c_", b.panel("22.0", 940, 380))])
+    f_wall = b.comp("BF Face", 1360, 380, nick="wall")
+    b.wire(walls_m, f_wall, "_geo", "R")
+    b.wire(bc_wall, f_wall, "_bc_", "bc")
+    b.attach_inputs(f_wall, [
+        ("_name_", b.panel("wall", 1220, 355)),
+        ("_refine_min_", b.panel("1", 1220, 410)),
+        ("_refine_max_", b.panel("2", 1220, 445)),
+    ])
+
+    vec_in = b.comp("Unit Z", 1000, 620, nick="Supply U")
+    b.attach_inputs(vec_in, [("F", b.slider("U_in (m/s)", -0.05, -0.5, -0.01, 2, 760, 620))], gap_x=38.0)
+    bc_in = b.comp("BF HVAC Inlet", 1220, 620, nick="Supply BC")
+    b.wire(vec_in, bc_in, "_velocity_", "V")
+    b.attach_inputs(bc_in, [
+        ("_role_", b.panel("supply", 1080, 560)),
+        ("_supply_temp_c_", b.panel("20.0", 1080, 650)),
+        ("co2_ppm_", b.panel("400", 1080, 690)),
+    ])
+    f_in = b.comp("BF Face", 1540, 620, nick="inlet")
+    b.wire(in_srf, f_in, "_geo", "S", faint=True)
+    b.wire(bc_in, f_in, "_bc_", "bc")
+    b.attach_inputs(f_in, [
+        ("_name_", b.panel("inlet", 1400, 595)),
+        ("_type_", b.panel("Inlet", 1400, 630)),
+        ("_refine_min_", b.panel("2", 1400, 665)),
+        ("_refine_max_", b.panel("3", 1400, 700)),
+    ])
+
+    bc_out = b.comp("BF HVAC Inlet", 1220, 860, nick="Return BC")
+    b.attach_inputs(bc_out, [("_role_", b.panel("return", 1080, 860))])
+    f_out = b.comp("BF Face", 1540, 860, nick="outlet")
+    b.wire(out_srf, f_out, "_geo", "S", faint=True)
+    b.wire(bc_out, f_out, "_bc_", "bc")
+    b.attach_inputs(f_out, [
+        ("_name_", b.panel("outlet", 1400, 835)),
+        ("_type_", b.panel("Outlet", 1400, 870)),
+        ("_refine_min_", b.panel("2", 1400, 905)),
+        ("_refine_max_", b.panel("3", 1400, 940)),
+    ])
+
+    mk_pt = b.point_3d("2.35", "2.80", "0.20", 1120, 1120, nick="Occupant Base")
+    mk = b.comp("BF Carbonfly Manikin", 1540, 1180, nick="Dynamic Respiration")
+    b.wire(mk_pt, mk, "_base_pt_")
+    b.attach_inputs(mk, [
+        ("_name_", b.panel("occupant_1", 1340, 1060)),
+        ("_width_", b.panel("0.40", 1340, 1095)),
+        ("_height_", b.panel("1.055", 1340, 1130)),
+        ("_stv_height_", b.panel("0.17", 1340, 1165)),
+        ("_activity_", b.panel("heavy", 1340, 1200)),
+        ("_breath_rate_", b.slider("Breath (L/min)", 7.2, 4.0, 20.0, 1, 1120, 1235)),
+        ("_mouth_scale_", b.panel("10.0", 1340, 1275)),
+        ("_angle_", b.panel("180.0", 1340, 1310)),
+        ("_body_temp_c_", b.panel("34.4", 1340, 1345)),
+        ("_exhale_temp_c_", b.panel("36.9", 1340, 1380)),
+        ("_exhale_co2_", b.panel("46667", 1340, 1415)),
+        ("_transient_", b.toggle("Sinusoidal Breath", True, 1320, 1450)),
+        ("_breath_bpm_", b.slider("Freq (bpm)", 12.0, 6.0, 24.0, 1, 1120, 1490)),
+        ("_weight_kg_", b.panel("75.0", 1340, 1530)),
+    ])
+
+    faces_m = b.merge_comp(1880, 760, 4, nick="All Faces")
+    b.wire(f_wall, faces_m, 0, "faces")
+    b.wire(f_in, faces_m, 1, "faces")
+    b.wire(f_out, faces_m, 2, "faces")
+    b.wire(mk, faces_m, 3, "faces")
+    b.end_stage()
+
+    _cf_attach_mesh_solve_post(
+        b,
+        case_id=variant,
+        faces_src=faces_m,
+        faces_port="R",
+        domain_room=rm_env,
+        cell_size=0.28,
+        loc_in_mesh_xyz=("0.597", "1.5", "1.5"),
+        sim_mode="transient",
+        amb_co2_ppm=800.0,
+        amb_temp_c=22.0,
+        end_time=120,
+        delta_t=0.02,
+        write_int=1,
+        probe_spec=("2.35", "0.0", "0.0", "4.0", "3.0", "24", "20", "YZ Plane"),
+        gagge_cfg={"met": 1.4, "clo": 0.5, "rh": 50.0, "position": "sitting"},
+        slice_slider_axis="X",
+        slice_slider_cfg=("Slice X (m)", 2.35, 0.2, 3.8, 2),
+    )
+    return b.save(EXAMPLES / "carbonfly" / "{}.gh".format(variant))
+
+
+def build_carbonfly_06():
+    """06: Split AC indoor unit cabinet + RecircSupply/Return + door_bottom_gap + Dynamic Respiration."""
+    variant = "06_split_ac_recirc_transient"
+    b = CanvasBuilder(
+        "Carbonfly 官方案例对齐 06 · 分体式空调室内机映射回流 + 动态呼吸（瞬态 0–180 s）",
+        "对齐 RWTH-E3D/carbonfly 官方示例 06：4×4×3 m 房间内含分体空调柜机（ac_supply 18 °C 制冷且 CO₂ 等浓度映射自 ac_return）、"
+        "南墙底部 door_bottom_gap 泄压缝（避免密闭腔压力发散）与 12 bpm 动态呼吸 LOD0 人体。",
+    )
+
+    b.begin_stage(
+        "1 :: 原生房间、门底泄压缝、分体空调柜机与动态呼吸人体",
+        "南墙经 Region Difference 精确扣除 door_bottom_gap；分体空调柜机前表面扣除 ac_supply/ac_return，"
+        "自动生成 OF13 原生 outletMappedUniformInlet CO₂ 回流映射。",
+        color_key="geo",
+    )
+    walls_m, [gap_srf], env_box = _cf_room_walls_with_cutouts(
+        b, 4.0, 4.0, 3.0, "south",
+        [("Door Bottom Gap", "0.1 To 1.3", "0.0 To 0.15")],
+        edge_touching=True,
+    )
+    rm_env = b.comp("BF Room", 1040, 120, nick="Mesh Envelope")
+    b.wire(env_box, rm_env, "_geo")
+    b.attach_inputs(rm_env, [("_name_", b.panel("room_env", 890, 155))])
+
+    bc_wall = b.comp("BF Wall", 1060, 380, nick="Wall 22C")
+    b.attach_inputs(bc_wall, [("temperature_c_", b.panel("22.0", 940, 380))])
+    f_wall = b.comp("BF Face", 1360, 380, nick="wall")
+    b.wire(walls_m, f_wall, "_geo", "R")
+    b.wire(bc_wall, f_wall, "_bc_", "bc")
+    b.attach_inputs(f_wall, [
+        ("_name_", b.panel("wall", 1220, 355)),
+        ("_refine_min_", b.panel("1", 1220, 410)),
+        ("_refine_max_", b.panel("2", 1220, 445)),
+    ])
+
+    # Door bottom leakage gap (pressure anchor)
+    bc_gap = b.comp("BF Outlet", 1240, 620, nick="Door Gap BC")
+    f_gap = b.comp("BF Face", 1540, 620, nick="door_bottom_gap")
+    b.wire(gap_srf, f_gap, "_geo", "S", faint=True)
+    b.wire(bc_gap, f_gap, "_bc_", "bc")
+    b.attach_inputs(f_gap, [
+        ("_name_", b.panel("door_bottom_gap", 1380, 590)),
+        ("_type_", b.panel("Outlet", 1400, 625)),
+        ("_refine_min_", b.panel("2", 1400, 660)),
+        ("_refine_max_", b.panel("3", 1400, 695)),
+    ])
+
+    # Split AC cabinet [2.5..3.1] x [0.2..0.5] x [0.0..2.0] with front (y=0.5) cutouts for ac_supply & ac_return
+    ac_b = b.planar_rect_surface("XZ Plane", (0, 0.2, 0), "2.5 To 3.1", "0.0 To 2.0", 480, 1080, nick="AC Back", preview=True)
+    ac_w = b.planar_rect_surface("YZ Plane", (2.5, 0, 0), "0.2 To 0.5", "0.0 To 2.0", 480, 1200, nick="AC West", preview=True)
+    ac_e = b.planar_rect_surface("YZ Plane", (3.1, 0, 0), "0.2 To 0.5", "0.0 To 2.0", 480, 1320, nick="AC East", preview=True)
+    ac_t = b.planar_rect_surface("XY Plane", (0, 0, 2.0), "2.5 To 3.1", "0.2 To 0.5", 480, 1440, nick="AC Top", preview=True)
+    ac_bot = b.planar_rect_surface("XY Plane", (0, 0, 0.0), "2.5 To 3.1", "0.2 To 0.5", 480, 1560, nick="AC Bot", preview=True)
+    ac_f, [ac_sup_srf, ac_ret_srf] = b.cutout_planar_surface(
+        "XZ Plane", (0, 0.5, 0), "2.5 To 3.1", "0.0 To 2.0",
+        [("AC Supply", "2.56 To 3.04", "1.4 To 1.9"), ("AC Return", "2.56 To 3.04", "0.1 To 0.6")],
+        740, 1700, nick="AC Front", preview=True,
+    )
+    ac_body_m = b.merge_comp(1040, 1340, 6, nick="AC Cabinet")
+    for idx, s in enumerate((ac_b, ac_w, ac_e, ac_t, ac_bot, ac_f)):
+        b.wire(s, ac_body_m, idx, "S")
+    f_ac = b.comp("BF Face", 1540, 1340, nick="ac")
+    b.wire(ac_body_m, f_ac, "_geo", "R")
+    b.wire(bc_wall, f_ac, "_bc_", "bc", faint=True)
+    b.attach_inputs(f_ac, [
+        ("_name_", b.panel("ac", 1400, 1310)),
+        ("_refine_min_", b.panel("2", 1400, 1355)),
+        ("_refine_max_", b.panel("3", 1400, 1390)),
+        ("_as_mesh_", b.toggle("Single Patch", True, 1380, 1430)),
+    ])
+
+    # AC Supply (recirc_supply: +Y 0.8 m/s, deltaT = -10 C -> 18 C from 28 C ambient, CO2 mapped from ac_return)
+    vec_sup = b.comp("Unit Y", 1020, 1620, nick="AC Supply U")
+    b.attach_inputs(vec_sup, [("F", b.slider("U_AC (m/s)", 0.8, 0.2, 2.5, 2, 780, 1620))], gap_x=38.0)
+    bc_sup = b.comp("BF HVAC Inlet", 1260, 1620, nick="RecircSupply")
+    b.wire(vec_sup, bc_sup, "_velocity_", "V")
+    b.attach_inputs(bc_sup, [
+        ("_role_", b.panel("recirc_supply", 1100, 1555)),
+        ("area_", b.panel("0.24", 1120, 1655)),
+        ("pair_patch_", b.panel("ac_return", 1100, 1690)),
+        ("delta_temp_c_", b.slider("Cool dT (C)", -10.0, -14.0, -2.0, 1, 880, 1730)),
+    ])
+    f_sup = b.comp("BF Face", 1560, 1620, nick="ac_supply")
+    b.wire(ac_sup_srf, f_sup, "_geo", "S", faint=True)
+    b.wire(bc_sup, f_sup, "_bc_", "bc")
+    b.attach_inputs(f_sup, [
+        ("_name_", b.panel("ac_supply", 1400, 1590)),
+        ("_type_", b.panel("Inlet", 1420, 1625)),
+        ("_refine_min_", b.panel("2", 1420, 1660)),
+        ("_refine_max_", b.panel("3", 1420, 1695)),
+    ])
+
+    # AC Return (recirc_return: -Y 0.8 m/s extracting air from room into cabinet)
+    vec_ret = b.comp("Unit Y", 1020, 1900, nick="AC Return U")
+    b.attach_inputs(vec_ret, [("F", b.panel("-0.8", 900, 1900))], gap_x=38.0)
+    bc_ret = b.comp("BF HVAC Inlet", 1260, 1900, nick="RecircReturn")
+    b.wire(vec_ret, bc_ret, "_velocity_", "V")
+    b.attach_inputs(bc_ret, [
+        ("_role_", b.panel("recirc_return", 1100, 1845)),
+        ("area_", b.panel("0.24", 1120, 1935)),
+        ("pair_patch_", b.panel("ac_supply", 1100, 1970)),
+        ("delta_temp_c_", b.panel("-10.0", 1120, 2005)),
+    ])
+    f_ret = b.comp("BF Face", 1560, 1900, nick="ac_return")
+    b.wire(ac_ret_srf, f_ret, "_geo", "S", faint=True)
+    b.wire(bc_ret, f_ret, "_bc_", "bc")
+    b.attach_inputs(f_ret, [
+        ("_name_", b.panel("ac_return", 1400, 1870)),
+        ("_type_", b.panel("Outlet", 1420, 1905)),
+        ("_refine_min_", b.panel("2", 1420, 1940)),
+        ("_refine_max_", b.panel("3", 1420, 1975)),
+    ])
+
+    # LOD0 Manikin with Dynamic Respiration at (2.80, 3.10, 0.20) facing AC (-Y)
+    mk_pt = b.point_3d("2.80", "3.10", "0.20", 1120, 2180, nick="Occupant Base")
+    mk = b.comp("BF Carbonfly Manikin", 1540, 2240, nick="Dynamic Manikin")
+    b.wire(mk_pt, mk, "_base_pt_")
+    b.attach_inputs(mk, [
+        ("_name_", b.panel("occupant_1", 1340, 2120)),
+        ("_width_", b.panel("0.40", 1340, 2155)),
+        ("_height_", b.panel("1.055", 1340, 2190)),
+        ("_stv_height_", b.panel("0.17", 1340, 2225)),
+        ("_activity_", b.panel("heavy", 1340, 2260)),
+        ("_breath_rate_", b.panel("7.2", 1340, 2295)),
+        ("_mouth_scale_", b.panel("10.0", 1340, 2330)),
+        ("_angle_", b.panel("180.0", 1340, 2365)),
+        ("_body_temp_c_", b.panel("34.4", 1340, 2400)),
+        ("_exhale_temp_c_", b.panel("36.9", 1340, 2435)),
+        ("_exhale_co2_", b.panel("46667", 1340, 2470)),
+        ("_transient_", b.toggle("Sinusoidal Breath", True, 1320, 2505)),
+        ("_breath_bpm_", b.panel("12.0", 1340, 2540)),
+        ("_weight_kg_", b.panel("75.0", 1340, 2575)),
+    ])
+
+    faces_m = b.merge_comp(1900, 1280, 6, nick="All Faces")
+    b.wire(f_wall, faces_m, 0, "faces")
+    b.wire(f_gap, faces_m, 1, "faces")
+    b.wire(f_ac, faces_m, 2, "faces")
+    b.wire(f_sup, faces_m, 3, "faces")
+    b.wire(f_ret, faces_m, 4, "faces")
+    b.wire(mk, faces_m, 5, "faces")
+    b.end_stage()
+
+    _cf_attach_mesh_solve_post(
+        b,
+        case_id=variant,
+        faces_src=faces_m,
+        faces_port="R",
+        domain_room=rm_env,
+        cell_size=0.28,
+        loc_in_mesh_xyz=("0.597", "1.5", "1.5"),
+        sim_mode="transient",
+        amb_co2_ppm=800.0,
+        amb_temp_c=28.0,
+        end_time=180,
+        delta_t=0.02,
+        write_int=1,
+        probe_spec=("2.80", "0.0", "0.0", "4.0", "3.0", "24", "20", "YZ Plane"),
+        gagge_cfg={"met": 1.4, "clo": 0.5, "rh": 50.0, "position": "sitting"},
+        slice_slider_axis="X",
+        slice_slider_cfg=("Slice X (m)", 2.80, 0.2, 3.8, 2),
+    )
+    return b.save(EXAMPLES / "carbonfly" / "{}.gh".format(variant))
+
+
+def build_carbonfly_07():
+    """07: Standalone multi-point probe post-processing & 3D IAQ/comfort visualization (from Example 03a)."""
+    variant = "07_postprocessing_points"
+    b = CanvasBuilder(
+        "Carbonfly 官方案例对齐 07 · 多监测点解耦后处理与 3D 标签可视化（对接 03a）",
+        "对齐 RWTH-E3D/carbonfly 官方示例 07：针对已求解的 03a_simple_nat_vent_human_lod0_transient（或任意 Carbonfly 算例目录），\n"
+        "在 3 个指定 3D 监测点独立提取瞬态 T / CO₂ / U，评估 7 国 IAQ 分级与 Gagge 双节点舒适度，并在 Rhino 视口叠加 3D 数值标签与 LBT 可视化。",
+    )
+
+    # Stage 1: Reference Room Context & 3 Explicit 3D Monitoring Points
+    b.begin_stage(
+        "1 :: 参考房间线框与 3 个 3D 监测点（对齐 Example 03a）",
+        "3 个监测点坐标（米制）精确对应官方 Example 07：P1(1.000, 0.821, 1.000)、P2(2.546, 2.425, 1.000)、P3(1.522, 1.611, 2.496)。",
+        color_key="geo",
+    )
+    ref_box = b.domain_box(0, 3.5, 0, 3.5, 0, 3.0, 440, 120, nick="Ref Room 03a", preview=False)
+    ref_rm = b.comp("BF Room", 740, 120, nick="Room Context")
+    b.wire(ref_box, ref_rm, "_geo")
+    b.attach_inputs(ref_rm, [("_name_", b.panel("room_03a_ref", 590, 155))])
+    viz_ctx = b.comp("BF Visualize by BC", 1040, 120, nick="Room Preview")
+    b.wire(ref_rm, viz_ctx, "_bf_objs", "room")
+
+    p1 = b.point_3d("1.000", "0.821", "1.000", 480, 320, nick="Probe P1", preview=True)
+    p2 = b.point_3d("2.546", "2.425", "1.000", 480, 460, nick="Probe P2", preview=True)
+    p3 = b.point_3d("1.522", "1.611", "2.496", 480, 600, nick="Probe P3", preview=True)
+    pts_m = b.merge_comp(740, 460, 3, nick="Probe Points")
+    b.wire(p1, pts_m, 0)
+    b.wire(p2, pts_m, 1)
+    b.wire(p3, pts_m, 2)
+
+    pg = b.comp("BF Post Probe Grid", 1040, 460, nick="Point Probes")
+    b.wire(pts_m, pg, "_geo", "R")
+    b.attach_inputs(pg, [
+        ("_name_", b.panel("monitoring_points", 880, 475)),
+        ("_fields_", b.panel("T\nCO2\nU", 880, 520, width=80, height=74)),
+    ])
+    b.end_stage()
+
+    # Stage 2: Decoupled Time-Series Point Probing
+    b.begin_stage(
+        "2 :: 瞬态时序采样（BF Probe Series）与时刻选择",
+        "将 Solved Case Dir 改为已完成的 03a 算例目录并启用 Run Probes，通过 Time Frame 滑块浏览任意时刻。",
+        color_key="post",
+    )
+    series = b.comp("BF Probe Series", 420, 220)
+    b.wire(pg, series, "_probe_cloud", "probe_cloud", faint=True)
+    b.attach_inputs(series, [
+        ("_case_dir", b.panel("03a_simple_nat_vent_human_lod0_transient", 120, 175, nick="Solved Case Dir", width=250)),
+        ("run_", b.toggle("Run Probes", False, 240, 275)),
+    ])
+    b.attach_report(series, nick="Series Report", width=240, height=96)
+
+    pick = b.comp("List Item", 820, 220, nick="Select Time")
+    b.wire(series, pick, "L", "results")
+    b.attach_inputs(pick, [("i", b.slider("Time Frame", 0, 0, 60, 0, 620, 260))])
+    b.end_stage()
+
+    # Stage 3: Physical Fields, 7-Standard IAQ & Gagge Thermal Comfort
+    b.begin_stage(
+        "3 :: 多点物理量读取、7 国 IAQ 分级与 Gagge 热舒适",
+        "分别读取选定时刻的温度/速度/CO₂ 原始场与 7 国标准 CO₂ IAQ 等级、Gagge 双节点 SET/PMV。",
+        color_key="solve",
+    )
+    fld_vl = b.value_list("Field", [("CO2 (mass frac)", '"CO2"'), ("Air Temp (C)", '"T_C"'), ("Velocity (U)", '"U"')], 0, 180, 160)
+    ld_res = b.comp("BF Load Probe Result", 460, 160)
+    b.wire(pick, ld_res, "_probe_result", "i", faint=True)
+    b.attach_inputs(ld_res, [("_field_", fld_vl)])
+    val_panel = b.panel("", 760, 140, nick="Point Values", width=180, height=96, multiline=True)
+    b.wire(ld_res, val_panel, 0, "values")
+
+    iaq_vl = b.value_list("IAQ Standard", _IAQ_STD_ITEMS, 0, 160, 420)
+    iaq_comp = b.comp("BF Carbonfly IAQ Comfort", 460, 460, nick="Point IAQ & Gagge")
+    b.wire(pick, iaq_comp, "_probe_result", "i", faint=True)
+    b.attach_inputs(iaq_comp, [
+        ("_iaq_std_", iaq_vl),
+        ("_outdoor_co2_", b.panel("400", 280, 465)),
+        ("_rh_", b.panel("50.0", 280, 500)),
+        ("_met_", b.panel("1.2", 280, 535)),
+        ("_clo_", b.panel("0.5", 280, 570)),
+        ("co2_unit_", b.panel("mass_fraction", 240, 605)),
+    ])
+    co2_panel = b.panel("", 760, 400, nick="CO2 (ppm)", width=180, height=96, multiline=True)
+    cat_panel = b.panel("", 760, 520, nick="IAQ Categories", width=180, height=96, multiline=True)
+    b.wire(iaq_comp, co2_panel, 0, "co2_ppm")
+    b.wire(iaq_comp, cat_panel, 0, "iaq_categories")
+    b.end_stage()
+
+    # Stage 4: Rhino 3D Text Tags & Ladybug Tools Visualization
+    b.begin_stage(
+        "4 :: Rhino 3D 监测点标签与 Ladybug Tools 预览",
+        "Text Tag 3D 在各监测点位置直接标注 CO₂ (ppm) 与 IAQ 等级；Layer 可在参考房间与监测点着色间切换。",
+        color_key="preview",
+    )
+    fmt = b.comp("Format", 320, 140, nick="Point Label")
+    b.attach_inputs(fmt, [("F", b.panel("CO2: {0:0} ppm | {1}", 100, 115, width=165))])
+    b.wire(iaq_comp, fmt, "0", "co2_ppm", faint=True)
+    b.wire(iaq_comp, fmt, "1", "iaq_categories", faint=True)
+
+    tag = b.comp("Text Tag 3D", 620, 140, nick="3D Labels")
+    b.wire(pts_m, tag, "L", "R", faint=True)
+    b.wire(fmt, tag, "T", "T")
+    b.attach_inputs(tag, [("S", b.panel("0.18", 490, 185))])
+
+    cr = b.comp("LB Color Range", 240, 440)
+    b.attach_inputs(cr, [("_index_", b.panel("0", 140, 440))])
+    lp = b.comp("LB Legend Parameters", 480, 440)
+    b.wire(cr, lp, "colors_", "colors")
+    b.wire(lp, ld_res, "legend_par_", "leg_par", faint=True)
+    b.wire(lp, iaq_comp, "legend_par_", "leg_par", faint=True)
+
+    layer_vl = b.value_list(
+        "Preview Layer",
+        [("0: Room Context", "0"), ("1: Point CFD Field", "1"), ("2: Point IAQ / SET", "2")],
+        0, 220, 300,
+    )
+    sf = b.stream_filter(560, 310, n_streams=3, nick="Layer")
+    b.wire(layer_vl, sf, "G")
+    b.wire(viz_ctx, sf, "0", "vis_set", faint=True)
+    b.wire(ld_res, sf, "1", "vis_set", faint=True)
+    b.wire(iaq_comp, sf, "2", "vis_set", faint=True)
+
+    vis = b.comp("LB Preview VisualizationSet", 880, 310)
+    b.wire(sf, vis, "_vis_set", "S")
+    b.end_stage()
+    return b.save(EXAMPLES / "carbonfly" / "{}.gh".format(variant))
+
+
+def build_carbonfly_08():
+    """08: Standalone slice heatmap & EN 16798-1 IAQ Category I-IV visualization (from Example 01a)."""
+    variant = "08_postprocessing_heatmap"
+    b = CanvasBuilder(
+        "Carbonfly 官方案例对齐 08 · 切片热力图与 EN 16798-1 IAQ 分级可视化（对接 01a）",
+        "对齐 RWTH-E3D/carbonfly 官方示例 08：针对已求解的 01a_simple_mech_vent_transient（或任意 Carbonfly 算例目录），\n"
+        "在垂直 YZ 切面（X=1.5 m）提取瞬态 CO₂ / T / U，结合 LB Spatial Heatmap 与 LB Preview VisualizationSet 渲染浓度热图与 IAQ I–IV 分级图。",
+    )
+
+    # Stage 1: Reference Room Context & Parametric YZ Analysis Slice
+    b.begin_stage(
+        "1 :: 参考房间与参数化垂直切片网格（对齐 Example 01a）",
+        "调节 Slice X 滑块可移动垂直切面位置，调节 Grid U/V 控制热力图采样密度，无需重算流体。",
+        color_key="geo",
+    )
+    ref_box = b.domain_box(0, 3.0, 0, 3.0, 0, 3.0, 440, 120, nick="Ref Room 01a", preview=False)
+    ref_rm = b.comp("BF Room", 740, 120, nick="Room Context")
+    b.wire(ref_box, ref_rm, "_geo")
+    b.attach_inputs(ref_rm, [("_name_", b.panel("room_01a_ref", 590, 155))])
+    viz_ctx = b.comp("BF Visualize by BC", 1040, 120, nick="Room Preview")
+    b.wire(ref_rm, viz_ctx, "_bf_objs", "room")
+
+    slice_msh = _plane_probe_mesh(
+        b, "1.5", "0.0", "0.0", "3.0", "3.0", "30", "30", "YZ Plane", 240, 380,
+        slider_axis="X", slider_cfg=("Slice X (m)", 1.5, 0.1, 2.9, 2),
+    )
+    pg = b.comp("BF Post Probe Grid", 1180, 380, nick="Slice Grid")
+    b.wire(slice_msh, pg, "_geo", "M")
+    b.attach_inputs(pg, [
+        ("_name_", b.panel("heatmap_slice", 1010, 395)),
+        ("_fields_", b.panel("CO2\nT\nU", 1010, 440, width=80, height=74)),
+    ])
+    b.end_stage()
+
+    # Stage 2: Decoupled Time-Series Slice Sampling
+    b.begin_stage(
+        "2 :: 瞬态切片时序采样（BF Probe Series）",
+        "将 Solved Case Dir 指向已求解的 01a 算例目录并启用 Run Slice，通过 Time Frame 滑块回放全过程热力图。",
+        color_key="post",
+    )
+    series = b.comp("BF Probe Series", 420, 220)
+    b.wire(pg, series, "_probe_cloud", "probe_cloud", faint=True)
+    b.attach_inputs(series, [
+        ("_case_dir", b.panel("01a_simple_mech_vent_transient", 120, 175, nick="Solved Case Dir", width=240)),
+        ("run_", b.toggle("Run Slice", False, 240, 275)),
+    ])
+    b.attach_report(series, nick="Series Report", width=240, height=96)
+
+    pick = b.comp("List Item", 820, 220, nick="Select Time")
+    b.wire(series, pick, "L", "results")
+    b.attach_inputs(pick, [("i", b.slider("Time Frame", 0, 0, 60, 0, 620, 260))])
+    b.end_stage()
+
+    # Stage 3: CFD Physical Fields + CO2 ppm / Gagge Comfort + Banded CO2 IAQ Heatmap
+    b.begin_stage(
+        "3 :: 物理场切片、7 国 IAQ 分级与分段热力图",
+        "上支路可视化 CO₂/T/U 原始场与速度矢量；中支路计算 ppmv、7 国 IAQ 比例与 Gagge 双节点舒适度；\n"
+        "下支路按 EN 16798-1 浓度分段色标（400–1600 ppm）生成清晰分级热力图，默认待机零警告。",
+        color_key="solve",
+    )
+    fld_vl = b.value_list("Field", [("CO2 (mass frac)", '"CO2"'), ("Air Temp (C)", '"T_C"'), ("Velocity (U)", '"U"')], 0, 180, 140)
+    ld_res = b.comp("BF Load Probe Result", 480, 150)
+    b.wire(pick, ld_res, "_probe_result", "i", faint=True)
+    b.attach_inputs(ld_res, [
+        ("_field_", fld_vl),
+        ("vector_scale_", b.slider("Arrow Scale", 0.0, 0.0, 1.0, 2, 200, 205)),
+        ("color_mode_", b.panel("1", 260, 250)),
+    ])
+
+    iaq_vl = b.value_list("IAQ Standard", _IAQ_STD_ITEMS, 0, 180, 420)
+    iaq_comp = b.comp("BF Carbonfly IAQ Comfort", 480, 460, nick="Slice IAQ & Gagge")
+    b.wire(pick, iaq_comp, "_probe_result", "i", faint=True)
+    b.attach_inputs(iaq_comp, [
+        ("_iaq_std_", iaq_vl),
+        ("_outdoor_co2_", b.panel("400", 300, 465)),
+        ("_rh_", b.panel("50.0", 300, 500)),
+        ("_met_", b.panel("1.2", 300, 535)),
+        ("_clo_", b.panel("0.5", 300, 570)),
+        ("co2_unit_", b.panel("mass_fraction", 260, 605)),
+    ])
+    b.attach_report(iaq_comp, nick="IAQ Summary", width=250, height=105)
+
+    # Banded EN 16798-1 CO2 Heatmap via BF Load Probe Result + LB Legend Parameters (0 warnings when idle)
+    lp_cat = b.comp("LB Legend Parameters", 520, 760, nick="EN16798 Legend")
+    b.attach_inputs(lp_cat, [
+        ("min_", b.panel("400", 380, 710)),
+        ("max_", b.panel("1600", 380, 745)),
+        ("seg_count_", b.panel("4", 380, 780)),
+        ("num_decimals_", b.panel("0", 380, 815)),
+    ])
+    hm_iaq = b.comp("BF Load Probe Result", 880, 720, nick="CO2 IAQ Heatmap")
+    b.wire(iaq_comp, hm_iaq, "_probe_result", "result")
+    b.wire(lp_cat, hm_iaq, "legend_par_", "leg_par")
+    b.attach_inputs(hm_iaq, [
+        ("_field_", b.panel("CO2_ppm", 720, 690)),
+        ("color_mode_", b.panel("1", 720, 730)),
+    ])
+    b.end_stage()
+
+    # Stage 4: Ladybug Tools Preview
+    b.begin_stage(
+        "4 :: Ladybug Tools 热力图与矢量场可视化",
+        "可在 0（房间参考）、1（物理场与风速矢量）、2（CO₂ ppm / Gagge 热舒适）与 3（EN 16798-1 I–IV 分级热图）间自由切换。",
+        color_key="preview",
+    )
+    cr = b.comp("LB Color Range", 240, 420)
+    b.attach_inputs(cr, [("_index_", b.panel("0", 140, 420))])
+    lp = b.comp("LB Legend Parameters", 480, 420)
+    b.wire(cr, lp, "colors_", "colors")
+    b.wire(lp, ld_res, "legend_par_", "leg_par", faint=True)
+    b.wire(lp, iaq_comp, "legend_par_", "leg_par", faint=True)
+
+    layer_vl = b.value_list(
+        "Preview Layer",
+        [
+            ("0: Room Context", "0"),
+            ("1: CFD Slice (CO2/T/U)", "1"),
+            ("2: CO2 ppm / Gagge SET", "2"),
+            ("3: IAQ Category (I-IV) Heatmap", "3"),
+        ],
+        0, 200, 170,
+    )
+    sf = b.stream_filter(560, 200, n_streams=4, nick="Layer")
+    b.wire(layer_vl, sf, "G")
+    b.wire(viz_ctx, sf, "0", "vis_set", faint=True)
+    b.wire(ld_res, sf, "1", "vis_set", faint=True)
+    b.wire(iaq_comp, sf, "2", "vis_set", faint=True)
+    b.wire(hm_iaq, sf, "3", "vis_set", faint=True)
+
+    ds_vl = b.value_list(
+        "Metric",
+        [("CO2 (ppm)", "0"), ("SET (C)", "1"), ("PMV (Gagge)", "2"), ("T_skin (C)", "3"), ("T_core (C)", "4")],
+        0, 620, 420,
+    )
+    vis = b.comp("LB Preview VisualizationSet", 880, 220)
+    b.wire(sf, vis, "_vis_set", "S")
+    b.wire(ds_vl, vis, "data_set_")
+    b.end_stage()
+    return b.save(EXAMPLES / "carbonfly" / "{}.gh".format(variant))
+
+
+def build_carbonfly_09():
+    """09: Pedestal fan body + FanSupply/FanReturn (iso-T & iso-CO2) + door_bottom_gap + Dynamic Respiration."""
+    variant = "09_fan_recirc_transient"
+    b = CanvasBuilder(
+        "Carbonfly 官方案例对齐 09 · 落地电风扇等温等浓度回流 + 动态呼吸（瞬态 0–180 s）",
+        "对齐 RWTH-E3D/carbonfly 官方示例 09：4×4×3 m 房间内含落地风扇实体（fan_supply/fan_return 1.5 m/s 等温 ΔT=0 与等 CO₂ 映射）、"
+        "南墙底部 door_bottom_gap 泄压缝与 12 bpm 动态呼吸 LOD0 人体，模拟风扇对呼出 CO₂ 羽流的卷吸与混合强化。",
+    )
+
+    b.begin_stage(
+        "1 :: 原生房间、门底泄压缝、落地风扇实体与动态呼吸人体",
+        "落地扇前/后表面分别精确扣除 fan_supply 与 fan_return（_role_=fan_supply/fan_return），\n"
+        "自动生成 OF13 原生 outletMappedUniformInlet 实现 CO₂ 与温度 T 的双场守恒回流。",
+        color_key="geo",
+    )
+    walls_m, [gap_srf], env_box = _cf_room_walls_with_cutouts(
+        b, 4.0, 4.0, 3.0, "south",
+        [("Door Bottom Gap", "0.1 To 1.3", "0.0 To 0.15")],
+        edge_touching=True,
+    )
+    rm_env = b.comp("BF Room", 1040, 120, nick="Mesh Envelope")
+    b.wire(env_box, rm_env, "_geo")
+    b.attach_inputs(rm_env, [("_name_", b.panel("room_env", 890, 155))])
+
+    bc_wall = b.comp("BF Wall", 1060, 380, nick="Wall 22C")
+    b.attach_inputs(bc_wall, [("temperature_c_", b.panel("22.0", 940, 380))])
+    f_wall = b.comp("BF Face", 1360, 380, nick="wall")
+    b.wire(walls_m, f_wall, "_geo", "R")
+    b.wire(bc_wall, f_wall, "_bc_", "bc")
+    b.attach_inputs(f_wall, [
+        ("_name_", b.panel("wall", 1220, 355)),
+        ("_refine_min_", b.panel("1", 1220, 410)),
+        ("_refine_max_", b.panel("2", 1220, 445)),
+    ])
+
+    bc_gap = b.comp("BF Outlet", 1240, 620, nick="Door Gap BC")
+    f_gap = b.comp("BF Face", 1540, 620, nick="door_bottom_gap")
+    b.wire(gap_srf, f_gap, "_geo", "S", faint=True)
+    b.wire(bc_gap, f_gap, "_bc_", "bc")
+    b.attach_inputs(f_gap, [
+        ("_name_", b.panel("door_bottom_gap", 1380, 590)),
+        ("_type_", b.panel("Outlet", 1400, 625)),
+        ("_refine_min_", b.panel("2", 1400, 660)),
+        ("_refine_max_", b.panel("3", 1400, 695)),
+    ])
+
+    # Pedestal fan housing [2.7..2.9] x [0.8..1.0] x [0.0..1.2]: front (y=1.0) has fan_supply, back (y=0.8) has fan_return
+    fan_w = b.planar_rect_surface("YZ Plane", (2.7, 0, 0), "0.8 To 1.0", "0.0 To 1.2", 480, 1080, nick="Fan West", preview=True)
+    fan_e = b.planar_rect_surface("YZ Plane", (2.9, 0, 0), "0.8 To 1.0", "0.0 To 1.2", 480, 1200, nick="Fan East", preview=True)
+    fan_t = b.planar_rect_surface("XY Plane", (0, 0, 1.2), "2.7 To 2.9", "0.8 To 1.0", 480, 1320, nick="Fan Top", preview=True)
+    fan_bot = b.planar_rect_surface("XY Plane", (0, 0, 0.0), "2.7 To 2.9", "0.8 To 1.0", 480, 1440, nick="Fan Bot", preview=True)
+    fan_f, [fan_sup_srf] = b.cutout_planar_surface(
+        "XZ Plane", (0, 1.0, 0), "2.7 To 2.9", "0.0 To 1.2",
+        [("Fan Supply", "2.72 To 2.88", "0.2 To 1.1")],
+        740, 1580, nick="Fan Front", preview=True,
+    )
+    fan_b, [fan_ret_srf] = b.cutout_planar_surface(
+        "XZ Plane", (0, 0.8, 0), "2.7 To 2.9", "0.0 To 1.2",
+        [("Fan Return", "2.72 To 2.88", "0.2 To 1.1")],
+        740, 1840, nick="Fan Back", preview=True,
+    )
+    fan_body_m = b.merge_comp(1040, 1340, 6, nick="Fan Housing")
+    for idx, s in enumerate((fan_w, fan_e, fan_t, fan_bot, fan_f, fan_b)):
+        b.wire(s, fan_body_m, idx, "S")
+    f_fan = b.comp("BF Face", 1540, 1340, nick="fan")
+    b.wire(fan_body_m, f_fan, "_geo", "R")
+    b.wire(bc_wall, f_fan, "_bc_", "bc", faint=True)
+    b.attach_inputs(f_fan, [
+        ("_name_", b.panel("fan", 1400, 1310)),
+        ("_refine_min_", b.panel("2", 1400, 1355)),
+        ("_refine_max_", b.panel("3", 1400, 1390)),
+        ("_as_mesh_", b.toggle("Single Patch", True, 1380, 1430)),
+    ])
+
+    # Fan Supply (+Y 1.5 m/s, CO2 & T mapped from fan_return)
+    vec_fs = b.comp("Unit Y", 1020, 1620, nick="Fan U")
+    b.attach_inputs(vec_fs, [("F", b.slider("U_fan (m/s)", 1.5, 0.3, 4.0, 2, 780, 1620))], gap_x=38.0)
+    bc_fs = b.comp("BF HVAC Inlet", 1260, 1620, nick="FanSupply")
+    b.wire(vec_fs, bc_fs, "_velocity_", "V")
+    b.attach_inputs(bc_fs, [
+        ("_role_", b.panel("fan_supply", 1100, 1565)),
+        ("area_", b.panel("0.144", 1120, 1660)),
+        ("pair_patch_", b.panel("fan_return", 1100, 1695)),
+    ])
+    f_fs = b.comp("BF Face", 1560, 1620, nick="fan_supply")
+    b.wire(fan_sup_srf, f_fs, "_geo", "S", faint=True)
+    b.wire(bc_fs, f_fs, "_bc_", "bc")
+    b.attach_inputs(f_fs, [
+        ("_name_", b.panel("fan_supply", 1400, 1590)),
+        ("_type_", b.panel("Inlet", 1420, 1625)),
+        ("_refine_min_", b.panel("2", 1420, 1660)),
+        ("_refine_max_", b.panel("3", 1420, 1695)),
+    ])
+
+    # Fan Return (+Y 1.5 m/s extracting into back of fan at y=0.8)
+    bc_fr = b.comp("BF HVAC Inlet", 1260, 1900, nick="FanReturn")
+    b.wire(vec_fs, bc_fr, "_velocity_", "V", faint=True)
+    b.attach_inputs(bc_fr, [
+        ("_role_", b.panel("fan_return", 1100, 1850)),
+        ("area_", b.panel("0.144", 1120, 1935)),
+        ("pair_patch_", b.panel("fan_supply", 1100, 1970)),
+    ])
+    f_fr = b.comp("BF Face", 1560, 1900, nick="fan_return")
+    b.wire(fan_ret_srf, f_fr, "_geo", "S", faint=True)
+    b.wire(bc_fr, f_fr, "_bc_", "bc")
+    b.attach_inputs(f_fr, [
+        ("_name_", b.panel("fan_return", 1400, 1870)),
+        ("_type_", b.panel("Outlet", 1420, 1905)),
+        ("_refine_min_", b.panel("2", 1420, 1940)),
+        ("_refine_max_", b.panel("3", 1420, 1975)),
+    ])
+
+    # LOD0 Manikin with Dynamic Respiration at (2.80, 3.10, 0.20) facing fan (-Y)
+    mk_pt = b.point_3d("2.80", "3.10", "0.20", 1120, 2180, nick="Occupant Base")
+    mk = b.comp("BF Carbonfly Manikin", 1540, 2240, nick="Dynamic Manikin")
+    b.wire(mk_pt, mk, "_base_pt_")
+    b.attach_inputs(mk, [
+        ("_name_", b.panel("occupant_1", 1340, 2120)),
+        ("_width_", b.panel("0.40", 1340, 2155)),
+        ("_height_", b.panel("1.055", 1340, 2190)),
+        ("_stv_height_", b.panel("0.17", 1340, 2225)),
+        ("_activity_", b.panel("heavy", 1340, 2260)),
+        ("_breath_rate_", b.panel("7.2", 1340, 2295)),
+        ("_mouth_scale_", b.panel("10.0", 1340, 2330)),
+        ("_angle_", b.panel("180.0", 1340, 2365)),
+        ("_body_temp_c_", b.panel("34.4", 1340, 2400)),
+        ("_exhale_temp_c_", b.panel("36.9", 1340, 2435)),
+        ("_exhale_co2_", b.panel("46667", 1340, 2470)),
+        ("_transient_", b.toggle("Sinusoidal Breath", True, 1320, 2505)),
+        ("_breath_bpm_", b.panel("12.0", 1340, 2540)),
+        ("_weight_kg_", b.panel("75.0", 1340, 2575)),
+    ])
+
+    faces_m = b.merge_comp(1900, 1280, 6, nick="All Faces")
+    b.wire(f_wall, faces_m, 0, "faces")
+    b.wire(f_gap, faces_m, 1, "faces")
+    b.wire(f_fan, faces_m, 2, "faces")
+    b.wire(f_fs, faces_m, 3, "faces")
+    b.wire(f_fr, faces_m, 4, "faces")
+    b.wire(mk, faces_m, 5, "faces")
+    b.end_stage()
+
+    _cf_attach_mesh_solve_post(
+        b,
+        case_id=variant,
+        faces_src=faces_m,
+        faces_port="R",
+        domain_room=rm_env,
+        cell_size=0.28,
+        loc_in_mesh_xyz=("0.597", "1.5", "1.5"),
+        sim_mode="transient",
+        amb_co2_ppm=800.0,
+        amb_temp_c=28.0,
+        end_time=180,
+        delta_t=0.02,
+        write_int=1,
+        probe_spec=("2.80", "0.0", "0.0", "4.0", "3.0", "24", "20", "YZ Plane"),
+        gagge_cfg={"met": 1.4, "clo": 0.5, "rh": 50.0, "position": "sitting"},
+        slice_slider_axis="X",
+        slice_slider_cfg=("Slice X (m)", 2.80, 0.2, 3.8, 2),
+    )
+    return b.save(EXAMPLES / "carbonfly" / "{}.gh".format(variant))
+
+
+def build_all_carbonfly():
+    return [
+        build_carbonfly_01("01a_simple_mech_vent_transient"),
+        build_carbonfly_01("01b_simple_mech_vent_steadystate"),
+        build_carbonfly_02("02a_simple_mech_vent_human_lod0_transient"),
+        build_carbonfly_02("02b_simple_mech_vent_human_lod0_steadystate"),
+        build_carbonfly_03a(),
+        build_carbonfly_03b(),
+        build_carbonfly_03c(),
+        build_carbonfly_04(),
+        build_carbonfly_05(),
+        build_carbonfly_06(),
+        build_carbonfly_07(),
+        build_carbonfly_08(),
+        build_carbonfly_09(),
+    ]
+
+
 def build_all():
-    return build_all_umcf_tutorials() + build_all_benchmarks() + build_all_classics()
+    return build_all_umcf_tutorials() + build_all_benchmarks() + build_all_classics() + build_all_carbonfly()

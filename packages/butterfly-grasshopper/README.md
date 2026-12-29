@@ -1,10 +1,10 @@
 # butterfly-grasshopper
 
-`butterfly-next` 的 Rhino 8 / Grasshopper 插件包，全部 **70 个组件**位于 `Butterfly` 标签页的 10 个面板中。组件源码同时兼容 IronPython 2.7 与 CPython 3，通过 `ladybug-rhino` 将原生 Rhino 几何（`Box` / `Brep` / `Mesh` / `Point3d`）桥接为纯 Python `ladybug-geometry` 对象，并通过 `bridge.py` 将重型计算（校验、WSL2 OpenFOAM v13、Carbonfly、UMCF、`bfUrbanHAM`、EnergyPlus `.sql` 耦合等）透明调度至 CPython 3。
+本包是 `butterfly-next` 的 Rhino 8 / Grasshopper 插件。我们将全部 70 个组件统一置于 `Butterfly` 标签页的 10 个面板中；组件源码兼容 IronPython 2.7 与 CPython 3，经 `ladybug-rhino` 桥接 Rhino 几何与 `ladybug-geometry`，经 `bridge.py` 将校验、WSL2 求解与耦合计算调度至 CPython 3。
 
-[31 个原生 Grasshopper 案例](../../examples/grasshopper/README.md) · [根目录安装说明](../../README.md)
+[Grasshopper 案例（38）](../../examples/grasshopper/README.md) · [根目录安装说明](../../README.md)
 
-## `Butterfly` 标签页的组件布局
+## 组件布局
 
 | 面板（`SubCategory`） | 数量 | 组件 |
 | :--- | :---: | :--- |
@@ -19,56 +19,56 @@
 | `8 :: Post-Process` | 6 | `BF Post Probe Grid`、`BF Cutting Plane`、`BF Load Probe Result`、`BF Load Mesh`、`BF Probe Series`、`BF Read Forces` |
 | `9 :: Coupling & Comfort` | 6 | `BF Apply HB Energy SQL`、`BF Apply HB Radiance`、`BF Indoor Comfort`、`BF Lawson Wind Comfort`、`BF Spatial UTCI`、`BF Carbonfly IAQ Comfort` |
 
-## 常用接线约定
+## 接线约定
 
-- **模型组装**：将 `BF Room` 的输出接入 `BF Model.rooms_`，非房间体积区域接入 `non_room_zones_`，独立边界面接入 `faces_`。
-- **二维与通道网格**：使用 `BF Edge Boundary` 与 `BF Edge Grading` 定义边界与分段，由 `BF Extruded Mesh` 输出面和网格设置接入 `BF Model`。
-- **UMCF + HAM 协同微气候**：基于同一 `BF Model`，使用 `BF UMCF Weather`、`BF UMCF Surface Props`（草地/水体/土壤/太阳辐射）、`BF UMCF Vegetation`（树冠植被）、`BF HAM Set`（`Model`/`Room`/`Face` 三级 HAM 构造集，零重复几何连线）与 `BF HAM Material` / `BF HAM Region`（显式多孔固体覆盖），统一经 `BF UMCF Properties` → `BF Run UMCF` 自动路由至 `bfUrbanHAM` 或 `foamRun -solver urbanMicroclimate`。
-- **解耦后置采样**：将求解组件的 `solution` 或算例目录接入 `BF Run PostProcess` / `BF Probe Series`，独立传入探针网格或切面，再用 `BF Load Probe Result` 显示。
+- **模型组装**：`BF Room` 接入 `BF Model.rooms_`，非房间体接入 `non_room_zones_`，独立边界面接入 `faces_`。
+- **二维与通道网格**：`BF Edge Boundary` 与 `BF Edge Grading` 接入 `BF Extruded Mesh`，输出面列表与网格设置至 `BF Model`。
+- **UMCF + HAM**：同一 `BF Model` 下，将 `BF UMCF Weather`、`BF UMCF Surface Props`、`BF UMCF Vegetation`、`BF HAM Set`（`Model` / `Room` / `Face` 三级继承）及可选 `BF HAM Material` / `BF HAM Region` 汇总至 `BF UMCF Properties` → `BF Run UMCF`，自动路由至 `bfUrbanHAM` 或 `foamRun -solver urbanMicroclimate`。
+- **后置采样**：求解输出（`solution` 或算例目录）接入 `BF Run PostProcess` / `BF Probe Series`，独立传入探针网格或切面，经 `BF Load Probe Result` 显示。
 
 ## 安装与构建 `.ghuser`
 
-先按[根目录安装说明](../../README.md)安装 [requirements.txt](../../requirements.txt) 中的依赖，并在 Rhino 8 中安装 Ladybug Tools。当前使用默认图标。后续添加原创 SVG 可参考[图标约定](butterfly_grasshopper/ICONS.md)。
+先按[根目录说明](../../README.md)安装 [requirements.txt](../../requirements.txt) 并在 Rhino 8 安装 Ladybug Tools。当前使用默认图标；SVG 约定见 [ICONS.md](butterfly_grasshopper/ICONS.md)。
 
 ```powershell
-# 预览开发链接（不修改系统文件）
+# 预览开发链接
 .\.venv\Scripts\butterfly-grasshopper-install.exe
 
-# 确认 can_apply 为 true 后应用 IronPython 2.7 NTFS Junction 和 CPython 3 .pth 链接
+# 确认 can_apply 为 true 后创建 NTFS Junction 与 .pth
 .\.venv\Scripts\butterfly-grasshopper-install.exe --apply
 
-# 检查组件目录元数据（可加 -o 导出 JSON）
+# 检查组件目录（可加 -o 导出 JSON）
 .\.venv\Scripts\butterfly-grasshopper-catalog.exe
 ```
 
-开发安装从完整的八包源码目录运行。预览会列出 `junctions` 和 `conflicts`，有冲突时退出码为 1。应用前会同时检查两个联接、`butterfly_next_dev.pth` 和目标目录。已有的正确联接可复用，同一仓库的七包路径清单可升级到八包。其他安装占用的路径、目录链接或自定义 `.pth` 会阻止写入。
+安装器需在完整 8 包源码目录运行。预览输出 `junctions` 与 `conflicts`，存在冲突时返回码为 1。已有匹配联接可直接复用，同一仓库的 7 包清单可升级至 8 包；其他安装占用、目录链接或自定义 `.pth` 会阻止写入。
 
-如需共存，可通过 `--site-packages` 和 `--user-objects-dir` 指定独立目录，先预览再用相同参数加 `--apply`。将独立的 `site-packages` 加到 Rhino 搜索路径，并在 Rhino 中运行安装器返回的 `rhino_export_script`，使构建器采用指定的目标目录。请避免在一个会话中加载两份同名组件。
+共存安装可使用 `--site-packages` 与 `--user-objects-dir` 指定独立目录（先预览，再加 `--apply`），将新 `site-packages` 加入 Rhino 搜索路径，并执行安装器输出的 `rhino_export_script`。同一 Rhino 会话内不要同时加载两份同名组件。
 
-在 Rhino 8 Python 环境中生成并刷新全部 70 个 `.ghuser` 用户对象：
+在 Rhino 8 Python 环境中生成并刷新全部 70 个 `.ghuser`：
 
 ```python
 from butterfly_grasshopper.ghuser_builder import build_all_user_objects
 build_all_user_objects(register_proxies=True, clean_legacy=True)
 ```
 
-默认写入 `UserObjects\butterfly_next\butterfly\`。构建器先生成全部组件，再核对目标与注册代理，成功后在 `butterfly_next` 下保存 `butterfly_next_objects.json`，记录相对路径和 SHA-256。请保留该清单。
+默认输出至 `UserObjects\butterfly_next\butterfly\`，校验通过后在 `butterfly_next\butterfly_next_objects.json` 记录相对路径与 SHA-256（需保留该文件）。
 
-- 首次升级时，只有与新导出内容一致的同名旧组件才会被接管。比较时忽略 Grasshopper 自动分配的实例 GUID。
-- 遇到同名自建组件、已修改的在用组件或其他目录注册的同名代理，构建会停止。先备份并核对提示的文件，保留需要的自定义版本，然后排除命名冲突并重试。
-- `clean_legacy=True` 只清理已登记、未被修改的退役文件。未登记的 `BF *.ghuser` 和旧版文件夹保留。已修改的退役文件列入 `preserved_legacy`。设置 `clean_legacy=False` 可保留全部退役文件。
-- 生成或注册失败时会尝试恢复本次替换的文件和代理。已经保存的 `.gh` 文件保留原有内嵌脚本和接线。
+- 首次升级仅接管忽略实例 GUID 后内容一致的同名旧组件。
+- 遇到同名自建组件、已修改组件或其他目录注册的同名代理时构建中止，需先备份核对并解决冲突。
+- `clean_legacy=True` 仅删除清单内未修改的退役文件；未登记文件保留，已修改退役文件列于 `preserved_legacy`。设为 `False` 可保留全部退役文件。
+- 生成或注册失败时尝试回滚本次替换的文件与代理；已保存 `.gh` 文件保留原有内嵌脚本与接线。
 
-> 刷新组件时请勿调用 `ComponentServer.LoadExternalFiles(True)`，以免触发 Grasshopper 内置组件冲突弹窗。
+刷新组件时禁止调用 `ComponentServer.LoadExternalFiles(True)`，否则会触发 Grasshopper 内置组件冲突弹窗。
 
 ## 辅助模块
 
 - `bridge.py`：IronPython 2.7 / CPython 3 CLI 桥接与 UTF-8 JSON I/O。
 - `visutil.py` / `displaymesh.py`：`VisualizationSet` 与 Rhino 视口预览构建。
-- `umcfutil.py` / `carbonflyutil.py` / `hamutil.py`：IronPython 兼容的微气候、室内 CO₂ 与参数化热湿耦合辅助模块。
-- `manifest.py`：无 Rhino 依赖的静态 AST 组件目录提取器。
-- `ghuser_builder.py` / `install.py`：`.ghuser` 构建器与用户目录 NTFS Junction 安装器。
+- `umcfutil.py` / `carbonflyutil.py` / `hamutil.py`：IronPython 兼容的微气候、CO₂ 与热湿耦合辅助函数。
+- `manifest.py`：纯 Python AST 组件目录提取器。
+- `ghuser_builder.py` / `install.py`：`.ghuser` 构建器与 NTFS Junction 安装器。
 
-## 致谢与许可证
+## 来源与许可
 
-感谢 **Ladybug Tools**（`ladybug-rhino`、`ladybug-display`、`honeybee`、`butterfly`）。本包采用 **AGPL-3.0-or-later** 许可证。
+参考 Ladybug Tools（`ladybug-rhino`、`ladybug-display`、`honeybee`、`butterfly`）。许可证：AGPL-3.0-or-later。

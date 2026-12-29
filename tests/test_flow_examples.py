@@ -30,7 +30,7 @@ def test_generic_component_and_case_boundaries(monkeypatch):
     components = build_catalog()['components']
     names = {item['Name'] for item in components}
     assert len(names) == len(components) == 70
-    assert len(list(EXAMPLES.rglob('*.gh'))) == 31
+    assert len(list(EXAMPLES.rglob('*.gh'))) == 38
     assert not any('Cylinder' in name or 'Tutorial' in name for name in names)
     for c in components:
         script = (GH / c['source_path']).read_text(encoding='utf-8')

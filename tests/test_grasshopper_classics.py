@@ -1,4 +1,4 @@
-"""Static verification of all 31 Grasshopper example deliverables without Rhino or WSL."""
+"""Static verification of all 38 Grasshopper example deliverables without Rhino or WSL."""
 from collections import Counter
 from pathlib import Path
 import re
@@ -14,13 +14,31 @@ GH = ROOT / 'packages' / 'butterfly-grasshopper' / 'butterfly_grasshopper'
 
 ALL_GH_FILES = sorted(EXAMPLES.rglob('*.gh'))
 
+EXPECTED_CARBONFLY_EXAMPLES = (
+    '01a_simple_mech_vent_transient.gh',
+    '01b_simple_mech_vent_steadystate.gh',
+    '02a_simple_mech_vent_human_lod0_transient.gh',
+    '02b_simple_mech_vent_human_lod0_steadystate.gh',
+    '03a_simple_nat_vent_human_lod0_transient.gh',
+    '03b_simple_nat_vent_human_lod0_steadystate.gh',
+    '03c_simple_nat_vent_human_lod0_boundingbox.gh',
+    '04_thermal_comfort_Gagge_two_node_model.gh',
+    '05_dynamic_respiration.gh',
+    '06_split_ac_recirc_transient.gh',
+    '07_postprocessing_points.gh',
+    '08_postprocessing_heatmap.gh',
+    '09_fan_recirc_transient.gh',
+)
+
 
 def archive(path):
     return zlib.decompress(path.read_bytes(), -15).replace(b'\r\n', b'\n')
 
 
 def test_example_inventory_count():
-    assert len(ALL_GH_FILES) == 31
+    assert len(ALL_GH_FILES) == 38
+    cf_files = tuple(sorted(p.name for p in (EXAMPLES / 'carbonfly').glob('*.gh')))
+    assert cf_files == EXPECTED_CARBONFLY_EXAMPLES
 
 
 @pytest.mark.parametrize('path', ALL_GH_FILES, ids=lambda p: str(p.relative_to(EXAMPLES)))
