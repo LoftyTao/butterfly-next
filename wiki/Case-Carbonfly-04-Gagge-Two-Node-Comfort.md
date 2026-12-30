@@ -16,6 +16,8 @@
 
 北侧回风口下方放置坐姿简化人体，基点 $(2.35, 2.80, 0.20)\text{ m}$。宽 $0.40\text{ m}$，胸厚 $0.20\text{ m}$，高 $0.99\text{ m}$，占据 $x \in [2.15, 2.55]\text{ m}$、 $y \in [2.70, 2.90]\text{ m}$ 与 $z \in [0.20, 1.19]\text{ m}$。扣除体积 $0.07920\text{ m}^3$，体表恒温 $34.44\thinspace^\circ\text{C}$，面朝南侧 $-Y$。嘴部中心高 $z = 1.02\text{ m}$，平均呼气流量为 $\dot{V} _ {E,2} = 7.2\text{ L/min}$，温度 $36.89\thinspace^\circ\text{C}$，浓度 $46{,}000\text{ ppm}$。扣除双人体后有效流体容积为 $V _ {\text{fluid}} = 48.0 - 0.16376 - 0.07920 = 47.75704\text{ m}^3$。初始全场静止，室温 $26.85\thinspace^\circ\text{C}$ 即 $300.0\text{ K}$，二氧化碳 $1{,}000\text{ ppm}$。
 
+上述卧姿人体坐标范围 $x \in [2.0765, 3.10]\text{ m}$、卧姿嘴部开孔面积 $0.0048\text{ m}^2$，以及卧姿初始体表与核心呼气温度 $33.67\thinspace^\circ\text{C}$ 和 $37.03\thinspace^\circ\text{C}$、坐姿初始体表与核心呼气温度 $34.44\thinspace^\circ\text{C}$ 和 $36.89\thinspace^\circ\text{C}$，均源自上游 `RWTH-E3D/carbonfly` 双姿热生理示例的基准参数。两组初态温度分别反映了静卧覆被低代谢平衡状态与清醒坐姿代谢平衡状态下皮肤与核心温度的生理差异。
+
 ### 多组分瞬态与箱式平衡方程
 
 OpenFOAM Foundation v13 的 `multicomponentFluid` 求解器将空气与二氧化碳视为二元理想气体，联立 RNG $k\text{-}\varepsilon$ 湍流闭合与 P1 辐射传热求解连续性、动量、总焓、组分 $Y _ {\text{CO} _ 2}$ 与入射辐射强度 $G$。
@@ -42,7 +44,9 @@ $$C_{\text{cr}} \frac{d T_{\text{core}}}{dt} = M - W - Q_{\text{res}} - C_{\text
 
 $$C_{\text{sk}} \frac{d T_{\text{skin}}}{dt} = (5.28 + 1.163\thinspace m_{\text{bl}})(T_{\text{core}} - T_{\text{skin}}) - \frac{T_{\text{skin}} - T_{\text{op}}}{R_a + R_{\text{clo}}} - E_{\text{skin}}$$
 
-清醒坐姿模型默认积分 60 分钟，服装面积系数为 $f _ {a,\text{cl}} = 1 + 0.15 I _ {\text{clo}}$，有效辐射面积比为 $0.70$。卧姿睡眠调用 Yan et al. (2022) 修正模型，采用入睡初期约 $1.10\text{ met}$ 代谢率多项式与核心基准温度 $37.02\thinspace^\circ\text{C}$。被褥厚度 $d _ {\text{quilt}}$ 单位为 cm，修正面积系数为 $f _ {a,\text{cl}} = 0.0308\thinspace d _ {\text{quilt}} + 0.7695$。当 $d _ {\text{quilt}} = 3.0\text{ cm}$ 时 $f _ {a,\text{cl}} = 0.8619$，较清醒坐姿低约 $20$%。对流换热采用 $h_c = 4.4854\thinspace|T _ {\text{skin}} - T_a|^{0.2740}\thinspace v _ {\text{eff}}^{0.1242}$，辐射面积因子为 $0.72$。
+方程中 $C _ {\text{cr}}$ 与 $C _ {\text{sk}}$ 分别为核心层与皮肤层单位体表面积等效热容，单位为 $\text{J/(m}^2\cdot\text{K)}$。$M$ 为代谢产热率，$W$ 为对外机械功，$Q _ {\text{res}}$ 与 $C _ {\text{res}}$ 分别为呼吸潜热与显热散失，$E _ {\text{skin}}$ 为皮肤排汗与扩散总蒸发散热通量，五项热通量单位均为 $\text{W/m}^2$。核皮间综合换热系数 $5.28 + 1.163\thinspace m _ {\text{bl}}$ 单位为 $\text{W/(m}^2\cdot\text{K)}$，其中 $5.28\text{ W/(m}^2\cdot\text{K)}$ 为基础组织导热系数，$m _ {\text{bl}}$ 为皮肤血流量，单位为 $\text{L/(h}\cdot\text{m}^2)$，系数 $1.163\text{ W}\cdot\text{h/(L}\cdot\text{K)}$ 为血液比热容换算因子。$T _ {\text{op}}$ 为操作温度，单位为 $^\circ\text{C}$，$R_a$ 与 $R _ {\text{clo}}$ 分别为外表面空气层综合热阻与服装热阻，单位均为 $\text{m}^2\cdot\text{K/W}$。
+
+清醒坐姿模型默认积分 60 分钟，服装面积系数为 $f _ {a,\text{cl}} = 1 + 0.15 I _ {\text{clo}}$，有效辐射面积比为 $0.70$。卧姿睡眠调用 Yan et al. (2022) 修正模型，采用入睡初期约 $1.10\text{ met}$ 代谢率多项式与核心基准温度 $37.02\thinspace^\circ\text{C}$。被褥厚度 $d _ {\text{quilt}}$ 单位为 cm，修正面积系数为 $f _ {a,\text{cl}} = 0.0308\thinspace d _ {\text{quilt}} + 0.7695$。当 $d _ {\text{quilt}} = 3.0\text{ cm}$ 时 $f _ {a,\text{cl}} = 0.8619$，较清醒坐姿低约 $20$%。对流换热采用 $h_c = 4.4854\thinspace|T _ {\text{skin}} - T_a|^{0.2740}\thinspace v _ {\text{eff}}^{0.1242}$，其中 $h_c$ 单位为 $\text{W/(m}^2\cdot\text{K)}$，$T_a$ 为局部空气干球温度（单位 $^\circ\text{C}$），$v _ {\text{eff}} = \max(|\mathbf{u}|, 0.10)\text{ m/s}$ 为施加低风速下限保护后的有效空气风速，辐射面积因子为 $0.72$。
 
 ## 2. Grasshopper 建模与边界配置
 
@@ -72,7 +76,7 @@ $$C_{\text{sk}} \frac{d T_{\text{skin}}}{dt} = (5.28 + 1.163\thinspace m_{\text{
 
 下方泳道使用 `BF Carbonfly Manikin` 生成坐姿人体。`Construct Point` 给定基点 `2.35, 2.80, 0.20` 接入 `_base_pt_`。其余几何与活动参数为 `_name_ = sitting_occupant`、`_width_ = 0.40`、`_height_ = 0.99`、`_stv_height_ = 0.17`、`_activity_ = heavy`。
 
-呼吸与体态参数为 `_breath_rate_ = 7.2`、`_mouth_scale_ = 10.0`、`_angle_ = 180.0` 与 `_weight_kg_ = 75.0`。
+呼吸与体态参数为 `_breath_rate_ = 7.2`、`_mouth_scale_ = 10.0`、`_angle_ = 180.0` 与 `_weight_kg_ = 75.0`。在 `BF Carbonfly Manikin` 中，`_activity_` 仅决定未缩放的基准嘴部开口面积，其中 `light` 为 $1.2 \times 10^{-4}\text{ m}^2$、`medium` 为 $1.8 \times 10^{-4}\text{ m}^2$、`heavy` 为 $2.5 \times 10^{-4}\text{ m}^2$，呼吸体积流量则由 `_breath_rate_` 独立指定。此处选用 `_activity_ = heavy` 搭配 `_mouth_scale_ = 10.0` 以获取较大的口部补丁面积，便于在 `0.28 m` 背景网格下可靠捕捉嘴部面片，同时通过 `_breath_rate_ = 7.2` 与下游热舒适 `_met_ = 1.2` 维持坐姿静息生理工况。
 
 热学与呼吸参数为 `_body_temp_c_ = 34.44`、`_exhale_temp_c_ = 36.89`、`_exhale_co2_ = 46000` 与 `_transient_ = False`。组件生成 9 个 `2` 至 `3` 级加密躯干补丁与 1 个 `4` 至 `5` 级加密嘴部补丁。放大 10 倍后嘴部面积为 $0.0025\text{ m}^2$，尺寸为 $0.0612\text{ m} \times 0.0408\text{ m}$，平均呼气速度 $0.0480\text{ m/s}$。Du Bois (1916) 体表面积为 $\text{BSA} = 0.007184 \times 99^{0.725} \times 75^{0.425} = 1.2592\text{ m}^2$。
 
@@ -105,7 +109,7 @@ $$C_{\text{sk}} \frac{d T_{\text{skin}}}{dt} = (5.28 + 1.163\thinspace m_{\text{
 
 ### 背景网格与瞬态参数
 
-左侧 `BF Auto Mesh` 接收上游 `Mesh Envelope` 至 `_domain`，`cell_size_` 面板设为 `0.28`，`Construct Point` `0.597, 1.5, 1.5` 接入 `loc_in_mesh_`。
+左侧 `BF Auto Mesh` 接收上游 `Mesh Envelope` 至 `_domain`，`cell_size_` 面板设为 `0.28`，`Construct Point` `0.597, 1.5, 1.5` 接入 `loc_in_mesh_`。该锚点沿用上游 `RWTH-E3D/carbonfly` 示例坐标，位于房间偏西侧开阔空气区内，既远离墙体、风口与双人体固体表面，又避开 `0.28 m` 均匀背景网格面的整数倍交线，确保 `snappyHexMesh` 稳定保留室内流体域。
 
 组件在房间外围增加两层缓冲单元，生成覆盖 $[-0.56, 4.56] \times [-0.56, 4.56] \times [-0.56, 3.56]\text{ m}$ 的 `19 × 19 × 15` 六面体背景块。`block_mesh` 与 `loc_in_mesh` 连入 `BF SnappyHexMesh Settings`，`_n_procs_` 设为 `4`，阶梯细分与贴体吸附开启，边界层关闭。
 
@@ -195,7 +199,7 @@ $X = 2.35\text{ m}$ 切片均值较全室体均值高约 `20` 至 `32 ppm`，末
 
 网格接入 `BF Post Probe Grid`，`_name_` 为 `cf_slice`，`_fields_` 为 `CO2`、`T` 与 `U`。探针云与 `solution` 接入 `BF Probe Series`，开启 `Run Post` 输出全部时刻序列，并由 `List Item` 与 `Frame Index` 选取帧。落入双人体内的 `13` 个面心按原索引置空，其中卧姿内 `6` 点、坐姿内 `7` 点，保留 `467` 个有效流体点。
 
-下方泳道将选定帧分流至三条支路，共享左侧 `LB Color Range` 索引 `0` 与 `LB Legend Parameters`。上方支路接入 `BF Load Probe Result`，由 `CFD Field` 列表切换 `CO2`、`T_C` 与 `U`，并配合 `Arrow Scale` 与 `color_mode_ = 1`。
+下方泳道将选定帧分流至三条支路，共享左侧 `LB Color Range` 索引 `0` 与 `LB Legend Parameters`。上方支路接入 `BF Load Probe Result`，由 `CFD Field` 列表切换 `CO2`、`T_C` 与 `U`，并配合 `Arrow Scale` 与 `color_mode_ = 1`。其中 `color_mode_` 支持四种着色模式，分别为 `0` 原始单元平涂、`1` 共享顶点连续插值、`2` 保留单元中心实测值插值以及 `3` 仅作用于显示颜色的共边邻域平滑滤波。
 
 中间支路为标签 `IAQ & Gagge` 的首个 `BF Carbonfly IAQ Comfort`，设 `co2_unit_ = mass_fraction`、`_outdoor_co2_ = 400`，按 `IAQ Standard` 切换七套标准。热舒适参数为 `_rh_ = 50.0`、`_met_ = 1.2`、`_clo_ = 0.5` 与 `_position_ = sitting`。
 

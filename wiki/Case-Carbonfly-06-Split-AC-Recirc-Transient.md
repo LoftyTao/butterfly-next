@@ -30,7 +30,7 @@
 
 人体嘴部中心距头顶 $0.17\text{ m}$，位于 $(2.80, 3.00, 1.085)\text{ m}$。嘴部与分体柜机中轴 $X = 2.80\text{ m}$ 共面，水平正对距离 $2.50\text{ m}$。
 
-参照 Persily 与 De Jonge (2017)，分钟通气量取 $\dot{V} _ E = 7.2\text{ L/min}$，即 $1.2 \times 10^{-4}\text{ m}^3/\text{s}$。呼气温度为 $36.9\ ^\circ\text{C}$，呼出二氧化碳浓度为 $46{,}667\text{ ppm}$，呼吸频率为 $12.0\text{ bpm}$，即 $0.20\text{ Hz}$，单周期 $5.0\text{ s}$。
+参照 Persily 与 De Jonge (2017)，21 至 30 岁成年男性在 $1.4\text{ met}$ 轻度活动下的二氧化碳产率为 $\dot{V} _ {\text{CO}_2} = 0.0056\text{ L/s} = 5.6 \times 10^{-6}\text{ m}^3/\text{s}$，分钟通气量取 $\dot{V} _ E = 7.2\text{ L/min} = 0.12\text{ L/s} = 1.2 \times 10^{-4}\text{ m}^3/\text{s}$。由此换算得呼出二氧化碳体积分数为 $5.6 \times 10^{-6} / (1.2 \times 10^{-4}) = 0.046667$，即 $46{,}667\text{ ppm}$。呼气温度为 $36.9\ ^\circ\text{C}$，呼吸频率为 $12.0\text{ bpm}$，即 $0.20\text{ Hz}$，单周期 $5.0\text{ s}$。
 
 六面围护壁面与空调柜机外壳均设为 $22.0\ ^\circ\text{C}$ 恒温无滑移壁面，表面发射率为 $0.98$。初始时刻全室空气静止，初始气温 $T_0 = 28.0\ ^\circ\text{C}$，对应 $301.15\text{ K}$，初始二氧化碳浓度为 $800\text{ ppm}$。
 
@@ -97,11 +97,11 @@ $$\frac{\mathrm{d}C}{\mathrm{d}t} = \frac{\dot{V}_E \left(C_{\text{exh}} - C(t)\
 
 中部回风泳道将面板 `-0.8` 经 `Unit Y` 节点 `AC Return U` 生成 `(0, -0.8, 0)`，接入 `BF HVAC Inlet` 节点 `RecircReturn`。`_role_` 设为 `recirc_return`，`area_` 设为 `0.24`，`pair_patch_` 指向 `ac_supply`，`delta_temp_c_` 设为 `-10.0`。
 
-输出绑定至 `BF Face` 节点 `ac_return`，`_type_` 为 `Outlet`，加密等级 `2` 至 `3`。调整 `U_AC (m/s)` 或 `Cool dT (C)` 时，空调循环风量与送风冷量联动更新。
+输出绑定至 `BF Face` 节点 `ac_return`，`_type_` 为 `Outlet`，加密等级 `2` 至 `3`。需要说明的是，在 `BF HVAC Inlet` 中，`recirc_return` 与 `recirc_supply` 均将 `delta_temp_c_` 写入配对循环边界元数据 `RecirculationBC.delta_temp_k`。在写出 OpenFOAM 温度场 `0/T` 时，`ac_return` 仅施加 `inletOutlet` 零梯度回风边界而不在回风端产生温降，`-10.0 K` 制冷温差仅由配对送风端 `ac_supply` 消费以确定 $18.0\ ^\circ\text{C}$ 恒定送风温度。回风端同步填入 `-10.0` 一方面保持成对循环回路元数据一致，另一方面供角色推断将其与 `delta_temp_k = 0.0` 的等温风扇角色 `fan_return` 明确区分。调整 `U_AC (m/s)` 或 `Cool dT (C)` 时，空调循环风量与送风冷量联动更新。
 
 底部泳道由 `BF Carbonfly Manikin` 节点 `Dynamic Manikin` 生成坐姿动态呼吸人体。`Construct Point` 节点 `Occupant Base` 以 `(2.80, 3.10, 0.20)` 接入 `_base_pt_`。
 
-其余十四项参数沿端口对齐接入，含名称 `occupant_1`、肩宽 `0.40`、身高 `1.055`、头顶至嘴距 `0.17`、活动等级 `heavy`、分钟通气量 `7.2`、嘴部放大倍数 `10.0`、朝向角 `180.0`、体表温度 `34.4`、呼气温度 `36.9`、呼气浓度 `46667`、`Sinusoidal Breath` 为 `True`、呼吸频率 `12.0` 与体重 `75.0`。
+其余十四项参数沿端口对齐接入，含名称 `occupant_1`、肩宽 `0.40`、身高 `1.055`、头顶至嘴距 `0.17`、活动等级 `heavy`、分钟通气量 `7.2`、嘴部放大倍数 `10.0`、朝向角 `180.0`、体表温度 `34.4`、呼气温度 `36.9`、呼气浓度 `46667`、`Sinusoidal Breath` 为 `True`、呼吸频率 `12.0` 与体重 `75.0`。其中 `_activity_ = heavy` 仅决定未缩放的基准嘴部开口面积（$2.5 \times 10^{-4}\text{ m}^2$），与 `_mouth_scale_ = 10.0` 配合便于在 `0.28 m` 背景网格下捕捉口部面片，实际呼气流量由 `_breath_rate_ = 7.2` 独立指定，并不代表重体力代谢。
 
 该组件输出九片水密躯干壁面，总面积 $1.4235\text{ m}^2$，加密等级 `2` 至 `3`。同时输出放大至 $0.0612 \times 0.0408\text{ m}$ 的嘴部补丁，面积 $0.0025\text{ m}^2$，加密等级 `4` 至 `5`。
 
@@ -121,7 +121,7 @@ $$\frac{\mathrm{d}C}{\mathrm{d}t} = \frac{\dot{V}_E \left(C_{\text{exh}} - C(t)\
 
 ![自动网格、模型组装与 Carbonfly 瞬态属性配置 Grasshopper 局部画布](assets/carbonfly-06-split-ac-recirc-transient/gh_snippet_03_mesh_model_cfprops.png)
 
-左侧 `BF Auto Mesh` 接收 `Mesh Envelope`，设 `cell_size_` 为 `0.28`，并由 `(0.597, 1.5, 1.5)` 接入 `loc_in_mesh_` 锚定流体保留域。
+左侧 `BF Auto Mesh` 接收 `Mesh Envelope`，设 `cell_size_` 为 `0.28`，并由 `(0.597, 1.5, 1.5)` 接入 `loc_in_mesh_` 锚定流体保留域。该点沿用上游 `RWTH-E3D/carbonfly` 示例坐标，落在房间偏西侧开阔空气中，既避开围护壁面、空调柜机与人体实体，又错开 `0.28 m` 背景网格的整数倍网格面交线，确保贴体网格稳定保留室内流体域。
 
 组件在房间外围外扩两层单元，生成 `19 × 19 × 15` 六面体背景拓扑。`block_mesh` 与 `loc_in_mesh` 接入 `BF SnappyHexMesh Settings`，`_n_procs_` 设为 `4` 开启四核并行。
 
@@ -185,7 +185,7 @@ $$\frac{\mathrm{d}C}{\mathrm{d}t} = \frac{\dot{V}_E \left(C_{\text{exh}} - C(t)\
 
 四核并行瞬态求解推进 `4,563` 步抵达终点 $t = 179.960\text{ s}$，纯求解耗时 `3,006 s`，全流程耗时 `3,148.26 s`。
 
-因风口加密区最小单元体积仅 `6.468e-06 m³`，初段步长由 `0.00323 s` 起步，后放宽至最高 `0.1177 s`。末步步长 `0.1127 s`，每个 `5.0 s` 呼吸周期分辨约 `44` 步，末步平均库朗数 `0.1544`，局部峰值 `25.41`，全程局部峰值 `30.09`。
+`BF Carbonfly Properties` 默认在 `system/controlDict` 中写出 `maxCo = 1.0` 与 `maxDeltaT = 0.2 s`。但在本算例 `0.80 m/s` 高速送回风射流叠加 `(2, 3)` 风口及 `(4, 5)` 嘴部加密的条件下，局部最小单元体积仅 `6.468e-06 m³`，初段步长由 `0.00323 s` 起步。若全程严格锁定 `maxCo = 1.0`，极少量风口唇缘细格会将全室步长长期压低至毫秒级，使总步数急剧膨胀。比照 [落地扇等温等浓度回流](Case-Carbonfly-09-Fan-Recirc-Transient.md) 的策略，本次求解保持 `maxDeltaT = 0.2 s` 上限并放宽自适应步长的 `maxCo` 容限，使步长平滑放宽至最高 `0.1177 s`、末步 `0.1127 s`，对应末步局部峰值库朗数 `25.41`、全程局部峰值 `30.09`，而全室平均库朗数仅维持在 `0.1544`。在 OpenFOAM v13 `multicomponentFluid` 的一阶隐式欧拉时间离散与双外迭代、双内修正 PIMPLE 框架下，隐式算法具备无条件稳定性，可容忍极少数细单元的较大局部库朗数而不致发散。就瞬态精度权衡而言，每个 `5.0 s` 呼吸周期仍保持约 `44` 个时间步，宏观降温曲线、回流浓度映射与门底质量守恒均保持高保真，仅在风口剪切层极细格点处引入轻微的一阶时间截断耗散。
 
 末步第二轮 PIMPLE 外迭代的各场终残差均保持较低量级，其中 `Ux = 3.07e-07`、`Uy = 3.03e-08`、`Uz = 1.85e-07`、`CO2 = 9.27e-07`、`h = 2.04e-07`、`p_rgh = 9.87e-07`、`G = 8.82e-05`、`k = 4.34e-07`、`epsilon = 4.57e-08`。末步全局连续性误差为 `3.50e-11`，累计连续性误差为 `-2.30e-05`。
 
@@ -245,11 +245,11 @@ $$\frac{\mathrm{d}C}{\mathrm{d}t} = \frac{\dot{V}_E \left(C_{\text{exh}} - C(t)\
 
 开启 `Run Post` 后输出全时段序列，经 `List Item` 与 `Frame Index` 选取时刻，末帧对应 `t = 179.96 s`。柜机内 `26` 个与人体内 `7` 个共 `33` 个探针自动置空保留索引，其余 `447` 个有效点全部输出。
 
-下方上支路使用 `BF Load Probe Result`，配合 `CFD Field` 下拉列表、`Arrow Scale` 滑块与 `color_mode_ = 1` 绘制 `CO2`、`T_C` 与 `U` 连续云图。
+下方上支路使用 `BF Load Probe Result`，配合 `CFD Field` 下拉列表、`Arrow Scale` 滑块与 `color_mode_ = 1` 绘制 `CO2`、`T_C` 与 `U` 连续云图。其中 `color_mode_` 支持四种模式，依次为 `0` 原始单元平涂、`1` 共享顶点连续插值、`2` 保留单元中心实测值插值以及 `3` 仅作用于显示颜色的共边邻域平滑滤波。
 
 下支路使用 `BF Carbonfly IAQ Comfort`，`co2_unit_` 设为 `mass_fraction` 以换算 `CO2_ppm`。`IAQ Standard` 默认 `EN 16798-1`，室外基准 `_outdoor_co2_` 设为 `400`。
 
-Gagge (1986) 双节点模型设定 `_rh_ = 50.0`、`_met_ = 1.4`、`_clo_ = 0.5` 与 `_position_ = sitting`，输出 `SET`、`T_skin`、`T_core` 与 `PMV_Gagge`。
+Gagge (1986) 双节点模型设定 `_rh_ = 50.0`、`_met_ = 1.4`、`_clo_ = 0.5` 与 `_position_ = sitting`，输出 `SET`、`T_skin`、`T_core` 与 `PMV_Gagge`。此处 `_met_ = 1.4` 对应轻度活动代谢水平，高于 `01a` 至 `04` 静坐办公工况的 `1.2`，与上游 `46,667 ppm` 呼气产率设定保持一致。
 
 左侧共享 `LB Color Range` 索引 `0` 与 `LB Legend Parameters`。右侧由 `Stream Filter` 经 `Preview Layer` 与 `IAQ / Comfort Metric` 菜单切换图层后连入 `LB Preview VisualizationSet`。
 

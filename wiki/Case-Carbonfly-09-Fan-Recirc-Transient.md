@@ -30,7 +30,7 @@
 
 人体嘴部中心距头顶 $0.17\text{ m}$，位于 $(2.80, 3.00, 1.085)\text{ m}$，与落地扇中轴面 $X = 2.80\text{ m}$ 共面。
 
-参照 Persily 与 De Jonge (2017)，分钟通气量取 $\dot{V} _ E = 7.2\text{ L/min}$，即 $1.2 \times 10^{-4}\text{ m}^3/\text{s}$。呼气温度 $36.9\ ^\circ\text{C}$，呼出二氧化碳浓度 $46{,}667\text{ ppm}$，正弦呼吸频率 $12.0\text{ bpm}$，即 $0.20\text{ Hz}$，单周期 $5.0\text{ s}$。
+参照 Persily 与 De Jonge (2017)，21 至 30 岁成年男性在 $1.4\text{ met}$ 轻度活动下的二氧化碳产率为 $\dot{V} _ {\text{CO}_2} = 0.0056\text{ L/s} = 5.6 \times 10^{-6}\text{ m}^3/\text{s}$，分钟通气量取 $\dot{V} _ E = 7.2\text{ L/min} = 0.12\text{ L/s} = 1.2 \times 10^{-4}\text{ m}^3/\text{s}$。由此换算得呼出二氧化碳体积分数为 $5.6 \times 10^{-6} / (1.2 \times 10^{-4}) = 0.046667$，即 $46{,}667\text{ ppm}$。呼气温度 $36.9\ ^\circ\text{C}$，正弦呼吸频率 $12.0\text{ bpm}$，即 $0.20\text{ Hz}$，单周期 $5.0\text{ s}$。
 
 六面围护壁面与风扇外壳均设为 $22.0\ ^\circ\text{C}$ 恒温无滑移壁面，表面发射率 $0.98$。初始时刻全室静止，初始气温 $T_0 = 28.0\ ^\circ\text{C}$，对应 $301.15\text{ K}$，初始二氧化碳浓度 $800\text{ ppm}$。
 
@@ -64,7 +64,7 @@ $$\frac{\mathrm{d}C}{\mathrm{d}t} = \frac{\dot{V}_E \left(C_{\text{exh}} - C(t)\
 
 据此在 $30\text{ s}$、 $60\text{ s}$、 $120\text{ s}$、 $150\text{ s}$ 与 $180\text{ s}$ 处的基准浓度分别为 $803.45\text{ ppm}$、 $806.90\text{ ppm}$、 $813.80\text{ ppm}$、 $817.24\text{ ppm}$ 与 $820.69\text{ ppm}$，三分钟净增 $+20.69\text{ ppm}$。
 
-依据 Gagge (1986) 双节点理论，对流换热系数按 $h_c = 8.6\thinspace v^{0.53}$ 随风速增长。
+依据 Gagge (1986) 双节点理论，强迫对流换热系数按 $h_c = 8.6\thinspace v^{0.53}$ 随风速增长，其中 $h_c$ 单位为 $\text{W/(m}^2\cdot\text{K)}$，$v$ 为局部空气风速、单位为 $\text{m/s}$。该经验关联式通常适用于 $v \ge 0.15$ 至 $0.20\text{ m/s}$ 的强迫对流主导区。在更低风速下，模型取有效风速下限 $0.10\text{ m/s}$，并在 $h_c$、自然对流基准 $3.0\text{ W/(m}^2\cdot\text{K)}$ 与活动诱导对流 $5.66(\text{met} - 0.85)^{0.39}$ 之间取较大值。
 
 在气温与平均辐射温度均为 $26.5\ ^\circ\text{C}$、代谢率 $1.4\text{ met}$、服装热阻 $0.5\text{ clo}$ 与相对湿度 $50$% 坐姿条件下，风速从 $0.10$ 升至 $1.00$ 至 $1.50\text{ m/s}$ 时，`SET` 由 $26.04\ ^\circ\text{C}$ 降至 $23.46$ 至 $22.77\ ^\circ\text{C}$，`PMV` 由 `+0.68` 降至 `+0.22` 至 `+0.08`，对应 $2.6$ 至 $3.3\ ^\circ\text{C}$ 对流降温量级。
 
@@ -98,7 +98,7 @@ $$\frac{\mathrm{d}C}{\mathrm{d}t} = \frac{\dot{V}_E \left(C_{\text{exh}} - C(t)\
 
 底部泳道由 `BF Carbonfly Manikin` 节点 `Dynamic Manikin` 生成坐姿动态呼吸人体，`Construct Point` 节点 `Occupant Base` 以 `(2.80, 3.10, 0.20)` 接入 `_base_pt_`。
 
-其余十四项参数含名称 `occupant_1`、肩宽 `0.40`、身高 `1.055`、头顶至嘴距 `0.17`、活动等级 `heavy`、分钟通气量 `7.2`、嘴部放大倍数 `10.0`、朝向角 `180.0`、体表温度 `34.4`、呼气温度 `36.9`、呼气浓度 `46667`、`Sinusoidal Breath` 为 `True`、呼吸频率 `12.0` 与体重 `75.0`。
+其余十四项参数含名称 `occupant_1`、肩宽 `0.40`、身高 `1.055`、头顶至嘴距 `0.17`、活动等级 `heavy`、分钟通气量 `7.2`、嘴部放大倍数 `10.0`、朝向角 `180.0`、体表温度 `34.4`、呼气温度 `36.9`、呼气浓度 `46667`、`Sinusoidal Breath` 为 `True`、呼吸频率 `12.0` 与体重 `75.0`。其中 `_activity_ = heavy` 仅决定未缩放的基准嘴部开口面积（$2.5 \times 10^{-4}\text{ m}^2$），搭配 `_mouth_scale_ = 10.0` 以利于 `0.28 m` 背景网格可靠捕捉口部面片，呼气流量则由 `_breath_rate_ = 7.2` 独立指定。
 
 该组件生成九面水密躯干壁面，总面积 $1.4235\text{ m}^2$，加密等级 `2` 至 `3`；同时生成放大至 $0.0612 \times 0.0408\text{ m}$、面积 $0.0025\text{ m}^2$ 的嘴部补丁，加密等级 `4` 至 `5`。按 Du Bois 与 Du Bois (1916) 公式核算的体表面积为 $1.3186\text{ m}^2$。右侧 `Merge` 节点 `All Faces` 汇总全部 25 片曲面送往下游。
 
@@ -116,7 +116,7 @@ $$\frac{\mathrm{d}C}{\mathrm{d}t} = \frac{\dot{V}_E \left(C_{\text{exh}} - C(t)\
 
 ![自动网格、模型组装与 Carbonfly 瞬态属性配置 Grasshopper 局部画布](assets/carbonfly-09-fan-recirc-transient/gh_snippet_03_mesh_model_cfprops.png)
 
-左侧 `BF Auto Mesh` 接收 `Mesh Envelope`，设 `cell_size_` 为 `0.28`，并由 `(0.597, 1.5, 1.5)` 接入 `loc_in_mesh_`。
+左侧 `BF Auto Mesh` 接收 `Mesh Envelope`，设 `cell_size_` 为 `0.28`，并由 `(0.597, 1.5, 1.5)` 接入 `loc_in_mesh_`。该锚点沿用上游 `RWTH-E3D/carbonfly` 示例坐标，位于房间偏西侧开阔空气区内，既远离围护墙体、风扇机壳与人体实体，又错开 `0.28 m` 均匀背景网格的整数倍网格面交线，保证贴体建网准确保留室内流体域。
 
 组件自动外扩两层缓冲单元，生成 `19 × 19 × 15` 背景拓扑。`block_mesh` 与 `loc_in_mesh` 连入 `BF SnappyHexMesh Settings`，`_n_procs_` 设为 `4`。
 
@@ -241,11 +241,11 @@ $$\frac{\mathrm{d}C}{\mathrm{d}t} = \frac{\dot{V}_E \left(C_{\text{exh}} - C(t)\
 
 网格接入 `BF Post Probe Grid`，`_name_` 设为 `cf_slice`，`_fields_` 设为 `CO2`、`T` 与 `U`，与 `solution` 一同连入 `BF Probe Series`。开启 `Run Post` 后提取全部 `181` 帧切片，经 `List Item` 与 `Frame Index` 逐秒回放。风扇内部 `8` 个与人体内部 `7` 个单元自动置空留白，保留 `465` 个有效流体点及原始索引顺序。
 
-下方上分支由 `BF Load Probe Result` 搭配 `CFD Field`、`Arrow Scale` 与 `color_mode_ = 1` 绘制 `CO2`、`T_C` 与 `U` 云图。
+下方上分支由 `BF Load Probe Result` 搭配 `CFD Field`、`Arrow Scale` 与 `color_mode_ = 1` 绘制 `CO2`、`T_C` 与 `U` 云图。其中 `color_mode_` 支持四种着色模式，依次为 `0` 原始单元平涂、`1` 共享顶点连续插值、`2` 保留单元中心实测值插值以及 `3` 仅作用于显示颜色的共边邻域平滑滤波。
 
 下分支由 `BF Carbonfly IAQ Comfort` 按 `co2_unit_ = mass_fraction` 换算 `CO2_ppm`，依默认 `EN 16798-1` 与 `_outdoor_co2_ = 400` 评估七国标准。
 
-Gagge (1986) 双节点模型设 `_rh_ = 50.0`、`_met_ = 1.4`、`_clo_ = 0.5` 与 `_position_ = sitting`，输出 `SET`、`T_skin`、`T_core` 与 `PMV_Gagge`。
+Gagge (1986) 双节点模型设 `_rh_ = 50.0`、`_met_ = 1.4`、`_clo_ = 0.5` 与 `_position_ = sitting`，输出 `SET`、`T_skin`、`T_core` 与 `PMV_Gagge`。此处代谢率 `_met_ = 1.4` 对应轻度室内活动水平，高于 `01a` 至 `04` 静坐办公工况的 `1.2`，与上游 `46,667 ppm` 呼气产率设定保持一致。
 
 左侧共享 `LB Color Range` 索引 `0` 与 `LB Legend Parameters`。右侧由 `Stream Filter` 切换三类图层后连入 `LB Preview VisualizationSet`。
 

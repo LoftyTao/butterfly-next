@@ -24,11 +24,11 @@ $$\nabla \cdot (\rho \mathbf{u}\mathbf{u}) = -\nabla p_{\text{rgh}} - (\mathbf{g
 
 $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h) + S_{h,\text{solar}} + S_{h,\text{grass}} + S_{h,\text{veg}}, \qquad \nabla \cdot (\rho \mathbf{u} w) = \nabla \cdot (D_{\text{eff}} \nabla w) + S_{w,\text{grass}} + S_{w,\text{veg}}$$
 
-当 Honeybee Radiance 导出的六份 `.ill` 短波辐照度文件接入 `BF Apply HB Radiance` 后，求解器同时激活三类耦合源项。首先，`solarLoadModel metadata` 按各补丁面积积分将入射短波负荷写入近壁空气单元能量源项 $S _ {h,\text{solar}}$。其次，贴近 `ground` 补丁的 `simpleGrass` 模型按草高 `0.1 m`、叶面积指数 `2.0` 与土壤含水率 `0.5`，根据局地风速决定的空气动力学阻力 $r_a = 131.035\sqrt{H_g / |\mathbf{u}|}$ 与气孔阻力 $r_s = 200\text{ s/m}$ 计算蒸散水汽通量 $\dot{m} _ v$ 及潜热冷却项 $-\lambda \dot{m} _ v$（ $\lambda = 2.5 \times 10^6\text{ J/kg}$）。再次，`simplifiedVegetation` 模型在 `ground` 补丁近壁层施加冠层阻力 $\mathbf{S} _ U = -C_d \thinspace\text{LAD}\thinspace \rho |\mathbf{u}| \mathbf{u}$（ $C_d = 0.2$、 $\text{LAD} = 3.0 / 6.0 = 0.5\text{ m}^2/\text{m}^3$）及消光系数 $k_c = 0.6$ 对应的植被热湿交换项。
+当 Honeybee Radiance 导出的六份 `.ill` 短波辐照度文件接入 `BF Apply HB Radiance` 后，求解器同时激活三类耦合源项。首先，`solarLoadModel metadata` 按各补丁面积积分将入射短波负荷写入近壁空气单元能量源项 $S _ {h,\text{solar}}$。其次，贴近 `ground` 补丁的 `simpleGrass` 模型按草高 `0.1 m`、叶面积指数 `2.0` 与土壤含水率 `0.5`，根据局地风速决定的空气动力学阻力 $r_a = 131.035\sqrt{H_g / |\mathbf{u}|}$ 与夏季典型草地气孔阻力参考值 $r_s = 200\text{ s/m}$ 计算蒸散水汽通量 $\dot{m} _ v$ 及潜热冷却项 $-\lambda \dot{m} _ v$（ $\lambda = 2.5 \times 10^6\text{ J/kg}$），其中经验常数 `131.035` 具有量纲 $\text{s}^{1/2}/\text{m}$（源自叶片与冠层层流边界层传质关联式），蒸散公式前沿含有效蒸发面积与单面气孔经验折减因子 `0.5`。再次，`simplifiedVegetation` 模型在 `ground` 补丁近壁层施加冠层阻力 $\mathbf{S} _ U = -C_d \thinspace\text{LAD}\thinspace \rho |\mathbf{u}| \mathbf{u}$（ $C_d = 0.2$、 $\text{LAD} = 3.0 / 6.0 = 0.5\text{ m}^2/\text{m}^3$）及消光系数 $k_c = 0.6$ 对应的植被热湿交换项，消光系数 `0.6` 对应较密冠层的 Beer-Lambert 衰减经验值，区别于球形叶角假设下常用的 `0.5`。
 
 ### 室外太阳 MRT 与空间 UTCI 评估公式
 
-行人热舒适评价采用 Bröde 等 2012 年通用热气候指数六阶多项式。在每个距地 `1.5 m` 的有效流体采样点上，由 UMCF 输出的气温 $T_a$ 与比湿 $w$ 换算相对湿度 $\text{RH}$，将行人高度风速 $v _ {\text{ped}}$ 按系数 `1.5` 折算至 `10 m` 参考风速 $v _ {10} = \max(0.5,\thinspace 1.5\thinspace v _ {\text{ped}})$，并采用同一北京 EPW 气象文件经 `LB Outdoor Solar MRT`（SolarCal 模型）计算所得 7 月 21 日 13 时日照平均辐射温度 $\text{MRT} = 63.07\thinspace^\circ\text{C}$ 求解空间 $\text{UTCI}$。
+行人热舒适评价采用 Bröde 等 2012 年通用热气候指数六阶多项式。在每个距地 `1.5 m` 的有效流体采样点上，由 UMCF 输出的气温 $T_a$ 与比湿 $w$ 换算相对湿度 $\text{RH}$，将行人高度风速 $v _ {\text{ped}}$ 依据中性大气对数风廓线公式 $\ln((10 + z_0)/z_0) / \ln((1.5 + z_0)/z_0)$ 折算至 `10 m` 参考风速。组件默认折算系数 `1.5` 对应开阔草地粗糙度 $z_0 \approx 0.03\text{ m}$（理论比值约 `1.48`），即 $v _ {10} = \max(0.5,\thinspace 1.5\thinspace v _ {\text{ped}})$，其中 `0.5 m/s` 下限为 Bröde 等（2012）UTCI 回归多项式的有效风速下界。需要特别指出的是，本算例入口粗糙长度取 $z_0 = 0.1\text{ m}$，该粗糙度下的理论对数比值为 `1.664`，沿用默认系数 `1.5` 相对理论值约偏低 `11%`。随后采用同一北京 EPW 气象文件经 `LB Outdoor Solar MRT`（SolarCal 模型）计算所得 7 月 21 日 13 时日照平均辐射温度 $\text{MRT} = 63.07\thinspace^\circ\text{C}$ 求解空间 $\text{UTCI}$。
 
 $$e = \frac{p\thinspace w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}{e_s(T_a)}, \qquad \text{UTCI} = f(T_a,\thinspace \text{MRT},\thinspace v_{10},\thinspace \text{RH})$$
 
@@ -77,15 +77,18 @@ $$e = \frac{p\thinspace w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}
 
 ![UMCF 草地与冠层植被特性及 HB-Radiance 多文件耦合局部画布](assets/workflow-03-outdoor-umcf-hb-radiance/gh_snippet_03_umcf_and_radiance.png)
 
-画布左侧并联两组微气候地表特性。`BF UMCF Surface Props` 将 `ground` 补丁设为 `grass` 地表，草高 `0.1 m`、叶面积指数 `2.0`、土壤含水率 `0.5`。`BF UMCF Vegetation` 在同一 `ground` 补丁上加载冠层植被参数，冠层高度 `6.0 m`、叶面积指数 `3.0`、拖曳系数 `0.2`、水分可用率 `0.8` 与默认消光系数 `0.6`。两项输出经 `Merge` 汇入 `BF UMCF Properties` 的 `features_` 端口，初始比湿 `0.015 kg/kg`、参考气温 `30.0 °C`、最大稳态步数 `EndTime = 150`、进程数 `_n_procs_ = 1`（单进程确保 OpenFOAM v13 模块直接读取根 `constant/` 下的全部微气候属性字典）。
+画布左侧并联两组微气候地表特性。`BF UMCF Surface Props` 将 `ground` 补丁设为 `grass` 地表，草高 `0.1 m`、叶面积指数 `2.0`、土壤含水率 `0.5`。`BF UMCF Vegetation` 在同一 `ground` 补丁上加载冠层植被参数，冠层高度 `6.0 m`、叶面积指数 `3.0`、拖曳系数 `0.2`、水分可用率 `0.8` 与默认消光系数 `0.6`。在同一 `ground` 补丁上同时绑定 `0.1 m` 草地与 `6.0 m` `simplifiedVegetation` 冠层，旨在演示两类植被源项在单补丁近壁单元上的兼容叠加运行，区别于 [街谷树冠阻力与蒸散](Case-UMCF-02-StreetCanyon-Vegetation.md) 中独立建立悬空树冠体几何的做法。两项输出经 `Merge` 汇入 `BF UMCF Properties` 的 `features_` 端口，初始比湿 `0.015 kg/kg`、参考气温 `30.0 °C`、最大稳态步数 `EndTime = 150`、进程数 `_n_procs_ = 1`（单进程确保 OpenFOAM v13 模块直接读取根 `constant/` 下的全部微气候属性字典），稳态欠松弛因子沿用 `p_rgh = 0.3`、其余变量 `0.5` 以稳定辐射热源与多植被源项的耦合求解。
 
-右侧 `BF Apply HB Radiance` 完成核心的跨学科耦合。`_model` 接收 `BF UMCF Properties.model`，`_res_file` 直接连接阶段 1 `HB Annual Irradiance` 的 `results` 列表输出，组件自动过滤 `sun-up-hours.txt` 等伴随元数据文件并批量解析六份 `.ill` 文件。多行面板 `Target Patches` 列出六个目标补丁，`_hoy_ = 1` 选取 13 时 30 分数据列，`_apply_umcf_ = True` 将各表面入射辐照度同时写入 `WallBC.heat_flux_w_m2 = 0.7 I` 与 `constant/solarLoadProperties`（`solarLoadModel metadata;`），从而正式激活下游求解器中的太阳加热与草地植被蒸散冷却项。
+右侧 `BF Apply HB Radiance` 完成核心的跨学科耦合。`_model` 接收 `BF UMCF Properties.model`，`_res_file` 直接连接阶段 1 `HB Annual Irradiance` 的 `results` 列表输出，组件自动过滤 `sun-up-hours.txt` 等伴随元数据文件并批量解析六份 `.ill` 文件。多行面板 `Target Patches` 列出六个目标补丁，`_hoy_ = 1` 选取三小时模拟窗口中的第 `2` 列即 13 时 30 分数据，`_apply_umcf_ = True` 将各表面入射辐照度同时写入 `WallBC.heat_flux_w_m2 = 0.7 I` 与 `constant/solarLoadProperties`（`solarLoadModel metadata;`），从而正式激活下游求解器中的太阳加热与草地植被蒸散冷却项。上式中的系数 `0.7` 源自 `WallBC` 默认太阳吸收率 `solar_absorptance = 0.7`（对应表面反射反照率 `0.3`）。
+
+> [!NOTE]
+> `BF Apply HB Radiance` 的 `_hoy_` 端口接受 `.ill` 矩阵的零起始列索引，本案 `_hoy_ = 1` 指向三小时模拟窗口（12 时 30 分、13 时 30 分、14 时 30 分）中的第 `2` 列，与 [室内 Carbonfly CO2 输运与 Honeybee Energy 耦合工作流](Case-Workflow-02-Indoor-Carbonfly-HB-Energy.md) 中 `BF Apply HB Energy SQL` 里表示全年小时数（如 `4839`）的同名参数含义不同，跨工作流配置时须留意区分。
 
 ## 4. 模型检核、网格质量与稳态求解
 
 ![模型检核、UMCF 求解启动、网格检查与行人采样局部画布](assets/workflow-03-outdoor-umcf-hb-radiance/gh_snippet_04_validate_solve_probe.png)
 
-耦合模型并行送入 `BF Visualize by BC`、`BF Label Faces`、`BF Validate Model` 与 `BF Run UMCF`。在开启 `Write Case` 与 `Run UMCF` 后，求解器在 WSL2 OpenFOAM Foundation v13 中自动完成 `blockMesh`、`surfaceFeatures`、`snappyHexMesh -overwrite` 与 `foamRun -solver urbanMicroclimate` 稳态计算，总求解耗时 `15.09 s`。
+耦合模型并行送入 `BF Visualize by BC`、`BF Label Faces`、`BF Validate Model` 与 `BF Run UMCF`。在开启 `Write Case` 与 `Run UMCF`（分别对应 `_write` 与 `run_` 端口，其中 `run_` 取 `0` 或 `False` 仅写出算例文件，取 `1` 或 `True` 启动交互式终端监控窗口，取 `2` 则执行静默后台求解）后，求解器在 WSL2 OpenFOAM Foundation v13 中自动完成 `blockMesh`、`surfaceFeatures`、`snappyHexMesh -overwrite` 与 `foamRun -solver urbanMicroclimate` 稳态计算，总求解耗时 `15.09 s`。
 
 ### 贴体网格形态与质量统计
 
@@ -145,7 +148,7 @@ $$e = \frac{p\thinspace w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}
 
 ![室外太阳 MRT 计算、空间 UTCI 评估与双图层预览局部画布](assets/workflow-03-outdoor-umcf-hb-radiance/gh_snippet_05_solar_mrt_utci_preview.png)
 
-后处理阶段将地面 $z = 0.0\text{ m}$ 处的 `48 × 32` 规则网格经 `BF Post Probe Grid` 沿 `+Z` 抬升 `1.5 m` 至行人高度，提取 `U`、`T` 与 `w` 三场（共 `1,536` 点，亭体内部 `36` 点按原索引置空，有效流体点 `1,500` 个）。`BF Run PostProcess` 输出结果后送入 `BF Load Probe Result` 加载物理场与风速矢量。
+后处理阶段将地面 $z = 0.0\text{ m}$ 处的 `48 × 32` 规则网格经 `BF Post Probe Grid` 沿 `+Z` 抬升 `1.5 m` 至行人高度，提取 `U`、`T` 与 `w` 三场（共 `1,536` 点，亭体内部 `36` 点按原索引置空，有效流体点 `1,500` 个）。`BF Run PostProcess` 输出结果后送入 `BF Load Probe Result` 加载物理场与风速矢量。该组件的 `color_mode_` 端口提供 `0` 单元常色、`1` 连续平滑、`2` 格心点连续插值与 `3` 邻域平滑滤波四种显示模式（本案采用 `1`），并与 `LB Color Range` 索引 `1` 对应的 `Nuanced` 连续色带（区别于索引 `0` 的 `Original` 色带）联动着色。
 
 下方 Ladybug 太阳辐射热舒适支路彻底取代了人工拍脑袋的常数 MRT 假设。`LB Import EPW` 读取同一份北京 TMYx 气象文件，经 `LB Apply Analysis Period` 截取 7 月 21 日 12 时至 14 时的干球温度、法向直射辐射（`845 W/m²`）、水平散射辐射（`134 W/m²`）与水平红外辐射后，连入 `LB Outdoor Solar MRT` 运行 SolarCal 人体辐射模型。`LB Deconstruct Data` 与 `List Item` 取出 13 时日照平均辐射温度 `63.07 °C` 直接接入 `BF Spatial UTCI` 的 `_mrt_c_` 端口，与 CFD 采样得到的逐点风速、气温和比湿结合计算空间 `UTCI` 与 `RH`。右侧经 `Stream Filter` 与 `LB Preview VisualizationSet` 在边界预览、风温湿物理场与空间 UTCI 图层间自由切换。
 

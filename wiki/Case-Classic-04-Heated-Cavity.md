@@ -95,7 +95,7 @@ $$Ra = \frac{g \beta \Delta T H^3}{\nu \alpha} = \frac{9.81 \times 3.354 \times 
 
 ![BF Auto Mesh 与 BF Model 组装 Grasshopper 局部画布](assets/classic-04-heated-cavity/gh_snippet_03_mesh_and_model.png)
 
-左侧 `BF Auto Mesh` 的 `_domain` 端口接收上游 `BF Room` 输出的 `room`，面板 `0.05` 接入 `cell_size_` 指定目标背景网格尺度。下方 `Construct Point` 组件 `Fluid Point` 将面板 `0.5`、`0.05`、`0.5` 组合为体心坐标 `(0.5, 0.05, 0.5)`，连入 `loc_in_mesh_` 端口以保留腔体内部流体单元并剔除外部衬垫单元。
+左侧 `BF Auto Mesh` 的 `_domain` 端口接收上游 `BF Room` 输出的 `room`，面板 `0.05` 接入 `cell_size_` 指定目标背景网格尺度。此处初选 `0.05 m` 作为均匀基准粗网格，目的是以约 `3,600` 单元的轻量规模演示 `BF Auto Mesh` 完整建网与浮力求解流程，在合理计算耗时内先还原宏观双区环流与核心温度分层。高瑞利数下毫米级近壁热边界层的欠解析影响及平均努塞尔数偏差将在第 6 节结合实测热流进一步讨论。下方 `Construct Point` 组件 `Fluid Point` 将面板 `0.5`、`0.05`、`0.5` 组合为体心坐标 `(0.5, 0.05, 0.5)`，连入 `loc_in_mesh_` 端口以保留腔体内部流体单元并剔除外部衬垫单元。
 
 `BF Auto Mesh` 在房间六个方向各向外扩展两层背景单元，形成覆盖 `[-0.1, 1.1] × [-0.1, 0.2] × [-0.1, 1.1]` 的外包背景块，划分 `25 × 7 × 25`。`snappyHexMesh` 阶段提取十二条特征棱边执行 1 级边加密与贴体吸附。右侧 `BF Model` 接收展平的 `All Faces` 与 `mesh_settings`，将 `_study_type_` 设为 `indoor`、`_name_` 设为 `04_heated_cavity`。
 
@@ -154,7 +154,7 @@ $$Ra = \frac{g \beta \Delta T H^3}{\nu \alpha} = \frac{9.81 \times 3.354 \times 
 
 ### 收敛结果与全局平衡检验
 
-采用 `KOmegaSST` 配置后，初始残差由第 1 步的 $h = 1.00$、 $k = 1.00$、 $\omega = 6.59 \times 10^{-2}$ 降至第 2000 步的 $h = 1.11 \times 10^{-3}$、 $k = 6.66 \times 10^{-3}$ 与 $\omega = 7.61 \times 10^{-4}$。第 2000 步壁面热通量积分与中线截面抽样结果汇总如下表。
+采用 `KOmegaSST` 配置后，初始残差由第 1 步的 $h = 1.00$、 $k = 1.00$、 $\omega = 6.59 \times 10^{-2}$ 降至第 2000 步的 $h = 1.11 \times 10^{-3}$、 $k = 6.66 \times 10^{-3}$ 与 $\omega = 7.61 \times 10^{-4}$。`BF Indoor Airflow Recipe` 默认将稳态初始残差收敛判据设为 $10^{-4}$，但由于本算例瑞利数 $Ra = 1.011 \times 10^9$ 已超出二维稳态失稳阈值，浮力驱动自然对流在热冷壁薄边界层与转角剪切区存在强非线性耦合，稳态迭代下残差呈现小幅伪瞬态震荡并停留在 $10^{-3}$ 量级平台期，未能自动触发提前停机，最终按 `Iterations = 2000` 上限截断写盘。尽管残差未降至 $10^{-4}$，下文核算表明热冷壁全局能量平衡误差已低于 `0.03%` 且温度与速度场高度满足中心反演对称，说明宏观时均流场已趋于稳定。第 2000 步壁面热通量积分与中线截面抽样结果汇总如下表。
 
 | 物理校验指标 | 数值结果 |
 | :--- | :---: |
@@ -196,7 +196,7 @@ $$Ra = \frac{g \beta \Delta T H^3}{\nu \alpha} = \frac{9.81 \times 3.354 \times 
 
 下方支路将 `result_json` 接入 `BF Load Probe Result` 的 `_probe_result` 端口。值列表 `Field` 提供 `U`、`T` 与 `p_rgh` 三个选项接入 `_field_` 端口。以摄氏度显示温度时可在 `_field_` 中直接输入 `T_C`。
 
-面板 `1` 连入 `color_mode_` 启用连续平滑着色。面板 `0` 接入 `LB Color Range` 的 `_index_` 端口选用默认色带，输出 `colors` 至 `LB Legend Parameters` 后连入 `legend_par_` 端口。最终 `vis_set` 输出至 `LB Preview VisualizationSet` 在 Rhino 视口渲染 `1,600` 个有效单元。
+面板 `1` 连入 `color_mode_` 启用连续平滑着色。该端口支持四种显示模式，分别为 `0` 逐单元分块着色、`1` 共享顶点反距离加权连续着色、`2` 保留精确面心值的连续着色以及 `3` 邻域加权滤波平滑预览。面板 `0` 接入 `LB Color Range` 的 `_index_` 端口选用 Ladybug Tools 默认原生彩虹色带（从深蓝经青黄过渡至深红），输出 `colors` 至 `LB Legend Parameters` 后连入 `legend_par_` 端口。最终 `vis_set` 输出至 `LB Preview VisualizationSet` 在 Rhino 视口渲染 `1,600` 个有效单元。
 
 ## 6. 流场切片解读与计算边界
 

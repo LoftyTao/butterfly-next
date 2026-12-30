@@ -32,7 +32,7 @@ $$\nabla \cdot (\mathbf{u} \varepsilon) = \nabla \cdot \left[\left(\nu + \frac{\
 
 ### 边界条件与特征无量纲量
 
-入口截面默认采用 5% 湍流强度估算来流湍动能 $k _ {\text{in}} = \frac{3}{2}(U_0 I)^2 = 0.015\text{ m}^2/\text{s}^2$，对应入口耗散率 $\varepsilon _ {\text{in}} = 3.02 \times 10^{-3}\text{ m}^2/\text{s}^3$。出口截面 $x = 24.0\text{ m}$ 施加零参考运动压力 $p = 0$，并启用入口出口混合压力控制以处理局部回流。
+入口截面默认采用 5% 湍流强度估算来流湍动能 $k _ {\text{in}} = \frac{3}{2}(U_0 I)^2 = 0.015\text{ m}^2/\text{s}^2$，并按标准混合长度公式 $\varepsilon _ {\text{in}} = C _ \mu^{3/4} k _ {\text{in}}^{3/2} / l$（其中 $C _ \mu = 0.09$、默认混合长度 $l = 0.10\text{ m}$）推算入口耗散率 $\varepsilon _ {\text{in}} = 3.02 \times 10^{-3}\text{ m}^2/\text{s}^3$。出口截面 $x = 24.0\text{ m}$ 施加零参考运动压力 $p = 0$，并启用入口出口混合压力控制以处理局部回流。
 
 顶板、入口底面、竖直台阶壁面与扩张底面均施加无滑移条件 $\mathbf{u} = \mathbf{0}$ 与标准壁面函数。沿扩张底面近壁处，流向速度 $U_x$ 从负值首次转为正值的水平位置定义为再附着点 $x_r$，无量纲再附着长度记为 $x_r / h = (x _ {\text{reattach}} - 4.0) / h$。压力恢复系数以入口动压归一化为 $C_p = (p - p _ {\text{ref}}) / (\frac{1}{2}U_0^2)$。
 
@@ -137,7 +137,7 @@ $$\nabla \cdot (\mathbf{u} \varepsilon) = \nabla \cdot \left[\left(\nu + \frac{\
 在 `BF Indoor Airflow Recipe` 上，顶部 `Buoyant` 布尔开关保持 `False` 接入 `_buoyant_` 端口，配方选用等温不可压缩稳态求解器 `incompressibleFluid` 及 SIMPLE 算法。滑块 `Iterations` 当前设为 `800`，可调范围 `50` 至 `2000`，接入 `_end_time_` 端口作为最大迭代上限。
 
 > [!NOTE]
-> `BF Indoor Airflow Recipe` 默认将各物理量初始残差收敛阈值设为 $10^{-4}$，压力松弛因子取 `0.3`，速度与湍流量松弛因子取 `0.7`。上游 `BF Model` 接入 `model_` 端口，底部由 `Write Only` 与 `Run CFD` 分别控制 `_write_` 与 `run_` 端口。
+> `BF Indoor Airflow Recipe` 默认将各物理量初始残差收敛阈值设为 $10^{-4}$，压力松弛因子取 `0.3`，速度与湍流量松弛因子取 `0.7`。在 SIMPLE 稳态压力速度解耦迭代中，压力修正场对分离回流区扰动更为敏感，对压力施加强欠松弛（`0.3`）可抑制迭代过冲与发散，而对动量与湍流输运方程采用相对温和的欠松弛（`0.7`）可在保障稳定的同时加快整体收敛。上游 `BF Model` 接入 `model_` 端口，底部由 `Write Only` 与 `Run CFD` 分别控制 `_write_` 与 `run_` 端口。
 
 ### 迭代收敛与质量守恒
 
@@ -155,7 +155,7 @@ $$\nabla \cdot (\mathbf{u} \varepsilon) = \nabla \cdot \left[\left(\nu + \frac{\
 
 后处理采样与求解过程完全解耦，变更切片密度、增减物理场或切换色标范围无需重算流场。画布以原点 `0,0.1,0` 构造位于通道展向中面的 `XZ Plane`。通过 `Rectangle` 配合 `0 To 24` 与 `0 To 2` 画出覆盖全长与全高的矩形。
 
-矩形经 `Boundary Surfaces` 与 `Mesh Surface` 剖分为规则四边形网格。`Mesh Surface` 输入面板设为 `U = 120` 与 `V = 20`，共生成 2,400 个尺寸为 `0.2 m` 乘 `0.1 m` 的单元，输出 `Probe Mesh (120x20)`。
+矩形经 `Boundary Surfaces` 与 `Mesh Surface` 剖分为规则四边形网格。`Mesh Surface` 输入面板设为 `U = 120` 与 `V = 20`，共生成 2,400 个尺寸为 `0.2 m` 乘 `0.1 m` 的单元，输出 `Probe Mesh (120x20)`。该分辨率结合了台阶通道 `24.0 m` 乘 `2.0 m` 的狭长几何比例，在垂向保持 `0.1 m` 级间距（沿台阶高度划分 `10` 层）以清晰呈现剪切层与近壁回流速度梯度，同时在流向将总采样点数控制在轻量化范围内。
 
 ### 解耦提取与视口渲染
 
@@ -163,9 +163,9 @@ $$\nabla \cdot (\mathbf{u} \varepsilon) = \nabla \cdot \left[\left(\nu + \frac{\
 
 上游 `BF Indoor Airflow Recipe` 的 `solution` 输出接入 `BF Run PostProcess` 的 `_case_dir` 端口，`probe_cloud` 接入 `samplers_` 端口。将 `Run Post` 开关切为 `True` 后独立完成采样，从 `result_json` 端口输出结构化结果文件。
 
-右侧可视化链条将 `result_json` 接入 `BF Load Probe Result` 的 `_probe_result` 端口。下拉值列表 `Field` 提供 `U` 与 `p` 选项接入 `_field_` 端口，面板 `1` 接入 `color_mode_` 启用连续平滑着色。
+右侧可视化链条将 `result_json` 接入 `BF Load Probe Result` 的 `_probe_result` 端口。下拉值列表 `Field` 提供 `U` 与 `p` 选项接入 `_field_` 端口，面板 `1` 接入 `color_mode_` 启用连续平滑着色。该端口支持四种显示模式，分别为 `0` 逐单元分块着色、`1` 共享顶点反距离加权连续着色、`2` 保留精确面心值的连续着色以及 `3` 邻域加权滤波平滑预览。
 
-色标支路由面板 `0` 接入 `LB Color Range` 的 `_index_` 端口，经 `LB Legend Parameters` 输出 `leg_par` 连入 `legend_par_` 端口。最终生成的 `VisualizationSet` 送入 `LB Preview VisualizationSet` 在 Rhino 视口呈现云图。
+色标支路由面板 `0` 接入 `LB Color Range` 的 `_index_` 端口，选用 Ladybug Tools 默认的原生彩虹色带（从深蓝经青黄过渡至深红），经 `LB Legend Parameters` 输出 `leg_par` 连入 `legend_par_` 端口。最终生成的 `VisualizationSet` 送入 `LB Preview VisualizationSet` 在 Rhino 视口呈现云图。
 
 ## 6. 流场结构解读与定量物理校验
 

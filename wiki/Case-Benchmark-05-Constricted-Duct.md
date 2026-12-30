@@ -21,15 +21,15 @@ $x = 1.5\text{ m}$ 喉部截面处的几何收缩比为 $H / H _ {\min} = 1.0 / 
 
 ### 控制方程与无量纲参数
 
-流体为常物性、等温、不可压缩牛顿流体，运动黏度 $\nu = 5.0 \times 10^{-3}\text{ m}^2/\text{s}$。稳态流场由连续性与动量方程支配，其中 $p$ 为运动压力，单位为 $\text{m}^2/\text{s}^2$。
+流体为常物性、等温、不可压缩牛顿流体，运动黏度取 $\nu = 5.0 \times 10^{-3}\text{ m}^2/\text{s}$。该黏度与入口高度 $H = 1.0\text{ m}$、平均流速 $\bar{U} = 0.4\text{ m/s}$ 配合，用于将通道雷诺数精确设定为 $Re_H = 80$，与 [平行板层流通道](Case-Benchmark-04-Plane-Poiseuille.md) 保持同一层流雷诺数量级，使流体在缓扩段保持无分离层流的同时呈现明显的对流惯性效应。稳态流场由连续性与动量方程支配，其中 $p$ 为运动压力，单位为 $\text{m}^2/\text{s}^2$。
 
 $$\nabla \cdot \mathbf{u} = 0$$
 
 $$(\mathbf{u} \cdot \nabla)\mathbf{u} = -\nabla p + \nu \nabla^2 \mathbf{u}$$
 
-入口截面 $x = 0$ 施加沿竖向坐标 $z$ 分布的充分发展层流抛物线速度剖面，平均流速 $\bar{U} = 0.4\text{ m/s}$，中线峰值流速 $U _ {\max,\text{in}} = 1.5\bar{U} = 0.6\text{ m/s}$，竖向速度与法向压力梯度均为零。
+入口截面 $x = 0$ 施加沿竖向坐标 $z$ 分布的充分发展层流抛物线速度剖面。由上下固壁无滑移的抛物线形式 $u_x(0, z) = 4U_{\max,\text{in}}\frac{z}{H}\left(1 - \frac{z}{H}\right)$ 结合截面平均流速关系 $\bar{U} = \frac{1}{H}\int_0^H u_x(0, z)\thinspace dz = \frac{2}{3}U_{\max,\text{in}}$（即 $U_{\max,\text{in}} = 1.5\bar{U} = 0.6\text{ m/s}$），展开并提取升幂多项式可得如下显式表达，竖向速度与法向压力梯度均为零。
 
-$$u_x(0, z) = \bar{U}(6z - 6z^2) = 2.4z - 2.4z^2, \qquad u_z = 0, \qquad \frac{\partial p}{\partial n} = 0$$
+$$u_x(0, z) = \bar{U}\left(0 + \frac{6}{H}z - \frac{6}{H^2}z^2\right) = 2.4z - 2.4z^2, \qquad u_z = 0, \qquad \frac{\partial p}{\partial n} = 0$$
 
 入口理论单宽体积流量为 $Q = \int_0^H u_x(0, z)\thinspace dz = \bar{U}H = 0.40\text{ m}^2/\text{s}$。以入口高度和平均流速定义的雷诺数在沿程任意截面保持恒定。
 
@@ -61,9 +61,9 @@ $$Re_H = \frac{\bar{U}H}{\nu} = \frac{Q}{\nu} = \frac{0.4 \times 1.0}{0.005} = 8
 
 ![XZ 平面抛物线速度入口与三组边边界 Grasshopper 局部画布](assets/benchmark-05-constricted-duct/gh_snippet_02_xz_boundaries.png)
 
-由于通道立于 `XZ` 平面，入口速度剖面沿竖直 $Z$ 轴分布。面板 `0.4` 接入原生 `Unit X` 节点 `U_in` 生成 `(0.4, 0, 0)`，连入 `BF Inlet` 的 `_velocity` 端口。随后 `BF Inlet` 的 `bc` 输出连入 `BF Velocity Profile` 的 `_inlet` 端口，原生 `Unit Z` 节点 `Profile Axis` 连入 `_axis` 端口。
+由于通道立于 `XZ` 平面，入口速度剖面沿竖直 $Z$ 轴分布。`BF Velocity Profile` 将基准速度矢量与空间剖面多项式解耦，在入口高度 $H$ 固定时切换平均流速或雷诺数无需重算多项式系数，且上游基准速度矢量保持独立以便复用。面板 `0.4` 接入原生 `Unit X` 节点 `U_in` 生成 `(0.4, 0, 0)`，连入 `BF Inlet` 的 `_velocity` 端口。随后 `BF Inlet` 的 `bc` 输出连入 `BF Velocity Profile` 的 `_inlet` 端口，原生 `Unit Z` 节点 `Profile Axis` 连入 `_axis` 端口。
 
-多行面板 `Parabola Poly` 填入无量纲系数 `0`、`6.0` 与 `-6.0` 接入 `_factors`，`positions_` 与 `origin_` 留空。写出字典时组件自动以 `0.4` 缩放系数，生成 `fixedProfile polynomial` 抛物线入口。
+多行面板 `Parabola Poly` 填入三个升幂系数 `0`、`6.0` 与 `-6.0` 接入 `_factors`，它们对应 $c_0 = 0$、 $c_1 = 6/H$ 与 $c_2 = -6/H^2$ 在 $H = 1.0\text{ m}$ 下的取值。多项式在米制坐标 $z$ 下的求值结果 $f(z) = c_0 + c_1 z + c_2 z^2$ 为无量纲速度倍率，而三个升幂系数的量纲依次为 $1$、 $\text{m}^{-1}$ 与 $\text{m}^{-2}$。若修改通道进出口高度 $H$，一次项与二次项系数必须同步按 $6/H$ 与 $-6/H^2$ 重算，不可沿用 `6.0` 与 `-6.0`。`positions_` 与 `origin_` 留空表示以 $z = 0$ 为原点启用解析多项式模式，写出字典时组件自动以 `(0.4, 0, 0)` 缩放升幂系数，生成 OpenFOAM `fixedProfile`（`polynomial`）抛物线入口。
 
 右侧三个 `BF Edge Boundary` 组件完成绑定。第一行经 `Merge` 节点 `Wall Arcs` 汇总 `Bottom Arc` 与 `Top Arc`，与面板 `walls` 及 `BF Wall.bc` 绑定。
 
@@ -88,9 +88,9 @@ $$Re_H = \frac{\bar{U}H}{\nu} = \frac{Q}{\nu} = \frac{0.4 \times 1.0}{0.005} = 8
 
 两个并行 `BF Edge Grading` 组件指定分段密度。`Stream Grade` 将 `Bottom Arc` 接入 `_edges`，滑块 `Stream Cells` 当前值 `96`、范围 `20` 至 `200`，接入 `_count`，`ratio_` 留空表示均匀分段。
 
-`Span Grade` 将 `Inlet Edge` 接入 `_edges`，滑块 `Span Cells` 当前值 `32`、范围 `10` 至 `100`，接入 `_count`。结构化拓扑自动将分段传递至对边 `Top Arc` 与 `Outlet Edge`。两条支路经 `Merge` 节点 `Gradings` 送往挤出组件。
+`Span Grade` 将 `Inlet Edge` 接入 `_edges`，滑块 `Span Cells` 当前值 `32`、范围 `10` 至 `100`，接入 `_count`。分段组合 `96` 乘 `32` 与通道外框长高比（$L = 3.0\text{ m}$ 比 $H = 1.0\text{ m}$，即 3 比 1）严格匹配，使进出口端单元呈 `0.03125 m` 近正方形，且即便在喉部竖向收缩至 `0.70 m` 后最大长宽比仍仅 `1.4378`。结构化拓扑自动将分段传递至对边 `Top Arc` 与 `Outlet Edge`。两条支路经 `Merge` 节点 `Gradings` 送往挤出组件。
 
-中央 `BF Extruded Mesh` 接收 `Quad Mesh`、`Boundaries`、回退尺寸 `0.05`、挤出厚度 `0.01` 与 `Gradings`，自动将前后 `XZ` 盖板设为 `empty`，在 `n_cells` 输出总单元数 `3072`。
+中央 `BF Extruded Mesh` 接收 `Quad Mesh`、`Boundaries`、回退尺寸 `0.05`、挤出厚度 `0.01` 与 `Gradings`，自动将前后 `XZ` 盖板设为 `empty`，在 `n_cells` 输出总单元数 `3072`。`_cell_size` 传入的 `0.05` 为未指定拓扑带的兜底回退尺度，由于单块四边形的流向与竖向分段均已被 `Stream Grade` 与 `Span Grade` 显式覆盖，该值仅在断开对应引导支路时起作用。
 
 最右侧 `BF Model` 接收 `faces` 与 `mesh_settings`，`_study_type_` 设为 `indoor`，`_name_` 设为 `05_constricted_duct`。
 
@@ -129,7 +129,7 @@ ParaView 无头渲染 `XZ` 平面平行投影 `Surface With Edges` 视图如下�
 
 ### 求解参数与收敛历程
 
-`BF Incompressible Recipe` 接收 `BF Model`，面板 `0.005` 接入 `_nu_`，滑块 `Iterations` 当前值 `600`、范围 `50` 至 `2000`，接入 `_end_time_`。`time_step_` 与 `turbulence_` 均留空，采用稳态 SIMPLE 算法与层流模式求解。底部 `Write Only` 与 `Run CFD` 控制写出与计算，右侧 `Solver Report` 显示状态摘要。
+`BF Incompressible Recipe` 接收 `BF Model`，面板 `0.005` 接入 `_nu_`（确定目标雷诺数 $Re_H = 80$），滑块 `Iterations` 当前值 `600`、范围 `50` 至 `2000`，接入 `_end_time_`。`time_step_` 与 `turbulence_` 均留空，采用稳态 SIMPLE 算法与层流模式求解。底部 `Write Only` 与 `Run CFD` 分别接入 `_write_` 与 `run_`，实现算例写盘与求解分离（`_write_ = True` 且 `run_ = False` 时仅写出算例文件而不求解，`_write_ = False` 则同时阻断写盘与求解；`run_` 支持 `False`/`0` 待机、`True`/`1` 交互式监控控制台运行与 `2` 静默后台运行），右侧 `Solver Report` 显示状态摘要。
 
 `Run CFD` 切为 `True` 后启动稳态迭代。初始残差由第 5 步的 $U_x = 5.03 \times 10^{-2}$、 $U_z = 5.80 \times 10^{-2}$ 与 $p = 1.79 \times 10^{-1}$ 单调下降，第 100 步降至 $U_x = 2.30 \times 10^{-4}$、 $U_z = 6.93 \times 10^{-4}$ 与 $p = 1.89 \times 10^{-4}$。
 
@@ -160,11 +160,11 @@ ParaView 无头渲染 `XZ` 平面平行投影 `Surface With Edges` 视图如下�
 网格接入 `BF Post Probe Grid` 的 `_geo` 端口，配合 `probe_grid` 与字段 `U`、`p`、`omegaY` 生成探针云。
 
 > [!NOTE]
-> 采样矩形覆盖整块 `3.0 m` 乘 `1.0 m` 包围框，无需按圆弧裁剪。`BF Probe Series` 提取时自动识别弧壁外侧的 `520` 个域外单元，保持索引位置置空，仅对流道内部 `2,180` 个有效流体面心赋值。
+> 采样矩形覆盖整块 `3.0 m` 乘 `1.0 m` 包围框，无需按圆弧裁剪。`BF Probe Series` 的 `run_` 端口同样支持 `False`/`0`（待机）、`True`/`1`（交互式控制台提取）与 `2`（静默后台提取），提取时自动识别弧壁外侧的 `520` 个域外单元，保持索引位置置空，仅对流道内部 `2,180` 个有效流体面心赋值。
 
-下方预览支路将 `results` 接入 `List Item` 的 `L` 端口，经滑块 `Frame` 选取收敛帧连入 `BF Load Probe Result` 的 `_probe_result` 端口。值列表 `Field` 提供 `U`、`p` 与 `omegaY` 选项接入 `_field_`，面板 `1` 接入 `color_mode_`。
+下方预览支路将 `results` 接入 `List Item` 的 `L` 端口，经滑块 `Frame` 选取收敛帧连入 `BF Load Probe Result` 的 `_probe_result` 端口。值列表 `Field` 提供 `U`、`p` 与 `omegaY` 选项接入 `_field_`，面板 `1` 接入 `color_mode_`。`color_mode_` 支持 `0`（单元常色）、`1`（连续平滑）、`2`（格心点着色）与 `3`（邻域平滑）四种着色模式，本案选 `1` 以平滑展现喉部加速与扩散段压差梯度，同时避免额外邻域滤波削弱壁面涡量极值。
 
-`LB Color Range` 索引 `0` 经 `LB Legend Parameters` 连入 `legend_par_`，自动剔除 `520` 个域外空值单元并将 `2,180` 个有效单元输出至 `LB Preview VisualizationSet`。
+`LB Color Range` 索引 `0`（Ladybug Tools 内置默认彩虹色带）经 `LB Legend Parameters` 连入 `legend_par_`，自动剔除 `520` 个域外空值单元并将 `2,180` 个有效单元输出至 `LB Preview VisualizationSet`。
 
 ## 6. 流场切片解读
 

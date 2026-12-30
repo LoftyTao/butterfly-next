@@ -22,9 +22,9 @@ $$\nabla \cdot \mathbf{u} = 0$$
 
 $$\frac{\partial \mathbf{u}}{\partial t} + (\mathbf{u} \cdot \nabla)\mathbf{u} = -\nabla p + \nu \nabla^2 \mathbf{u}$$
 
-入口截面 $x = 0$ 维持充分发展平行板抛物线速度剖面，截面平均流速提高至 $\bar{U} = 1.0\text{ m/s}$。槽道中心峰值流速为 $U _ {\max} = 1.5\bar{U} = 1.5\text{ m/s}$，竖向分速度与法向压力梯度为零。
+入口截面 $x = 0$ 维持充分发展平行板抛物线速度剖面，截面平均流速提高至 $\bar{U} = 1.0\text{ m/s}$。与 [稳态圆柱绕流](Case-Benchmark-01-Cylinder-Steady.md) 中的推导一致，由 $u_x(y) = 4U_{\max}\frac{y}{H}\left(1 - \frac{y}{H}\right)$ 与 $\bar{U} = \frac{2}{3}U_{\max}$ 可得 $U_{\max} = 1.5\bar{U} = 1.5\text{ m/s}$，提取升幂多项式后可写为平均流速与无量纲速度倍率 $f(y)$ 的乘积，竖向分速度与法向压力梯度为零。
 
-$$u_x(0, y) = \bar{U}\left(\frac{6}{H}y - \frac{6}{H^2}y^2\right) = 14.6341463415\thinspace y - 35.6930398572\thinspace y^2, \quad u_y = 0, \quad \frac{\partial p}{\partial n} = 0$$
+$$u_x(0, y) = \bar{U}\left(0 + \frac{6}{H}y - \frac{6}{H^2}y^2\right) = 14.6341463415\thinspace y - 35.6930398572\thinspace y^2, \quad u_y = 0, \quad \frac{\partial p}{\partial n} = 0$$
 
 出口截面 $x = 2.2\text{ m}$ 施加零参考静压 $p = 0$，上下槽道壁面与圆柱表面施加无滑移条件 $\mathbf{u} = \mathbf{0}$。以圆柱直径和平均流速计算的雷诺数为 100。
 
@@ -42,11 +42,11 @@ $$C_D(t) = \frac{2F_D(t)}{\rho \bar{U}^2 A_{\text{ref}}}, \qquad C_L(t) = \frac{
 
 ![非稳态抛物线速度入口 Grasshopper 局部画布](assets/benchmark-02-cylinder-shedding/gh_snippet_01_transient_inlet.png)
 
-`BF Velocity Profile` 将基准风速与无量纲剖面因子解耦，画布直接沿用原有二次多项式系数。最左侧单行面板 `1.0` 接入原生 `Unit X` 节点 `U_in` 的 `F` 端口，生成基准来流矢量 `(1.0, 0, 0)` 并连入 `BF Inlet` 的 `_velocity` 端口。
+`BF Velocity Profile` 将基准速度矢量与剖面多项式解耦。同一槽道高度 $H = 0.41\text{ m}$ 下将平均流速由 `0.2 m/s` 提高至 `1.0 m/s`（雷诺数由 20 升至 100）时，画布无需重新计算二次多项式系数，且上游基准速度矢量 `U_in` 可直接复用于 `BF Force Coefficients` 的归一化计算。最左侧单行面板 `1.0` 接入原生 `Unit X` 节点 `U_in` 的 `F` 端口，生成基准来流矢量 `(1.0, 0, 0)` 并连入 `BF Inlet` 的 `_velocity` 端口。
 
 随后 `BF Inlet.bc` 接入 `BF Velocity Profile` 的 `_inlet` 端口，原生 `Unit Y` 节点 `Y Axis` 接入 `_axis` 端口。
 
-多行面板 `Parabola Poly` 保留与槽道高度 $H = 0.41\text{ m}$ 对应的系数 `0`、`14.6341463415` 与 `-35.6930398572` 并接入 `_factors` 端口。写出字典时，组件自动以 `1.0 m/s` 缩放多项式，生成峰值 `1.5 m/s` 的抛物线入口。
+多行面板 `Parabola Poly` 保留与槽道高度 $H = 0.41\text{ m}$ 对应的三个升幂系数 `0`、`14.6341463415` 与 `-35.6930398572`（即 $c_0 = 0$、 $c_1 = 6/H$ 与 $c_2 = -6/H^2$）并接入 `_factors` 端口。多项式在米制坐标 $y$ 下的求值结果 $f(y) = c_0 + c_1 y + c_2 y^2$ 为无量纲速度倍率，而三个升幂系数自身的量纲依次为 $1$、 $\text{m}^{-1}$ 与 $\text{m}^{-2}$。`positions_` 与 `origin_` 保持留空，表示以 $y = 0$ 为原点按升幂多项式模式解析。写出字典时，组件自动将各系数与 `(1.0, 0, 0)` 相乘，生成 OpenFOAM `fixedProfile`（`polynomial`）峰值 `1.5 m/s` 的抛物线入口。
 
 ### O-Grid 平面拓扑与三维边界
 
@@ -70,11 +70,11 @@ $$C_D(t) = \frac{2F_D(t)}{\rho \bar{U}^2 A_{\text{ref}}}, \qquad C_L(t) = \frac{
 
 画布左侧三条 `BF Edge Grading` 支路对应三个加密带。蓝色 `Around Strip` 接入滑块 `Around Cells` 与拉伸比 `1.0`，默认值 `28` 使圆柱整圆均分为 112 格。
 
-红色 `Radial Strip` 接入滑块 `Radial Cells` 与拉伸比 `5.0`，默认值 `18` 将近壁首层加密至约 `0.001 m` 量级。绿色 `Wake Strip` 接入滑块 `Wake Cells` 与拉伸比 `2.6`，默认值 `168` 覆盖圆柱下游长达 `1.9 m` 的尾流区。
+红色 `Radial Strip` 接入滑块 `Radial Cells` 与拉伸比 `5.0`，默认值 `18` 在 OpenFOAM `simpleGrading` 末首格比 `5.0` 控制下将近壁首层加密至约 `0.0011 m` 量级并向外平滑放宽。绿色 `Wake Strip` 接入滑块 `Wake Cells` 与末首格比 `2.6`，默认值 `168` 覆盖圆柱过渡框下游长 `1.80 m` 的尾流区并沿流向渐宽。
 
-三条支路经 `Merge` 节点 `Gradings` 连入 `BF Extruded Mesh` 的 `grading_` 端口，同时接入 `O-Grid Quads`、`Boundaries`、默认单元尺度 `0.007429` 与单层挤出厚度 `0.01`。
+三条支路经 `Merge` 节点 `Gradings` 连入 `BF Extruded Mesh` 的 `grading_` 端口，同时接入 `O-Grid Quads`、`Boundaries`、回退尺度 `0.007429` 与单层挤出厚度 `0.01`。回退尺度 `0.007429` 按 $2.08D/28$ 换算得到，源于边长 $2D = 0.20\text{ m}$ 的 O-grid 外方框按 `28` 格划分所得格宽 $2D/28 \approx 0.007143\text{ m}$ 留出约 `4%` 裕量。`BF Extruded Mesh` 优先沿连通带应用三条 `BF Edge Grading` 规则，其余四条未指定外围结构带（三段 `0.10 m` 与上方偏心 `0.11 m`）则自动按最长边除以回退尺度向上取整，分别得到 `14`、`14`、`14` 与 `15` 格，保证过渡区格宽衔接一致。
 
-组件生成 14,000 个六面体单元并自动将前后盖板设为 `empty`。右侧 `BF Model` 接收 `faces` 与 `mesh_settings`，`_study_type_` 设为 `indoor`，`_name_` 设为 `02_cylinder_shedding`。
+组件最终生成 14,000 个六面体单元并自动将前后盖板设为 `empty`。右侧 `BF Model` 接收 `faces` 与 `mesh_settings`，`_study_type_` 设为 `indoor`，`_name_` 设为 `02_cylinder_shedding`。
 
 ### 网格形态与 `checkMesh` 结果
 
@@ -112,12 +112,16 @@ ParaView 无头渲染 `Surface With Edges` 平行投影视图如下，圆柱近�
 
 ### 瞬态求解器与力系数监测
 
-左侧 `BF Force Coefficients` 的 `_velocity` 端口接收新来流矢量 `U_in`，值为 `(1.0, 0, 0)`。特征长度 `_length` 为 `0.1`，参考面积 `_area` 为 `0.001`，力矩中心 `center_` 由 `Construct Point` 指定为 `(0.2, 0.2, 0.005)`。
+左侧 `BF Force Coefficients` 的 `_velocity` 端口接收新来流矢量 `U_in`，值为 `(1.0, 0, 0)`。特征长度 `_length` 为 `0.1`，参考面积 `_area` 为 `0.001`，力矩中心 `center_` 由 `Construct Point` 指定为 `(0.2, 0.2, 0.005)`，其中 $z = 0.005\text{ m}$ 取单层挤出厚度 $d_z = 0.01\text{ m}$ 的展向中面。
 
 > [!NOTE]
 > 瞬态运行期间，底层 OpenFOAM 函数对象在每个时间步向磁盘追加一行表面力积分记录。`forceCoeffs.dat` 保留从 $t = 0\text{ s}$ 至 $t = 10.0\text{ s}$ 全部 5,001 个时间步的连续时程，不受写盘保留帧数 `keep_` 的限制。
 
-中央 `BF Incompressible Recipe` 设置运动黏度 `_nu_` 为 `0.001`、终止时间 `_end_time_` 为 `10.0`。`time_step_` 接入面板 `0.002`，传入正值后组件由稳态 SIMPLE 切换为瞬态 PIMPLE 算法，默认包含 2 次外循环与 2 次压力修正。
+中央 `BF Incompressible Recipe` 设置运动黏度 `_nu_` 为 `0.001`、终止时间 `_end_time_` 为 `10.0`。`time_step_` 接入面板 `0.002`，传入正值后组件由稳态 SIMPLE 切换为瞬态 PIMPLE 算法，默认包含 2 次外循环与 2 次压力修正。底部 `Write Only` 与 `Run CFD` 分别接入 `_write_` 与 `run_`，支持写盘与运行分离，其中 `run_` 取 `False`（或 `0`）为待机、`True`（或 `1`）为交互式监控控制台运行、`2` 为静默后台运行。
+
+时间步长 `0.002 s` 依据近壁网格尺度与预期峰值流速按 CFL 条件事前估算。圆柱近壁径向首层格宽约 `0.0011 m`、周向格宽约 `0.0028 m`，受槽道阻塞加速影响，圆柱肩部预期峰值流速可达 `2.0` 至 `2.2 m/s`。取 $\Delta t = 0.002\text{ s}$ 可将主流区平均库朗数控制在 `0.3` 以下、近壁最细单元局部峰值库朗数约束在 `1.5` 至 `2.0` 的隐式二阶 `backward` PIMPLE 稳定区间内，同时在每个脱涡周期（约 `0.34 s`）内提供约 `170` 个时间步以准确解析涡街主频。
+
+终止时间 `_end_time_ = 10.0` 与统计起始时刻 `start_ = 5.0` 按预期脱涡周期配置。在 $Re = 100$ 下，按经典 $St \approx 0.30$ 估算脱涡主频 $f \approx St\bar{U}/D \approx 3.0\text{ Hz}$，单周期约 `0.33` 至 `0.34 s`。总时长 `10.0 s` 约覆盖 `30` 个脱涡周期，足以确保流动由偏心微扰自激起振并进入周期稳态；后处理中取 `start_ = 5.0` 舍弃前约 `15` 个启动过渡周期，避免初始瞬态幅值漂移污染周期统计。
 
 针对层流工况，求解器写出二阶隐式时间格式 `backward` 与二阶中心对流格式 `Gauss linear`。`turbulence_` 保持留空以按纯层流求解。
 
@@ -160,16 +164,16 @@ Strouhal 数 `0.295425` 落入文献区间 `0.2950` 至 `0.3050`。分别从 `5.
 
 网格接入 `BF Post Probe Grid` 的 `_geo` 端口，`_name_` 设为 `probe_grid`，多行面板 `_fields_` 依次填入 `omegaZ`、`U` 与 `p`。
 
-随后 `case_dir` 与 `probe_cloud` 连入 `BF Probe Series`，`times_` 留空表示遍历全部 16 个非零写盘时刻 `9.40 s` 至 `10.00 s`。`Run Post` 切为 `True` 后自动置空圆柱内部 80 个面心，每帧保留 8,940 个有效点并输出 16 个结果路径。
+随后 `case_dir` 与 `probe_cloud` 连入 `BF Probe Series`，`times_` 留空表示遍历全部 16 个非零写盘时刻 `9.40 s` 至 `10.00 s`。其 `run_` 端口同样支持 `False`/`0`（待机）、`True`/`1`（交互式控制台提取）与 `2`（静默后台提取），`Run Post` 切为 `True` 后自动置空圆柱内部 80 个面心，每帧保留 8,940 个有效点并输出 16 个结果路径。
 
 ### 截断色标涡量预览
 
 ![末帧选择与截断色标涡量可视化 Grasshopper 局部画布](assets/benchmark-02-cylinder-shedding/gh_snippet_05_series_vorticity_vis.png)
 
-可视化支路将 `results` 接入 `List Item` 的 `L` 端口。整数滑块 `Frame` 范围为 `0` 至 `15`，当前置于末帧 `15`，对应 $t = 10.00\text{ s}$，相邻帧间隔 `0.04 s`。值列表 `Field` 默认选中 `omegaZ` 并提供 `U` 与 `p` 选项，接入 `BF Load Probe Result` 的 `_field_` 端口，`color_mode_` 接入 `1` 启用连续插值着色。
+可视化支路将 `results` 接入 `List Item` 的 `L` 端口。整数滑块 `Frame` 范围为 `0` 至 `15`，当前置于末帧 `15`，对应 $t = 10.00\text{ s}$，相邻帧间隔 `0.04 s`。值列表 `Field` 默认选中 `omegaZ` 并提供 `U` 与 `p` 选项，接入 `BF Load Probe Result` 的 `_field_` 端口，`color_mode_` 接入 `1`。`BF Load Probe Result` 的 `color_mode_` 提供 `0`（单元常色）、`1`（连续平滑）、`2`（格心点着色）与 `3`（邻域平滑）四种模式，本案选 `1` 以平滑呈现卡门涡核轮廓而不引入额外的邻域平滑失真。
 
 > [!NOTE]
-> 圆柱附着剪切层的瞬时展向涡量极值达 `-333.36 s⁻¹` 至 `+359.30 s⁻¹`，而尾流卡门涡核强度集中在 `±10` 至 `±36 s⁻¹` 量级。画布在 `LB Legend Parameters` 中显式设置 `min_ = -20` 与 `max_ = 20`，配合 `LB Color Range` 索引 `0`，避免壁面极值压缩尾流涡核的色阶动态范围。
+> 圆柱附着剪切层的瞬时展向涡量极值达 `-333.36 s⁻¹` 至 `+359.30 s⁻¹`，而尾流卡门涡核强度集中在 `±10` 至 `±36 s⁻¹` 量级。画布在 `LB Legend Parameters` 中显式设置 `min_ = -20` 与 `max_ = 20`，配合 `LB Color Range` 索引 `0`（Ladybug Tools 内置默认彩虹色带），避免壁面极值压缩尾流涡核的色阶动态范围。
 
 ## 6. 瞬态流场切片解读
 

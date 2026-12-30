@@ -26,7 +26,7 @@ $$\nabla \cdot \mathbf{u} = 0$$
 
 $$(\mathbf{u} \cdot \nabla)\mathbf{u} = -\nabla p + \nabla \cdot \left[(\nu + \nu_t)\left(\nabla \mathbf{u} + (\nabla \mathbf{u})^T\right)\right]$$
 
-入口湍动能设为 $k _ {\text{in}} = 5.4 \times 10^{-3}\text{ m}^2/\text{s}^2$，对应约 5% 的来流湍流强度。入口湍流耗散率设为 $\varepsilon _ {\text{in}} = 6.52 \times 10^{-4}\text{ m}^2/\text{s}^3$，固壁近壁区通过标准壁面函数衔接对数律边界层。
+入口截面默认取来流湍流强度 $I = 0.05$、模型常数 $C _ \mu = 0.09$ 与混合长度 $l = 0.10\text{ m}$，由此算得入口湍动能 $k _ {\text{in}} = \frac{3}{2}(U_0 I)^2 = 1.5 \times (1.2 \times 0.05)^2 = 5.4 \times 10^{-3}\text{ m}^2/\text{s}^2$，入口湍流耗散率 $\varepsilon _ {\text{in}} = C _ \mu^{3/4} k _ {\text{in}}^{3/2} / l = 0.09^{3/4} \times (5.4 \times 10^{-3})^{3/2} / 0.10 = 6.52 \times 10^{-4}\text{ m}^2/\text{s}^3$，固壁近壁区通过标准壁面函数衔接对数律边界层。
 
 定义入口运动动压 $q_0 = \frac{1}{2} U_0^2 = 0.72\text{ m}^2/\text{s}^2$。据此定义截面内外壁压差系数 $\Delta C_p$、内弯壁面逆压恢复系数 $C _ {p,\text{rec}}$ 以及基于进出口流量加权总压 $p_t = p + \frac{1}{2}|\mathbf{u}|^2$ 的总压损失系数 $K_b$。
 
@@ -42,7 +42,7 @@ $$\Delta C_p = \frac{p_{\text{outer}} - p_{\text{inner}}}{q_0}, \qquad C_{p,\tex
 
 ![中心线轨迹与方形截面扫掠 Grasshopper 局部画布](assets/classic-03-square-elbow/gh_snippet_01_centerline_sweep.png)
 
-弯管几何先建立切向连续的三段式中心线，再沿中心线扫掠出开口方形管壁。画布左侧五个坐标面板定义中心线控制点，分别是入口起点 $P_0 = (0, 0, 0)$、弯道起点 $P_1 = (2.0, 0, 0)$、45 度圆弧中点 $P _ {\text{mid}} = (3.626, 0.674, 0)$、弯道终点 $P_2 = (4.3, 2.3, 0)$ 与出口终点 $P_3 = (4.3, 4.3, 0)$。
+弯管几何先建立切向连续的三段式中心线，再沿中心线扫掠出开口方形管壁。画布左侧五个坐标面板定义中心线控制点，分别是入口起点 $P_0 = (0, 0, 0)$、弯道起点 $P_1 = (2.0, 0, 0)$、45 度圆弧中点 $P _ {\text{mid}} = (3.626, 0.674, 0)$、弯道终点 $P_2 = (4.3, 2.3, 0)$ 与出口终点 $P_3 = (4.3, 4.3, 0)$。其中 45 度圆弧中点由圆心 $C = (2.0, 2.3, 0)$ 与曲率半径 $R_c = 2.3\text{ m}$ 沿东南 45 度方向展开求得，即 $(2.0 + 2.3\sin 45^\circ,\; 2.3 - 2.3\cos 45^\circ,\; 0) \approx (3.626,\; 0.674,\; 0)$。
 
 上方三条支路依次调用原生 `Line`、`Arc 3Pt` 与 `Line`，对应节点名 `Inlet Leg`、`90 deg Bend` 与 `Outlet Leg`。三段曲线经 `Merge` 组件 `Rail Parts` 汇合，送入 `Join Curves` 组件 `Centerline` 拼接为连续轨迹。
 
@@ -87,7 +87,7 @@ $$\Delta C_p = \frac{p_{\text{outer}} - p_{\text{inner}}}{q_0}, \qquad C_{p,\tex
 
 该 `BF Room` 仅向 `BF Auto Mesh` 提供弯管三维外接包围盒 $[0, 4.8] \times [-0.5, 4.3] \times [-0.5, 0.5]\text{ m}$。实际参与求解的几何边界由三补丁 `All Faces` 承担。
 
-`BF Auto Mesh` 的 `_domain` 端口接收 `BF Room` 输出的 `room`，`cell_size_` 端口接入面板 `0.12`。组件在六个方向各外扩两层背景单元，生成覆盖 $[-0.24, 5.04] \times [-0.74, 4.54] \times [-0.74, 0.74]\text{ m}$、网格数为 `45` 乘 `45` 乘 `13` 的均匀背景网格。下方三个面板 `1.0`、`0.0`、`0.0` 经 `Construct Point` 构造入口直段中心线上的内部点 `Fluid Point (1.0, 0.0, 0.0)` 并接入 `loc_in_mesh_` 端口。
+`BF Auto Mesh` 的 `_domain` 端口接收 `BF Room` 输出的 `room`，`cell_size_` 端口接入面板 `0.12`。选用 `0.12 m` 背景单元尺度可使宽 `1.0 m` 的方形截面核心区跨越约 `8` 个网格单元，再配合 `snappyHexMesh` 在曲壁与棱边处施加的局部边加密，可在约 `1.2` 万单元的轻量化规模内捕捉弯道离心压差与二次流双涡形态。组件在六个方向各外扩两层背景单元，生成覆盖 $[-0.24, 5.04] \times [-0.74, 4.54] \times [-0.74, 0.74]\text{ m}$、网格数为 `45` 乘 `45` 乘 `13` 的均匀背景网格。下方三个面板 `1.0`、`0.0`、`0.0` 经 `Construct Point` 构造入口直段中心线上的内部点 `Fluid Point (1.0, 0.0, 0.0)` 并接入 `loc_in_mesh_` 端口。
 
 > [!NOTE]
 > 对于 L 形或 U 形等非凸流道，外接包围盒的几何中心往往落于管道外部。显式指定位于流道内部的 `Fluid Point`，是保证 `snappyHexMesh` 保留流体域并剔除外部死区单元的必要条件。
@@ -171,7 +171,7 @@ $$\Delta C_p = \frac{p_{\text{outer}} - p_{\text{inner}}}{q_0}, \qquad C_{p,\tex
 
 ![中平面采样网格构造与解耦后处理提取 Grasshopper 局部画布](assets/classic-03-square-elbow/gh_snippet_05_probe_sampling.png)
 
-画布左侧以面板 `0,-0.6,0` 为原点创建 `XY Plane`，位于水平对称中面 $z = 0$。该平面连入 `Rectangle` 的 `P` 端口，`X` 与 `Y` 端口均输入 `0 To 5.0`，画出覆盖弯管外接范围的 `5.0 m` 乘 `5.0 m` 正方形区域。平面经 `Boundary Surfaces` 转换后接入 `Mesh Surface` 组件 `Probe Mesh`，`U` 与 `V` 均设为 `60`，剖分为 `3,600` 个边长 `0.0833 m` 的正方形采样格。
+画布左侧以面板 `0,-0.6,0` 为原点创建 `XY Plane`，位于水平对称中面 $z = 0$。该平面连入 `Rectangle` 的 `P` 端口，`X` 与 `Y` 端口均输入 `0 To 5.0`，画出覆盖 $x \in [0, 5.0]\text{ m}$ 与 $y \in [-0.6, 4.4]\text{ m}$ 的 `5.0 m` 乘 `5.0 m` 正方形区域。由于弯管实际平面包围盒为 $x \in [0, 4.8]\text{ m}$、$y \in [-0.5, 4.3]\text{ m}$，该原点偏移与边长取值可在四周保留 `0.1 m` 至 `0.2 m` 的外扩裕量，确保完整覆盖弯管水平全平面且不截断近壁采样点。平面经 `Boundary Surfaces` 转换后接入 `Mesh Surface` 组件 `Probe Mesh`，`U` 与 `V` 均设为 `60`，剖分为 `3,600` 个边长 `0.0833 m` 的正方形采样格。
 
 采样网格从 `M` 端口接入 `BF Post Probe Grid` 的 `_geo` 端口，面板 `probe_grid` 接入 `_name_`，多行面板 `U` 与 `p` 接入 `_fields_`。`3,600` 个面心探针中共有 `1,098` 个落于流体域内部，其余 `2,502` 个域外探针保留原始数组索引并置空。
 
@@ -181,9 +181,9 @@ $$\Delta C_p = \frac{p_{\text{outer}} - p_{\text{inner}}}{q_0}, \qquad C_{p,\tex
 
 ![流场字段切换与 Ladybug Tools 可视化 Grasshopper 局部画布](assets/classic-03-square-elbow/gh_snippet_06_ladybug_preview.png)
 
-预览环节将 `result_json` 接入 `BF Load Probe Result` 的 `_probe_result` 端口。值列表 `Field` 提供 `U` 与 `p` 选项接入 `_field_` 端口，面板 `1` 接入 `color_mode_` 启用连续平滑着色。
+预览环节将 `result_json` 接入 `BF Load Probe Result` 的 `_probe_result` 端口。值列表 `Field` 提供 `U` 与 `p` 选项接入 `_field_` 端口，面板 `1` 接入 `color_mode_` 启用连续平滑着色。该端口支持四种显示模式，分别为 `0` 逐单元分块着色、`1` 共享顶点反距离加权连续着色、`2` 保留精确面心值的连续着色以及 `3` 邻域加权滤波平滑预览。
 
-色标支路以面板 `0` 接入 `LB Color Range` 选用默认色带，经 `LB Legend Parameters` 将 `leg_par` 连入 `legend_par_` 端口。`vis_set` 输出至 `LB Preview VisualizationSet`，剔除外部 `2,502` 个置空格点并在 Rhino 视口渲染云图。
+色标支路以面板 `0` 接入 `LB Color Range` 选用 Ladybug Tools 默认原生彩虹色带，经 `LB Legend Parameters` 将 `leg_par` 连入 `legend_par_` 端口。`vis_set` 输出至 `LB Preview VisualizationSet`，剔除外部 `2,502` 个置空格点并在 Rhino 视口渲染云图。
 
 ## 6. 流场切片解读与 Dean 二次流结构
 

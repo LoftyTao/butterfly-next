@@ -14,7 +14,7 @@
 
 房间偏北侧布置一名面向南侧 $-Y$ 的坐姿 LOD0 人体。脚部基点位于 $(2.35, 2.80, 0.20)\text{ m}$，肩宽 $W = 0.40\text{ m}$，胸厚 $D = 0.5W = 0.20\text{ m}$，总高 $H = 1.055\text{ m}$，占据 $z \in [0.20, 1.255]\text{ m}$。体表恒温 $34.4\ ^\circ\text{C}$，扣除固体体积 $0.0844\text{ m}^3$ 后净流体容积为 $V = 47.9156\text{ m}^3$。
 
-嘴部中心距头顶 $0.17\text{ m}$，位于 $(2.35, 2.70, 1.085)\text{ m}$。参考 Persily & De Jonge (2017)，分钟通气量取 $\dot{V} _ E = 7.2\text{ L/min} = 1.2 \times 10^{-4}\text{ m}^3/\text{s}$，呼气温度 $36.9\ ^\circ\text{C}$，呼出浓度 $46{,}667\text{ ppm}$。呼吸频率设为 $f _ {\text{bpm}} = 12.0\text{ bpm}$，即 $f = 0.20\text{ Hz}$，单周期 $T = 5.0\text{ s}$。初始全场静止，室温 $22.0\ ^\circ\text{C}$ 即 $295.15\text{ K}$，初始二氧化碳 $800\text{ ppm}$。
+嘴部中心距头顶 $0.17\text{ m}$，位于 $(2.35, 2.70, 1.085)\text{ m}$。参考 Persily & De Jonge (2017)，21 至 30 岁成年男性在 $1.4\text{ met}$ 轻度活动下的二氧化碳产率为 $\dot{V} _ {\text{CO}_2} = 0.0056\text{ L/s} = 5.6 \times 10^{-6}\text{ m}^3/\text{s}$。配以分钟通气量 $\dot{V} _ E = 7.2\text{ L/min} = 0.12\text{ L/s} = 1.2 \times 10^{-4}\text{ m}^3/\text{s}$，换算得呼出二氧化碳体积分数为 $5.6 \times 10^{-6} / (1.2 \times 10^{-4}) = 0.046667$，即 $46{,}667\text{ ppm}$。体表恒温 $34.4\ ^\circ\text{C}$ 与呼气温度 $36.9\ ^\circ\text{C}$ 沿用 `RWTH-E3D/carbonfly` 动态呼吸基准设定，分别对应清醒坐姿人体在约 $22\ ^\circ\text{C}$ 室内近热中性环境下的典型平衡皮肤温度与核心呼出气流温度。呼吸频率设为 $f _ {\text{bpm}} = 12.0\text{ bpm}$，即 $f = 0.20\text{ Hz}$，单周期 $T = 5.0\text{ s}$。初始全场静止，室温 $22.0\ ^\circ\text{C}$ 即 $295.15\text{ K}$，初始二氧化碳 $800\text{ ppm}$。
 
 ### 瞬态多组分与正弦边界方程
 
@@ -65,7 +65,7 @@ $$C(t) = C_\infty + (C_0 - C_\infty)\exp\left(-\frac{t}{\tau_{\text{eff}}}\right
 
 名为 `Dynamic Respiration` 的 `BF Carbonfly Manikin` 负责生成呼吸人体。`Construct Point` 给定基点 `2.35, 2.80, 0.20` 连入 `_base_pt_`，其余 14 项参数逐一绑定。名称 `_name_` 为 `occupant_1`，肩宽 `_width_` 为 `0.40`，身高 `_height_` 为 `1.055`，头顶至嘴距 `_stv_height_` 为 `0.17`，朝向角 `_angle_` 为 `180.0`。
 
-活动等级 `_activity_` 设为 `heavy`。通气量滑块 `Breath (L/min)` 默认 `7.2`，范围 `4.0` 至 `20.0`。放大系数 `_mouth_scale_` 设为 `10.0`，将嘴部等比放大至 $0.0612\text{ m} \times 0.0408\text{ m}$、面积 $0.0025\text{ m}^2$。对应的周期平均呼气速度为 $0.0480\text{ m/s}$，正弦峰值风速为 $\pi U _ {\text{avg}} = 0.1508\text{ m/s}$。体表温度 `_body_temp_c_` 为 `34.4`，呼气温度 `_exhale_temp_c_` 为 `36.9`，呼气浓度 `_exhale_co2_` 为 `46667`，体重 `_weight_kg_` 为 `75.0`。
+活动等级 `_activity_` 设为 `heavy`。通气量滑块 `Breath (L/min)` 默认 `7.2`，范围 `4.0` 至 `20.0`。放大系数 `_mouth_scale_` 设为 `10.0`，将嘴部等比放大至 $0.0612\text{ m} \times 0.0408\text{ m}$、面积 $0.0025\text{ m}^2$。在 `BF Carbonfly Manikin` 中，`_activity_` 仅控制未缩放的基准嘴部面积（`heavy` 对应 $2.5 \times 10^{-4}\text{ m}^2$），呼气流量由 `_breath_rate_` 独立指定。此处借用 `heavy` 较大基准口面积以利于 `0.28 m` 背景网格可靠捕捉嘴部补丁，同时保持 $7.2\text{ L/min}$ 常规呼吸通气量。对应的周期平均呼气速度为 $0.0480\text{ m/s}$，正弦峰值风速为 $\pi U _ {\text{avg}} = 0.1508\text{ m/s}$。体表温度 `_body_temp_c_` 为 `34.4`，呼气温度 `_exhale_temp_c_` 为 `36.9`，呼气浓度 `_exhale_co2_` 为 `46667`，体重 `_weight_kg_` 为 `75.0`。
 
 开关 `Sinusoidal Breath` 接入 `_transient_` 并设为 `True`。滑块 `Freq (bpm)` 接入 `_breath_bpm_`，默认 `12.0`，范围 `6.0` 至 `24.0`。组件自动输出 9 面躯干补丁与 1 个嘴部补丁，躯干总面积 $1.4235\text{ m}^2$，加密等级 `(2, 3)`，嘴部加密等级 `(4, 5)`。Du Bois & Du Bois (1916) 体表面积为 $\text{BSA} = 0.007184 \times 105.5^{0.725} \times 75.0^{0.425} = 1.3186\text{ m}^2$。右侧 `Merge` 汇总全部 `18` 个边界面送往下游。
 
@@ -97,7 +97,7 @@ $$C(t) = C_\infty + (C_0 - C_\infty)\exp\left(-\frac{t}{\tau_{\text{eff}}}\right
 
 ### 背景网格与时间步设定
 
-`BF Auto Mesh` 接收上游 `Mesh Envelope` 至 `_domain`，`cell_size_` 设为 `0.28`，`Construct Point` `0.597, 1.5, 1.5` 接入 `loc_in_mesh_`。组件在外围预留两层缓冲单元，生成 `19 × 19 × 15` 六面体背景域。`block_mesh` 与 `loc_in_mesh` 接入 `BF SnappyHexMesh Settings`，`_n_procs_` 设为 `4`。
+`BF Auto Mesh` 接收上游 `Mesh Envelope` 至 `_domain`，`cell_size_` 设为 `0.28`，`Construct Point` `0.597, 1.5, 1.5` 接入 `loc_in_mesh_`。该内部锚点沿用上游 `RWTH-E3D/carbonfly` 示例坐标，处于房间偏西侧开阔空气区，既避开围护墙体与人体实体边界，又错开 `0.28 m` 均匀网格的整数倍网格面交线，防止建网域判定出现歧义。组件在外围预留两层缓冲单元，生成 `19 × 19 × 15` 六面体背景域。`block_mesh` 与 `loc_in_mesh` 接入 `BF SnappyHexMesh Settings`，`_n_procs_` 设为 `4`。
 
 `BF Model` 接收拍平的 `All Faces` 与 `mesh_settings_`，设 `_study_type_` 为 `indoor`、`_name_` 为 `05_dynamic_respiration`，并接入 `BF Carbonfly Properties`。属性面板将 `_sim_mode_` 设为 `transient`，初始 `_amb_co2_ppm_` 设为 `800.0`，`_amb_temp_c_` 设为 `22.0`。
 
@@ -194,11 +194,11 @@ ParaView 无头渲染以 `Surface With Edges` 平行投影模式输出 $X = 2.35
 
 网格接入 `BF Post Probe Grid`，`_name_` 设为 `cf_slice`，`_fields_` 为 `CO2`、`T` 与 `U`。连同 `solution` 接入 `BF Probe Series`，开启 `Run Post` 输出全部时刻序列，再由 `List Item` 与 `Frame Index` 回放各相位。落入人体内的 `7` 个面心自动置空并保留索引，输出 `473` 个有效流体点。
 
-下方泳道共享左下角 `LB Color Range` 索引 `0` 与 `LB Legend Parameters`。上支路接入 `BF Load Probe Result`，由 `CFD Field` 在 `CO2`、`T_C` 与 `U` 间切换，配合 `Arrow Scale` 与 `color_mode_ = 1`。
+下方泳道共享左下角 `LB Color Range` 索引 `0` 与 `LB Legend Parameters`。上支路接入 `BF Load Probe Result`，由 `CFD Field` 在 `CO2`、`T_C` 与 `U` 间切换，配合 `Arrow Scale` 与 `color_mode_ = 1`。其中 `color_mode_` 提供四种着色模式，分别为 `0` 原始单元平涂、`1` 共享顶点连续插值、`2` 保留单元中心实测值插值以及 `3` 仅作用于显示颜色的共边邻域平滑滤波。
 
 下支路接入 `BF Carbonfly IAQ Comfort`，设 `co2_unit_ = mass_fraction` 与 `_outdoor_co2_ = 400`，按 `IAQ Standard` 默认 `EN 16798-1` 评估七套标准。
 
-热舒适采用 Gagge (1986) 双节点模型，参数为 `_rh_ = 50.0`、`_met_ = 1.4`、`_clo_ = 0.5` 与 `_position_ = sitting`。右侧 `Stream Filter` 在边界、物理场与 IAQ 舒适度三类图层间切换并送入 `LB Preview VisualizationSet`。
+热舒适采用 Gagge (1986) 双节点模型，参数为 `_rh_ = 50.0`、`_met_ = 1.4`、`_clo_ = 0.5` 与 `_position_ = sitting`。此处代谢率 `_met_ = 1.4` 高于前序 `01a` 至 `04` 算例静坐办公采用的 `1.2`，对应轻度室内活动水平，并与上游 Persily & De Jonge (2017) 表格中 $0.0056\text{ L/s}$ 产率及 $46{,}667\text{ ppm}$ 呼气浓度的代谢口径保持一致。右侧 `Stream Filter` 在边界、物理场与 IAQ 舒适度三类图层间切换并送入 `LB Preview VisualizationSet`。
 
 ## 6. 呼吸脉冲云团与流场热舒适解读
 

@@ -44,7 +44,7 @@ $$C_{\text{ppm}} = \frac{Y_{\text{CO}_2} / M_{\text{CO}_2}}{Y_{\text{CO}_2} / M_
 | `DOSH` | 马来西亚 DOSH ICOP | $C _ {\text{ppm}}$ | Acceptable $\le 1000$, Unacceptable $> 1000$ |
 | `NBR` | 巴西 ABNT NBR 16401 | $\Delta C$ | Acceptable $\le 700$, Unacceptable $> 700$ |
 
-本案例在 `BF Load Probe Result` 下支路结合 `LB Legend Parameters` 设置固定分段色标，下限 `400 ppm`，上限 `1600 ppm`，分段数 `4`，小数位 `0`，使不同时刻与不同切面共享统一颜色尺度。
+本案例在 `BF Load Probe Result` 下支路结合 `LB Legend Parameters` 设置固定四段等距色标，下限 `400 ppm`，上限 `1600 ppm`，分段数 `4`，小数位 `0`，对应 `400`、`700`、`1000`、`1300` 与 `1600 ppm` 五个等距刻度节点，以便不同时刻与不同切面共享统一颜色尺度对比主体浓度梯度。需要明确区分的是，该等距四段色标并不等同于 `EN 16798-1` 的非等距四类阈值界线（在室外 `400 ppm` 基准下，四类界线依次为 $\le 950\text{ ppm}$、$\le 1200\text{ ppm}$、$\le 1750\text{ ppm}$ 与 $> 1750\text{ ppm}$）。若需严格按 `EN 16798-1` 的 Category I 至 IV 逐格着色，应直接可视化 `BF Carbonfly IAQ Comfort` 输出的离散分类编码 `iaq_codes`（整数 `1` 至 `4`）或在下游配置自定义非等距分段阈值。
 
 同时，局部气温 $T$ 与三维风速幅值 $|\mathbf{u}|$ 传入纯 Python 实现的 Gagge 双节点人体热调节模型，参见 Gagge 等人 (1986)。在相对湿度 `50.0%`、代谢率 `1.2 met` 与服装热阻 `0.5 clo` 条件下迭代求解核心与皮肤节点热平衡，输出 `SET`、`PMV`、`T_skin` 与 `T_core`。
 
@@ -92,7 +92,7 @@ $$C_{\text{ppm}} = \frac{Y_{\text{CO}_2} / M_{\text{CO}_2}}{Y_{\text{CO}_2} / M_
 
 ## 4. 三条并行分析支路
 
-第三阶段将选定的单帧结果分发至三条并行分析支路，分别处理原始物理场、七国空气品质与热舒适评估，以及 EN 16798-1 固定标尺四段热力图。
+第三阶段将选定的单帧结果分发至三条并行分析支路，分别处理原始物理场、七国空气品质与热舒适评估，以及固定标尺四段二氧化碳热力图。
 
 ### 原始物理场与七国 IAQ 及 Gagge 支路
 
@@ -100,17 +100,17 @@ $$C_{\text{ppm}} = \frac{Y_{\text{CO}_2} / M_{\text{CO}_2}}{Y_{\text{CO}_2} / M_
 
 左侧 `LB Color Range` 索引设为 `0`，连接 `LB Legend Parameters` 构成共享配色源，分别连入上下两条支路的 `legend_par_` 端口。
 
-上方支路接入 `BF Load Probe Result`，`_probe_result` 接收当前帧，`_field_` 由 `Field` 列表在 `CO2 (mass frac)`、`Air Temp (C)` 即 `T_C` 与 `Velocity (U)` 间切换。`vector_scale_` 接默认 `0.0` 的 `Arrow Scale` 滑块，`color_mode_` 设为 `1`。
+上方支路接入 `BF Load Probe Result`，`_probe_result` 接收当前帧，`_field_` 由 `Field` 列表在 `CO2 (mass frac)`、`Air Temp (C)` 即 `T_C` 与 `Velocity (U)` 间切换。`vector_scale_` 接默认 `0.0` 的 `Arrow Scale` 滑块，`color_mode_` 设为 `1`。其中 `color_mode_` 支持四种着色模式，依次为 `0` 原始单元平涂、`1` 共享顶点连续插值、`2` 保留单元中心实测值插值以及 `3` 仅作用于显示颜色的共边邻域平滑滤波。
 
 下方支路接入 `BF Carbonfly IAQ Comfort`，昵称设为 `Slice IAQ & Gagge`。值列表 `IAQ Standard` 切换 `EN`、`LEHB`、`SS`、`HK`、`UBA`、`DOSH` 与 `NBR` 七套标准。`_outdoor_co2_` 设为 `400`，`co2_unit_` 指定为 `mass_fraction` 以按质量分数换算体积分数 `ppmv`。
 
 组件设定相对湿度 `_rh_` 为 `50.0`、代谢率 `_met_` 为 `1.2`、服装热阻 `_clo_` 为 `0.5`，姿势默认为坐姿 `sitting`，未外接平均辐射温度时取局部空气温度。输出包含 `co2_ppm`、`iaq_categories`、`iaq_codes`、`iaq_fractions`、`set_c`、`pmv_gagge`、`t_skin_c`、`t_core_c` 以及聚合对象 `result` 与 `vis_set`。
 
-### EN 16798-1 固定标尺四段热力图支路
+### 固定标尺四段二氧化碳热力图支路
 
 ![EN 16798-1 四段固定色标 CO2 热力图配置 Grasshopper 局部画布](assets/carbonfly-08-postprocessing-heatmap/gh_snippet_04_en16798_banded_heatmap.png)
 
-独立配置的 `LB Legend Parameters` 节点 `EN16798 Legend` 接入四个面板 `min_ = 400`、`max_ = 1600`、`seg_count_ = 4` 与 `num_decimals_ = 0`，将色标锁定在 `400` 至 `1600 ppm` 的四段整数刻度。
+独立配置的 `LB Legend Parameters` 节点 `EN16798 Legend` 接入四个面板 `min_ = 400`、`max_ = 1600`、`seg_count_ = 4` 与 `num_decimals_ = 0`，将色标锁定在 `400` 至 `1600 ppm` 的四段等距整数刻度（`400 / 700 / 1000 / 1300 / 1600 ppm`）。画布节点沿用 `EN16798 Legend` 昵称，但该线性等距四段标尺仅用于多时刻与多切面统一对比主体浓度梯度，并不与 `EN 16798-1` 在 `400 ppm` 室外基准下的非等距阈值（$\le 950$、$\le 1200$、$\le 1750$ 与 $> 1750\text{ ppm}$）构成逐段对应。若需按标准等级严格分色，应改用上游输出的离散整数编码 `iaq_codes` 或自定义非等距离散色带阈值。
 
 其输出 `leg_par` 连入专用 `BF Load Probe Result` 节点 `CO2 IAQ Heatmap` 的 `legend_par_` 端口。`_probe_result` 承接上游 `Slice IAQ & Gagge` 输出的 `result` 对象，`_field_` 指定 `CO2_ppm`，`color_mode_` 设为 `1`。该原生组合自动继承固体掩膜与切片网格拓扑，待机状态下无警告。
 
@@ -147,7 +147,7 @@ $$C_{\text{ppm}} = \frac{Y_{\text{CO}_2} / M_{\text{CO}_2}}{Y_{\text{CO}_2} / M_
 
 ### 固定标尺热力图与风速及舒适度切片
 
-以下四张 `X = 1.50 m` 主切面图由 Ladybug Tools 无头导出，采用 `LB Color Range` 索引 `0` 与 `color_mode_ = 1`。前两张锁定 `400` 至 `1600 ppm` 四段色标，后两张展示末帧风速矢量箭头与标准有效温度 `SET`。
+以下四张 `X = 1.50 m` 主切面图由 Ladybug Tools 无头导出，采用 `LB Color Range` 索引 `0` 与 `color_mode_ = 1`。前两张锁定 `400` 至 `1600 ppm` 等距四段固定色标（跨帧参考尺度，非 `EN 16798-1` 精确阈值分界），后两张展示末帧风速矢量箭头与标准有效温度 `SET`。
 
 ![60 秒过渡时刻 X 等于 1.50 米 EN 16798-1 固定色标 CO2 热力图](assets/carbonfly-08-postprocessing-heatmap/field_CO2_iaq_t60.svg)
 
@@ -157,9 +157,9 @@ $$C_{\text{ppm}} = \frac{Y_{\text{CO}_2} / M_{\text{CO}_2}}{Y_{\text{CO}_2} / M_
 
 ![300 秒末帧 X 等于 1.50 米 Gagge 双节点标准有效温度 SET 切片图](assets/carbonfly-08-postprocessing-heatmap/field_SET_t300.svg)
 
-`t = 60.0 s` 时，左侧送风口正下方 `580` 至 `660 ppm` 洁净射流沿地板向右推进，`z > 2.4 m` 顶部与上角仍存 `890` 至 `987 ppm` 较暖滞留层。相同 `400` 至 `1600 ppm` 标尺下，`t = 300.0 s` 全切面呈深蓝色低浓度分布。切回通道 `2` 自动量程时可分辨 `419.5` 至 `479.2 ppm` 区间内的顶棚双风口回流差异。
+`t = 60.0 s` 时，左侧送风口正下方 `580` 至 `660 ppm` 洁净射流沿地板向右推进，`z > 2.4 m` 顶部与上角仍存 `890` 至 `987 ppm` 较暖滞留层。相同 `400` 至 `1600 ppm` 等距标尺下，`t = 300.0 s` 全切面呈深蓝色低浓度分布。切回通道 `2` 自动量程时可分辨 `419.5` 至 `479.2 ppm` 区间内的顶棚双风口回流差异。
 
-风速图显示 `10 °C` 冷风以 `0.50 m/s` 离开顶棚送风口，在负浮力作用下沿左侧下落并加速至贴地冲击峰值 `0.560 m/s`，随后贴地右移并沿右墙回升至回风口。中央热体四周风速普遍低于 `0.08 m/s`。
+风速图显示 `10 °C` 冷风以 `0.50 m/s` 离开顶棚送风口，在负浮力作用下沿左侧下落并加速至贴地冲击峰值 `0.560 m/s`，随后贴地右移并沿右墙回升至回风口。中央热体四周风速普遍低于 `0.08 m/s`。需要指出的是，本文重跑上游算例并以 `30 × 30` 网格采样所得的 `300 s` 主切面均速 `0.152 m/s` 与峰值 `0.560 m/s`，较 [机械通风混合室瞬态求解](Case-Carbonfly-01a-Mech-Vent-Transient.md) 的 `0.157 m/s` 与 `0.546 m/s` 存在细微差别，源于两次独立建网、瞬态自适应步长微差以及切片采样分辨率变化。
 
 末帧 `836` 个有效单元平均 `SET` 为 `17.69 °C`，平均 `PMV` 为 `-0.65`。平均 `T_skin` 为 `30.89 °C`、区间 `28.16` 至 `35.05 °C`，平均 `T_core` 为 `36.84 °C`、区间 `36.80` 至 `36.96 °C`。
 

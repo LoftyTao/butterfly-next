@@ -14,13 +14,13 @@
 
 天花板平面 $z = 3.0\text{ m}$ 开设两处 $0.60 \times 0.60 = 0.36\text{ m}^2$ 的矩形风口。送风口 `inlet` 位于 $x \in [1.5, 2.1]\text{ m}$、 $y \in [0.3, 0.9]\text{ m}$，回风口 `outlet` 位于 $x \in [1.5, 2.1]\text{ m}$、 $y \in [1.8, 2.4]\text{ m}$。两处风口均沿 $X$ 向偏置并与 $X = 1.5\text{ m}$ 纵剖面平齐。
 
-送风口以 $\mathbf{u} _ {\text{in}} = (0, 0, -0.5)\text{ m/s}$ 向下送入 $10.0\text{ °C}$、 $400\text{ ppm}$ 新风，名义送风量 $Q = 0.18\text{ m}^3/\text{s}$，换气次数 $24.7\text{ ACH}$，标称换气时间常数 $\tau_n = V _ {\text{air}} / Q \approx 146\text{ s}$。送风口水力直径 $D_h = 0.60\text{ m}$，估算阿基米德数超过 $0.6$，属于浮力与惯性力并重的强混合对流工况。
+送风口以 $\mathbf{u} _ {\text{in}} = (0, 0, -0.5)\text{ m/s}$ 向下送入 $10.0\text{ °C}$、 $400\text{ ppm}$ 新风，名义送风量 $Q = 0.18\text{ m}^3/\text{s}$，换气次数 $24.7\text{ ACH}$，标称换气时间常数 $\tau_n = V _ {\text{air}} / Q \approx 146\text{ s}$。送风口水力直径 $D_h = 0.60\text{ m}$，按阿基米德数定义 $Ar = g \beta \Delta T D_h / U_0^2$ 估算，取重力加速度 $g = 9.81\text{ m/s}^2$、热膨胀系数 $\beta \approx 1/290\text{ K}^{-1}$、冷射流与室内空气及壁面的特征温差 $\Delta T \approx 8\text{ 至 }12\text{ K}$、送风速度 $U_0 = 0.5\text{ m/s}$，得到 $Ar \approx 0.65\text{ 至 }0.97$，超过 $0.6$，属于浮力与惯性力并重的强混合对流工况。
 
-六个围护壁面保持 $22.0\text{ °C}$、即 $295.15\text{ K}$ 的恒温无滑移条件。中央热体表面保持 $31.85\text{ °C}$、即 $305.0\text{ K}$ 的恒温无滑移条件。顶部回风口施加零表压 $p _ {\text{rgh}} = 0\text{ Pa}$ 及 `inletOutlet` 零梯度出流条件。室内不含人体呼气等 $\text{CO} _ 2$ 释放源，无限迭代极限下的稳态浓度处处趋近于送风背景值 $400\text{ ppm}$。
+六个围护壁面保持 $22.0\text{ °C}$、即 $295.15\text{ K}$ 的恒温无滑移条件。中央热体表面保持 $31.85\text{ °C}$、即 $305.0\text{ K}$ 的恒温无滑移条件，初始室温取 $26.85\text{ °C}$、即 $300.0\text{ K}$，两者均源自上游示例采用整开尔文温度的基准设定。顶部回风口施加零表压 $p _ {\text{rgh}} = 0\text{ Pa}$ 及 `inletOutlet` 零梯度出流条件。室内不含人体呼气等 $\text{CO} _ 2$ 释放源，无限迭代极限下的稳态浓度处处趋近于送风背景值 $400\text{ ppm}$。
 
 ### 1.2 稳态多组分控制方程
 
-空气被建模为干空气与二氧化碳的理想混合气体，参考绝对压力 $p _ {\text{ref}} = 100,000\text{ Pa}$，动力黏度遵循 Sutherland 输运定律。干空气摩尔质量为 $M _ {\text{air}} = 28.9647\text{ g/mol}$，定压比热容 $c _ {p,\text{air}} = 1005\text{ J/(kg K)}$。二氧化碳摩尔质量为 $M _ {\text{CO} _ 2} = 44.01\text{ g/mol}$，定压比热容 $c _ {p,\text{CO} _ 2} = 844\text{ J/(kg K)}$。
+空气被建模为干空气与二氧化碳的理想混合气体，参考绝对压力取 Carbonfly 默认值 $p _ {\text{ref}} = 100,000\text{ Pa}$（$1\text{ bar}$ 工程基准，区别于海平面标准大气压 $101,325\text{ Pa}$），动力黏度遵循 Sutherland 输运定律。干空气摩尔质量为 $M _ {\text{air}} = 28.9647\text{ g/mol}$，定压比热容 $c _ {p,\text{air}} = 1005\text{ J/(kg K)}$。二氧化碳摩尔质量为 $M _ {\text{CO} _ 2} = 44.01\text{ g/mol}$，定压比热容 $c _ {p,\text{CO} _ 2} = 844\text{ J/(kg K)}$。
 
 OpenFOAM Foundation v13 `multicomponentFluid` 求解器在稳态 RANS 框架下联立求解质量、动量、显焓、组分质量分数与 P1 热辐射方程。
 
@@ -32,7 +32,7 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot \left[\left(\alpha + \frac{\mu
 
 $$\nabla \cdot (\rho \mathbf{u} Y_{\text{CO}_2}) = \nabla \cdot \left[\left(\rho D_{\text{CO}_2} + \frac{\mu_t}{Sc_t}\right)\nabla Y_{\text{CO}_2}\right]$$
 
-式中 $p _ {\text{rgh}} = p - \rho \mathbf{g} \cdot \mathbf{x}$ 为扣除静水压头后的动压力，重力加速度 $\mathbf{g} = (0, 0, -9.81)\text{ m/s}^2$。湍流 Prandtl 数取 $Pr_t = 0.85$，湍流 Schmidt 数取 $Sc_t = 0.7$，湍流封闭选用 RNG $k\text{-}\varepsilon$ 模型。辐射源项 $S _ {\text{rad}}$ 由 P1 模型求解入射辐射强度 $G$ 给出，表面发射率与气体吸收率均取 $0.98$。
+式中 $p _ {\text{rgh}} = p - \rho \mathbf{g} \cdot \mathbf{x}$ 为扣除静水压头后的动压力，重力加速度 $\mathbf{g} = (0, 0, -9.81)\text{ m/s}^2$。湍流 Prandtl 数取 $Pr_t = 0.85$，湍流 Schmidt 数取 $Sc_t = 0.7$，湍流封闭选用 RNG $k\text{-}\varepsilon$ 模型。辐射源项 $S _ {\text{rad}}$ 由 P1 模型求解入射辐射强度 $G$ 给出，表面发射率与介质吸收率均取 Carbonfly 默认简化参数 $0.98$（用于室内灰体表面热辐射耦合近似，并不代表干燥洁净空气的真实红外吸收系数）。
 
 $$-\nabla \cdot \left(\frac{1}{3\kappa}\nabla G\right) = \kappa (4\sigma T^4 - G), \qquad S_{\text{rad}} = \kappa (G - 4\sigma T^4)$$
 
@@ -62,7 +62,7 @@ $$Y_{\text{CO}_2} = \frac{x_{\text{CO}_2} M_{\text{CO}_2}}{x_{\text{CO}_2} M_{\t
 
 第二条泳道配置顶送冷风口。滑块 `U_in (m/s)` 取值 `-0.5`，可调范围 `-2.0` 至 `-0.05`，接入 `Unit Z` 输出矢量 `(0, 0, -0.5)` 并连入 `BF HVAC Inlet` 的 `_velocity_` 端口。
 
-`_role_` 面板设为 `supply`，滑块 `Supply T (C)` 设为 `10.0` 接入 `_supply_temp_c_`，面板 `400` 接入 `co2_ppm_`，湍流强度与混合长度保留默认 `0.08` 与 `0.05 m`。输出 `VelocityInletBC` 连入 `BF Face`，与 `Inlet Patch`、`_name_` 面板 `inlet`、`_type_` 面板 `Inlet` 绑定，加密等级设为 `2` 与 `3`。
+`_role_` 面板设为 `supply`，滑块 `Supply T (C)` 设为 `10.0` 接入 `_supply_temp_c_`，面板 `400` 接入 `co2_ppm_`，入口湍流强度 $I$ 与混合长度 $l$ 保留 `BF HVAC Inlet` 默认值 `0.08` 与 `0.05 m`（表征室内小风口特征尺度），底层按 $k = 1.5(UI)^2$ 与 $\varepsilon = C_\mu^{3/4} k^{3/2} / l$（$C_\mu = 0.09$）生成入口湍流边界。输出 `VelocityInletBC` 连入 `BF Face`，与 `Inlet Patch`、`_name_` 面板 `inlet`、`_type_` 面板 `Inlet` 绑定，加密等级设为 `2` 与 `3`。
 
 第三条泳道配置顶回风口。面板 `return` 接入第二个 `BF HVAC Inlet` 的 `_role_` 端口，构建零表压并带防回流选项的 `PressureOutletBC`。输出与 `Outlet Patch`、`_name_` 面板 `outlet`、`_type_` 面板 `Outlet` 以及 `2` 至 `3` 级加密一同连入 `BF Face`。
 
@@ -82,7 +82,7 @@ $$Y_{\text{CO}_2} = \frac{x_{\text{CO}_2} M_{\text{CO}_2}}{x_{\text{CO}_2} M_{\t
 
 ### 3.1 背景网格与稳态 Carbonfly 属性
 
-`BF Auto Mesh` 接收上游 `Mesh Envelope` 至 `_domain` 端口，面板 `0.25` 接入 `cell_size_` 端口。组件在房间六个方向各外扩两层背景单元，生成覆盖 $[-0.5, 3.5]^3\text{ m}^3$ 的 `16` 乘 `16` 乘 `16` 六面体背景域。`Construct Point` 命名 `Inside Point`，由面板 `0.597`、`1.5` 与 `1.5` 构造位于空气域内部且避开中央热体的种子点，连入 `loc_in_mesh_` 端口。
+`BF Auto Mesh` 接收上游 `Mesh Envelope` 至 `_domain` 端口，面板 `0.25` 接入 `cell_size_` 端口。组件在房间六个方向各外扩两层背景单元，生成覆盖 $[-0.5, 3.5]^3\text{ m}^3$ 的 `16` 乘 `16` 乘 `16` 六面体背景域。`Construct Point` 命名 `Inside Point`，由面板 `0.597`、`1.5` 与 `1.5` 构造沿用上游 `RWTH-E3D/carbonfly` 示例的室内自由流体域内部定位点，确保远离中央热体与全部壁面，连入 `loc_in_mesh_` 端口以指示 `snappyHexMesh` 保留空气域。
 
 `BF Auto Mesh` 输出的 `block_mesh` 与 `loc_in_mesh` 接入 `BF SnappyHexMesh Settings`。面板 `4` 接入 `_n_procs_` 启用四核并行分解，阶梯切割与表面贴体吸附保持开启，棱柱边界层关闭。特征边夹角默认 `150°`，相邻加密级缓冲层默认 `3` 格。
 
@@ -138,9 +138,9 @@ $$Y_{\text{CO}_2} = \frac{x_{\text{CO}_2} M_{\text{CO}_2}}{x_{\text{CO}_2} M_{\t
 
 上方 `BF Validate Model` 接收 `CF Model`，由默认开启的 `Validate` 开关在写出字典前校验几何闭合性、补丁命名与 Schema 规范。下方 `BF Run Carbonfly` 中 `Run Mesh` 与 `Stage ext4` 默认为 `True`，`Write Case` 与 `Run Solver` 默认为 `False`。
 
-将后两者切为 `True`，或向 `run_` 传入整数 `2`，组件依次调用 `blockMesh`、`surfaceFeatures`、`snappyHexMesh`、四核 `decomposePar`、稳态 `foamRun -solver multicomponentFluid` 与 `reconstructPar`。右侧 `BF Check Mesh` 与 `BF Load Mesh` 从 `case_dir` 承接算例路径。
+`BF Run Carbonfly` 的 `run_` 端口采用三态控制，`0` 或 `False` 仅待机写盘，`1` 或 `True` 启动带实时残差与停机控制的交互式 TUI 窗口，`2` 执行无窗口静默后台求解。将 `Write Case` 与 `Run Solver` 切为 `True`，或向 `run_` 传入整数 `2`，组件依次调用 `blockMesh`、`surfaceFeatures`、`snappyHexMesh`、四核 `decomposePar`、稳态 `foamRun -solver multicomponentFluid` 与 `reconstructPar`。右侧 `BF Check Mesh` 与 `BF Load Mesh` 从 `case_dir` 承接算例路径。
 
-四核并行求解执行 `2,000` 步 SIMPLE 迭代，求解器耗时 `75.08 s`，包含建网与同步在内的全流程耗时 `111.21 s`。场松弛因子 `p_rgh` 与 `rho` 设为 `0.2`，速度、焓、 $\text{CO} _ 2$、湍流及辐射方程松弛设为 `0.3`。受下冲冷射流与上升热羽流反向浮力剪切影响，大尺度涡保持轻微准定常波动，计算在第 `2,000` 步正常写盘结束，未触及 $10^{-4}$ 停机阈值。各物理场初始残差见下表。
+四核并行求解执行 `2,000` 步 SIMPLE 迭代，求解器耗时 `75.08 s`，包含建网与同步在内的全流程耗时 `111.21 s`。稳态浮力多组分求解中，可压缩密度、温度浮力、 $\text{CO} _ 2$ 组分与 P1 辐射之间存在强非线性耦合，因此将场松弛因子 `p_rgh` 与 `rho` 压低至 `0.2`，将速度、焓、 $\text{CO} _ 2$、湍流及辐射方程松弛压低至 `0.3`，以抑制迭代初期的振荡与发散。受下冲冷射流与上升热羽流反向浮力剪切影响，大尺度涡保持轻微准定常波动，计算在第 `2,000` 步正常写盘结束，未触及 $10^{-4}$ 停机阈值。各物理场初始残差见下表。
 
 | 物理场方程 | 初始步残差 | 第 2,000 步残差 |
 | :--- | :---: | :---: |
@@ -179,7 +179,7 @@ $$Y_{\text{CO}_2} = \frac{x_{\text{CO}_2} M_{\text{CO}_2}}{x_{\text{CO}_2} M_{\t
 
 与 [机械通风混合室瞬态求解](Case-Carbonfly-01a-Mech-Vent-Transient.md) 采用 `BF Probe Series` 逐帧回放不同，本算例将 `BF Run Carbonfly` 的 `solution` 端口接入 `BF Run PostProcess` 的 `_case_dir` 端口，`probe_cloud` 接入 `samplers_` 端口。打开 `Run Post` 后提取最新步终态结果并从 `result_json` 输出。落入中央热体 $[1.05, 1.95]^2\text{ m}$ 内的 `64` 个网格面心保留原始索引位置置空，其余 `512` 个流体格点返回有效值。
 
-下游分流至两条支路并共享左下角 `LB Color Range` 索引 `0` 与 `LB Legend Parameters`。上方支路将 `result_json` 接入 `BF Load Probe Result`，下拉列表 `CFD Field` 切换 `CO2 (mass frac)`、`Air Temp (C)` 与 `Velocity (U)`，`Arrow Scale` 默认 `0.00`，`color_mode_` 设为 `1`。
+下游分流至两条支路并共享左下角 `LB Color Range` 索引 `0`（Ladybug 默认 `Original` 蓝绿黄红渐变色带）与 `LB Legend Parameters`。上方支路将 `result_json` 接入 `BF Load Probe Result`，下拉列表 `CFD Field` 切换 `CO2 (mass frac)`、`Air Temp (C)` 与 `Velocity (U)`，`Arrow Scale` 默认 `0.00`，`color_mode_` 设为 `1`（该端口枚举为 `0` 单元常色、`1` 连续平滑插值、`2` 格心点保留、`3` 邻域平滑显示）。
 
 下方支路接入 `BF Carbonfly IAQ Comfort`，`co2_unit_` 设为 `mass_fraction` 以执行 $Y _ {\text{CO} _ 2}$ 至 `ppmv` 换算。`IAQ Standard` 默认选中 `EN 16798-1 (EU)`，支持切换日本 `LEHB`、新加坡 `SS 554`、香港 `HK EPD`、德国 `UBA`、马来西亚 `DOSH` 与巴西 `NBR`。
 
@@ -220,7 +220,7 @@ $\text{CO} _ 2$ 切片中，`426.7` 至 `452 ppm` 的低浓度区位于左侧下
 | IAQ 标准体系 | 最优等级名称 | 切片占比 |
 | :--- | :---: | :---: |
 | `EN 16798-1 (EU)` | `Category I` | `100.0%` |
-| `LEHB (DE)` | `Acceptable` | `100.0%` |
+| `LEHB (JP)` | `Acceptable` | `100.0%` |
 | `SS 554 (SG)` | `Acceptable` | `100.0%` |
 | `HK EPD` | `Excellent Class` | `100.0%` |
 | `UBA (DE)` | `Hygienically safe` | `100.0%` |

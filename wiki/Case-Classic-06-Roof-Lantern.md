@@ -36,7 +36,7 @@ $$\nabla \cdot (\rho \mathbf{u} \mathbf{u}) = -\nabla p_{\text{rgh}} - (\mathbf{
 
 $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot \left[\left(\frac{\mu}{Pr} + \frac{\mu_t}{Pr_t}\right)\nabla h\right]$$
 
-动量方程中的 $-(\mathbf{g} \cdot \mathbf{x})\nabla \rho$ 项直接将地板加热引起的密度梯度转化为竖向浮升力，不依赖小温差 Boussinesq 线性化假设。
+能量方程中湍流普朗特数默认取 $Pr_t = 0.85$，与近壁湍流热扩散率壁面函数 `compressible::alphatWallFunction` 中的默认参数保持一致。动量方程中的 $-(\mathbf{g} \cdot \mathbf{x})\nabla \rho$ 项直接将地板加热引起的密度梯度转化为竖向浮升力，不依赖小温差 Boussinesq 线性化假设。
 
 ## 2. 在 Grasshopper 中搭建水密天窗中庭与边界
 
@@ -148,11 +148,11 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot \left[\left(\frac{\mu}{Pr} + \
 
 顶部 `Buoyant` 布尔开关设为 `True` 并接入 `_buoyant_` 端口，配方切换至底层 `fluid` 求解器、`incompressiblePerfectGas` 状态方程、稳态 PIMPLE 耦合与动态压力 $p _ {\text{rgh}}$。
 
-默认参考室内气温 `_ref_temp_c_` 为 `20.0 °C` 即 `293.15 K`。滑块 `Iterations` 当前设为 `800`，范围 `50` 至 `2000`，接入 `_end_time_` 端口。`model_` 接收上游 `BF Model`，`Write Only` 与 `Run CFD` 默认关闭。
+默认参考室内气温 `_ref_temp_c_` 为 `20.0 °C` 即 `293.15 K`。与完全封闭且无进排风的 [封闭热方腔自然对流](Case-Classic-04-Heated-Cavity.md) 选用冷热壁中值 `25.0 °C` 不同，本算例为持续引入 `20.0 °C` 室外冷新风的开放通风空间，以室外环境参考温度初始化全场可使室内初始密度与入口来流密度 $\rho_0 = 1.2043\text{ kg/m}^3$ 保持一致，避免入口边界处出现非物理初始浮力阶跃。滑块 `Iterations` 当前设为 `800`，范围 `50` 至 `2000`，接入 `_end_time_` 端口。`model_` 接收上游 `BF Model`，`Write Only` 与 `Run CFD` 默认关闭。
 
 ### 迭代收敛与热湿平衡核对
 
-将 `Run CFD` 切为开启状态后，求解器执行建网、质量检验与 800 步浮力耦合迭代。稳态浮力模式启用 `momentumPredictor no`，松弛因子设为 `p_rgh = 0.7`、`U = 0.3` 与 `h = 0.3`。第 800 步单步全局连续性误差收敛至 `2.88e-09`，残差记录如下表。
+将 `Run CFD` 切为开启状态后，求解器执行建网、质量检验与 800 步浮力耦合迭代。稳态浮力模式启用 `momentumPredictor no`，松弛因子设为 `p_rgh = 0.7`、`U = 0.3` 与 `h = 0.3`（湍流输运方程 `k` 与 `epsilon` 维持 `0.7`）。在变密度热浮力迭代中，温度变化直接通过密度梯度反馈至动量源项，若沿用等温算例的 `p = 0.3`、`U = 0.7` 配置并开启旧压场动量预测，易触发浮升羽流与压力修正的交替振荡发散。关闭动量预测器并对速度与显焓方程施加强欠松弛（`0.3`），同时赋予动态压力较高的松弛因子（`0.7`）以快速建立热压静水平衡，能够显著增强浮力源项耦合的数值稳定性。第 800 步单步全局连续性误差收敛至 `2.88e-09`，残差记录如下表。
 
 | 物理量 | 第 5 步初始残差 | 第 800 步初始残差 | 第 800 步最终残差 |
 | :--- | :---: | :---: | :---: |
@@ -171,7 +171,7 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot \left[\left(\frac{\mu}{Pr} + \
 
 ### 规则探针网格与域外留空
 
-上方行由原点面板 `0,0.2,0` 接入 `XZ Plane`，驱动 `Rectangle` 按 `0 To 12.0` 与 `0 To 6.5` 覆盖倒 T 型外包络。矩形经 `Boundary Surfaces` 转换后由 `Mesh Surface` 按 `U = 60` 与 `V = 32` 剖分为 `1,920` 个单元，尺寸 `0.20 m` 乘 `0.203 m`。
+上方行由原点面板 `0,0.2,0` 接入 `XZ Plane`，驱动 `Rectangle` 按 `0 To 12.0` 与 `0 To 6.5` 覆盖倒 T 型外包络。矩形经 `Boundary Surfaces` 转换后由 `Mesh Surface` 按 `U = 60` 与 `V = 32` 剖分为 `1,920` 个单元，尺寸 `0.20 m` 乘 `0.203 m`。该分段比例与中庭包络 `12.0 m` 乘 `6.5 m` 的长高比相匹配，生成的约 `0.2 m` 近似正方形采样步长略细于 `0.25 m` 背景计算网格，可在 `0.6 m` 进风口与 `0.8 m` 排风口高度方向布置 `3` 至 `4` 层采样点以清晰捕捉贴地冷射流与天窗上升热羽流。
 
 网格接入 `BF Post Probe Grid` 的 `_geo` 端口，`_name_` 设为 `probe_grid`，多行面板 `U`、`T` 与 `p_rgh` 接入 `_fields_`，在展向中面 $y = 0.2\text{ m}$ 生成 `probe_cloud`。落于 $z > 4.0\text{ m}$ 且 $x \notin [4.0, 8.0]\text{ m}$ 域外的 `480` 个面心在后置提取时自动按原索引置空，倒 T 型内部 `1,440` 个流体点位有效率达 `100%`。
 
@@ -179,7 +179,7 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot \left[\left(\frac{\mu}{Pr} + \
 
 上游 `solution` 输出接入 `BF Run PostProcess` 的 `_case_dir` 端口，`probe_cloud` 接入 `samplers_` 端口，将 `Run Post` 切为 `True` 后输出 `result_json`。
 
-下方链条将 `result_json` 接入 `BF Load Probe Result` 的 `_probe_result` 端口。值列表 `Field` 提供 `U`、`T` 与 `p_rgh` 切换项连入 `_field_`，面板 `1` 接入 `color_mode_` 启用连续平滑着色。面板 `0` 经 `LB Color Range` 与 `LB Legend Parameters` 连入 `legend_par_`，输出 `VisualizationSet` 至 `LB Preview VisualizationSet`。
+下方链条将 `result_json` 接入 `BF Load Probe Result` 的 `_probe_result` 端口。值列表 `Field` 提供 `U`、`T` 与 `p_rgh` 切换项连入 `_field_`，面板 `1` 接入 `color_mode_` 启用连续平滑着色。该端口支持四种显示模式，分别为 `0` 逐单元分块着色、`1` 共享顶点反距离加权连续着色、`2` 保留精确面心值的连续着色以及 `3` 邻域加权滤波平滑预览。面板 `0` 经 `LB Color Range`（索引 `0` 对应默认原生彩虹色带）与 `LB Legend Parameters` 连入 `legend_par_`，输出 `VisualizationSet` 至 `LB Preview VisualizationSet`。
 
 ## 6. 流场结构解读与温度分层
 

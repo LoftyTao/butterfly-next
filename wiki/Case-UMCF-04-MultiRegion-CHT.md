@@ -14,7 +14,7 @@ OpenFOAM Foundation v13 的 `foamMultiRun` 多区域框架允许将流体微气�
 
 空气区左侧入口 `inlet` 位于 $x = 0\text{ m}$，给定均匀来流速度 $\mathbf{u} _ {\text{in}} = (2.50, 0.00, 0.00)\text{ m/s}$、气温 $T _ {\text{in}} = 303.15\text{ K}$ 即 `30.0 °C` 与初始比湿 $w_0 = 0.010\text{ kg} _ v/\text{kg} _ a$。右侧出口 `outlet` 位于 $x = 20\text{ m}$，采用零表压防回流出口，参考回流温度 `30.0 °C`。顶面 `top` 及前后侧面 `front`、`back` 均设为 `symmetryPlane`。
 
-土壤区采用预设材料 `soil`，密度 $\rho_s = 1{,}600\text{ kg/m}^3$、定容比热容 $C_v = 1{,}100\text{ J/(kg}\cdot\text{K)}$、各向同性导热系数 $\kappa_s = 1.2\text{ W/(m}\cdot\text{K)}$。区域初温为 `24.0 °C`，含 $z = -1.0\text{ m}$ 底面在内的外边界维持 `20.0 °C` 固定低温热汇。
+土壤区采用预设材料 `soil`，密度 $\rho_s = 1{,}600\text{ kg/m}^3$、定容比热容 $C_v = 1{,}100\text{ J/(kg}\cdot\text{K)}$、各向同性导热系数 $\kappa_s = 1.2\text{ W/(m}\cdot\text{K)}$，对应典型中等湿度黏壤土的工程热物性参考值。区域初温为 `24.0 °C`，含 $z = -1.0\text{ m}$ 底面在内的外边界维持 `20.0 °C` 固定低温热汇。
 
 ### 空气区域微气候控制方程
 
@@ -26,7 +26,7 @@ $$\nabla \cdot (\rho \mathbf{u}\mathbf{u}) = -\nabla p_{\text{rgh}} - (\mathbf{g
 
 $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h) + S_{\text{solar}} + S_{\text{lat}}, \qquad \nabla \cdot (\rho \mathbf{u} w) = \nabla \cdot (D_{\text{eff}} \nabla w) + S_w$$
 
-贴近交界面 `air_to_ground_solid` 的第一层空气单元承受太阳短波加热与草地蒸腾冷却。`solarLoadModel` 将辐照度 $I _ {\text{solar}} = 500.0\text{ W/m}^2$ 按面元面积 $A_i$ 折算为体积热源 $P _ {\text{solar}, i} = I _ {\text{solar}} A_i$，`160 m²` 地表总短波功率为 `80,000 W`。`simpleGrass` 设定草高 $h_g = 0.1\text{ m}$、叶面积指数 $\text{LAI} = 2.0$、土壤含水率 $\theta_s = 0.5$ 与气孔阻力 $r_s = 200\text{ s/m}$，空气动力学阻力为 $r_a = 131.035\sqrt{h_g / |\mathbf{u} _ c|}$，汽化潜热 $\lambda = 2.5 \times 10^6\text{ J/kg}$。
+贴近交界面 `air_to_ground_solid` 的第一层空气单元承受太阳短波加热与草地蒸腾冷却。`solarLoadModel` 将辐照度 $I _ {\text{solar}} = 500.0\text{ W/m}^2$ 按面元面积 $A_i$ 折算为体积热源 $P _ {\text{solar}, i} = I _ {\text{solar}} A_i$，`160 m²` 地表总短波功率为 `80,000 W`。`simpleGrass` 设定草高 $h_g = 0.1\text{ m}$、叶面积指数 $\text{LAI} = 2.0$、土壤含水率 $\theta_s = 0.5$ 与夏季典型草地气孔阻力参考值 $r_s = 200\text{ s/m}$，空气动力学阻力为 $r_a = 131.035\sqrt{h_g / |\mathbf{u} _ c|}$，其中 `131.035` 为基于叶片与冠层层流边界层传质关联式的经验常数（量纲 $\text{s}^{1/2}/\text{m}$）。汽化潜热取 $\lambda = 2.5 \times 10^6\text{ J/kg}$，蒸散公式前沿系数 `0.5` 为有效蒸发面积与单面气孔经验折减因子。
 
 $$h_{cm} = \frac{\rho_a R_a}{p R_v (r_a + r_s)}, \qquad \dot{m}_{v,i} = 0.5\thinspace\theta_s\thinspace\text{LAI}\thinspace h_{cm}\max\big(p_{v,\text{sat}}(T_c) - p_v,\thinspace 0\big)\thinspace A_i, \qquad Q_{\text{lat}, i} = -\lambda \dot{m}_{v,i}$$
 
@@ -40,7 +40,7 @@ $$\nabla \cdot (\kappa_s \nabla T_s) = 0$$
 
 $$T_{\text{air}}\big|_{z = 0^+} = T_{\text{solid}}\big|_{z = 0^-}, \qquad -\kappa_{\text{eff,air}} \frac{\partial T_{\text{air}}}{\partial z}\Big|_{z = 0^+} = -\kappa_s \frac{\partial T_{\text{solid}}}{\partial z}\Big|_{z = 0^-}$$
 
-离散格式中，界面温度按流体侧热导权重 $K _ {\text{air}}$ 与固体侧权重 $K _ {\text{solid}}$ 调和加权求得。后处理阶段在距地表 `1.5 m` 处依据 Bröde 等（2012）六阶多项式模型计算室外空间 UTCI。风速按系数 `1.5` 折算至 `10 m` 高度，相对湿度由比湿换算，平均辐射温度取 $\text{MRT} = 42.0\text{ °C}$。
+离散格式中，界面温度按流体侧热导权重 $K _ {\text{air}}$ 与固体侧权重 $K _ {\text{solid}}$ 调和加权求得。后处理阶段在距地表 `1.5 m` 处依据 Bröde 等（2012）六阶多项式模型计算室外空间 UTCI。行人高度风速按中性大气对数风廓线公式 $\ln((10 + z_0)/z_0) / \ln((1.5 + z_0)/z_0)$ 折算至 `10 m` 参考高度，默认系数 `1.5` 对应开阔草地 $z_0 \approx 0.03\text{ m}$（理论比值约 `1.48`），即 $v _ {10} = \max(0.5,\thinspace 1.5\thinspace v _ {\text{ped}})$，其中 `0.5 m/s` 下限为 Bröde 等（2012）多项式的有效风速下界。相对湿度由比湿换算，平均辐射温度 $\text{MRT} = 42.0\text{ °C}$ 是用于演示室外热舒适评估的人为设定夏季晴日辐射背景值，并非耦合辐射求解所得结果；需要耦合太阳辐射计算空间 `MRT` 时可参阅 [室外 UMCF 与 Honeybee Radiance 耦合](Case-Workflow-03-Outdoor-UMCF-HB-Radiance.md)。
 
 ## 2. 流体边界与土壤固体区构建
 
@@ -58,7 +58,7 @@ $$T_{\text{air}}\big|_{z = 0^+} = T_{\text{solid}}\big|_{z = 0^-}, \qquad -\kapp
 
 画布右侧 `BF Solid Region` 声明地下导热实体。面板 `ground_solid` 接入 `_name` 端口，占据 $z \in [-1, 0]\text{ m}$ 的封闭长方体 Brep `Ground Slab (-1..0m)` 接入 `_geo` 端口以提取 SI `cellZone` 包围盒。材料面板 `soil` 接入 `_material_` 端口载入默认土壤物性。
 
-下方参数面板分别设定初温 `_init_temp_c_ = 24.0 °C`、深层固定外温 `outer_temp_c_ = 20.0 °C` 与端口参数 `heat_flux_ = 350.0 W/m²`。输出的强类型 `region` 对象传至下游多区域配方组件。
+下方参数面板分别设定初温 `_init_temp_c_ = 24.0 °C`、深层固定外温 `outer_temp_c_ = 20.0 °C` 与端口参数 `heat_flux_ = 350.0 W/m²`。需要如实说明的是，`BF Solid Region` 当前将 `heat_flux_` 记录于 `RegionSpec.surface_heat_flux_w_m2` 字段，而在多区域字典写出阶段，交界面 `coupledTemperature` 仅查询 `interface_heat_flux_w_m2`、`heat_flux_w_m2` 或 `qs` 字段，因而当前写出结果为无附加界面热源的连续交界面，实际地表 `500.0 W/m²` 短波热源系通过空气侧 `constant/air/solarLoadProperties` 注入。输出的强类型 `region` 对象传至下游多区域配方组件。
 
 ### 三维构型与纵剖拓扑
 
@@ -88,18 +88,18 @@ $$T_{\text{air}}\big|_{z = 0^+} = T_{\text{solid}}\big|_{z = 0^-}, \qquad -\kapp
 
 左侧两条并行支路均面向共轭补丁 `air_to_ground_solid`。上方 `BF UMCF Surface Props` 设定 `_land_cover_ = grass`、`_lai_ = 2.0` 与 `_moisture_ = 0.5`，草高保持默认 `0.1 m`。下方 `BF UMCF Surface Props` 设定 `_land_cover_ = solar_load` 与 `_solar_flux_ = 500.0 W/m²`。
 
-两支路经 `Merge` 连入 `BF UMCF Properties.features_`，配合 `_init_humidity_ = 0.010 kg/kg`、`_ref_temp_c_ = 30.0 °C` 与 `_end_time_ = 20.0` 完成空气区字典配置。
+两支路经 `Merge` 连入 `BF UMCF Properties.features_`，配合 `_init_humidity_ = 0.010 kg/kg`、`_ref_temp_c_ = 30.0 °C` 与 `_end_time_ = 20.0` 完成空气区字典配置。空气区稳态欠松弛因子沿用 `p_rgh = 0.3` 与其余变量 `0.5` 以稳定浮力及辐射热源耦合迭代；`20` 步上限是为缩短多区域教学示例运行时间而设定的默认演示步数，实际工程模拟应调大迭代上限直至残差收敛至 `1e-4` 量级。
 
 最右侧 `BF MultiRegion Recipe` 汇总装配双区域算例。`_model` 接收携带地表特征的 UMCF 模型，`_solid_regions` 接收 `ground_solid` 固体对象。
 
 右侧参数指定流体区域名 `_fluid_name_ = air`、流体模块 `_fluid_solver_ = urbanMicroclimate`、流体包围盒 `_fluid_box_ = Air Box (0..8m)` 覆盖 `[0, 20] × [0, 8] × [0, 8] m`，以及初温 `_init_temp_c_ = 30.0 °C`、稳态开关 `_steady_ = True` 与总步数 `_end_time_ = 20.0`。
 
 > [!NOTE]
-> 在本多区域写出管线中，空气区与土壤区的 `0/<region>/T` 共轭交界面均自动设为无附加源项的 `coupledTemperature` 连续边界。地表 `500.0 W/m²` 短波热源通过 `constant/air/solarLoadProperties` 注入空气近壁层并联动激活 `simpleGrass` 蒸腾模型。
+> 在本多区域写出管线中，画布上 `BF Solid Region` 的 `heat_flux_ = 350.0 W/m²` 仅保存在固体区域对象的 `surface_heat_flux_w_m2` 属性中，未映射至交界面 `qs` 条目，空气区与土壤区的 `0/<region>/T` 共轭交界面在当前版本下均写出为无附加界面热源的 `coupledTemperature` 连续边界。实际地表 `500.0 W/m²` 短波热源通过空气侧 `constant/air/solarLoadProperties` 注入近壁层并联动激活 `simpleGrass` 蒸腾模型。
 
 ### 自动化分区与求解流程
 
-将 `BF MultiRegion Recipe` 的 `run_` 设为 `True` 后，组件写出包含 `regionSolvers { air urbanMicroclimate; ground_solid solid; }` 的 OpenFOAM v13 算例。
+`BF MultiRegion Recipe` 的 `run_` 端口支持三态控制，`False` 或 `0` 保持待机不求解，`True` 或 `1` 启动带实时残差监控的交互式终端窗口，`2` 为静默后台运行。将 `run_` 设为 `True` 后，组件写出包含 `regionSolvers { air urbanMicroclimate; ground_solid solid; }` 的 OpenFOAM v13 算例。
 
 随后自动执行 `blockMesh` 生成联合母块、`createZones` 划分单元集、`splitMeshRegions -cellZonesOnly -noFields` 拆分为两个共形区域，并对两区分别运行 `checkMesh` 与 `foamMultiRun` 求解。
 
@@ -181,11 +181,11 @@ $$T_{\text{air}}\big|_{z = 0^+} = T_{\text{solid}}\big|_{z = 0^-}, \qquad -\kapp
 
 生成的 `probe_cloud` 连入 `BF Run PostProcess` 的 `samplers_` 端口，`solution` 接入 `_case_dir`，端口 `region_` 设为 `air` 以触发 `foamPostProcess -region air`。
 
-`BF Load Probe Result` 读取 `result_json`，下拉列表 `Field` 切换速度、气温与比湿，面板 `0.33` 连入 `vector_scale_` 端口控制箭头比例。
+`BF Load Probe Result` 读取 `result_json`，下拉列表 `Field` 切换速度、气温与比湿，面板 `0.33` 连入 `vector_scale_` 端口控制箭头比例。该组件的 `color_mode_` 端口支持 `0` 单元常色、`1` 连续平滑、`2` 格心点连续插值与 `3` 邻域平滑滤波四种显示模式，本算例采用 `1` 以平滑展示流场与温度梯度。
 
 ### 共享色标与热舒适切换
 
-下排值列表 `Colors` 选中索引 `1` 的 `Nuanced` 色带，经 `LB Color Range` 与 `LB Legend Parameters` 生成统一色标 `leg_par`。`BF Spatial UTCI` 读取 `BF Load Probe Result.result`，将 `_mrt_c_` 设为 `42.0 °C`，风速折算系数保持默认 `1.5`，逐点计算相对湿度与空间 UTCI。
+下排值列表 `Colors` 选中索引 `1` 对应的 `Nuanced` 连续色带（区别于索引 `0` 的 `Original` 色带），经 `LB Color Range` 与 `LB Legend Parameters` 生成统一色标 `leg_par`。`BF Spatial UTCI` 读取 `BF Load Probe Result.result`，将 `_mrt_c_` 设为人为设定的辐射背景值 `42.0 °C`，风速折算系数保持默认 `1.5`，逐点计算相对湿度与空间 UTCI。
 
 原生 `Stream Filter` 标签为 `Layer`，在 `Show` 控制下切换图层并送入 `LB Preview VisualizationSet`，配合 `LB Legend 2D Parameters` 与 `Metric` 列表输出视口图像。
 
@@ -262,7 +262,7 @@ $$T_{\text{air}}\big|_{z = 0^+} = T_{\text{solid}}\big|_{z = 0^-}, \qquad -\kapp
 粗糙边界层持续消耗动量，行人高度风速由上游均值 `2.512 m/s` 衰减至下游 `2.240 m/s`。风速降低叠加下游气温升高 `0.56 °C`，使 `MRT = 42.0 °C` 背景下的 UTCI 由上游 `30.11 °C` 单调升至下游 `31.11 °C`，沿程增幅 `1.00 °C`。按 UTCI 热应激十级分类，全部 `320` 个采样点均处于 `26 °C` 至 `32 °C` 的 `Moderate Heat Stress` 区间。
 
 > [!NOTE]
-> 本算例采用 `1.0 m` 各向同性背景网格，地下土壤层在垂向上仅含 `1` 层单元，以线性分段近似导热温度梯度。稳态求解总步数为 `20` 步。第 `20` 步时热量、水汽与固体内能残差位于 `1.26e-02` 至 `1.73e-02` 量级，空气速度与压力残差仍位于 `1.25e-01` 至 `5.13e-01` 量级。土壤模型为纯导热固体，未包含多孔介质液态水迁移与相变潜热过程。
+> 本算例采用 `1.0 m` 各向同性背景网格，地下土壤层在垂向上仅含 `1` 层单元，以线性分段近似导热温度梯度。稳态求解总步数为教学演示默认值 `20` 步。第 `20` 步时热量、水汽与固体内能残差位于 `1.26e-02` 至 `1.73e-02` 量级，空气速度与压力残差仍位于 `1.25e-01` 至 `5.13e-01` 量级，实际工程计算应调大迭代步数直至各区域残差收敛至 `1e-4` 量级。土壤模型为纯导热固体，未包含多孔介质液态水迁移与相变潜热过程。
 
 ## 参考文献
 

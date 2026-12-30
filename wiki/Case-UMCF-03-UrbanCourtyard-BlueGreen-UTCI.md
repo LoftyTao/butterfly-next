@@ -32,23 +32,23 @@ $$\nabla \cdot (\rho \mathbf{u}\mathbf{u}) = -\nabla p_{\text{rgh}} - (\mathbf{g
 
 $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h) + S_h, \qquad \nabla \cdot (\rho \mathbf{u} w) = \nabla \cdot (D_{\text{eff}} \nabla w) + S_w$$
 
-水体子模型 `waterSurfaceModel` 采用 `fixedTemperature` 模式，在 `courtyard_pond` 补丁施加定温 $T_w = 21.0\text{ °C}$ 即 `294.15 K` 及表面平衡比湿 $w_w = 0.0155\text{ kg/kg}$ 的狄利克雷边界。
+水体子模型 `waterSurfaceModel` 采用 `fixedTemperature` 模式，在 `courtyard_pond` 补丁施加定温 $T_w = 21.0\text{ °C}$ 即 `294.15 K` 及表面平衡比湿 $w_w = 0.0155\text{ kg/kg}$ 的狄利克雷边界。该平衡比湿由 `21.0 °C` 饱和水汽压 $p_{\text{sat}}(21^\circ\text{C}) \approx 2{,}487\text{ Pa}$ 在标准大气压 $p = 101{,}325\text{ Pa}$ 下经湿空气换算式 $w_s = 0.622\thinspace p_{\text{sat}} / (p - p_{\text{sat}})$ 求得（理论值约 `0.0156 kg/kg`，本算例取近似值 `0.0155 kg/kg`）。
 
 短波辐射模型 `solarLoadModel` 采用 `metadata` 模式，向 `courtyard_lawn` 与三栋建筑注入 `650.0 W/m²`，向 `courtyard_tree` 注入 `700.0 W/m²`，对应近壁热功率 $I _ {\text{solar}} A_f$。
 
 ### 草坪蒸散与树冠阻力模型
 
-草坪蒸散模型 `simpleGrass` 作用于接收正值短波负荷的 `courtyard_lawn` 近壁单元。参数设定草高 $H_g = 0.1\text{ m}$、叶面积指数 $\text{LAI} _ g = 2.5$、土壤含水率 $\theta_s = 0.65$ 与气孔阻力 $r_s = 200\text{ s/m}$。空气动力学阻力为 $r_a = 131.035\sqrt{H_g / |\mathbf{u}|}$，汽化潜热 $\lambda = 2.5 \times 10^6\text{ J/kg}$。蒸散水汽源项 $\dot{m} _ {v,g}$ 与潜热吸收项 $-\lambda \dot{m} _ {v,g}$ 按下式计算。
+草坪蒸散模型 `simpleGrass` 作用于接收正值短波负荷的 `courtyard_lawn` 近壁单元。参数设定草高 $H_g = 0.1\text{ m}$、叶面积指数 $\text{LAI} _ g = 2.5$、土壤含水率 $\theta_s = 0.65$ 与夏季典型草地气孔阻力参考值 $r_s = 200\text{ s/m}$。空气动力学阻力为 $r_a = 131.035\sqrt{H_g / |\mathbf{u}|}$，其中经验常数 `131.035` 具有量纲 $\text{s}^{1/2}/\text{m}$，源自叶片与冠层层流边界层传质关联式。汽化潜热取 $\lambda = 2.5 \times 10^6\text{ J/kg}$，蒸散公式前沿系数 `0.5` 为有效蒸发面积与单面气孔经验折减因子，蒸散水汽源项 $\dot{m} _ {v,g}$ 与潜热吸收项 $-\lambda \dot{m} _ {v,g}$ 按下式计算。
 
 $$h_{cm} = \frac{\rho_a R_a}{p R_v (r_a + r_s)}, \qquad \dot{m}_{v,g} = \frac{1}{2}\thinspace\theta_s\thinspace\text{LAI}_g\thinspace h_{cm}\thinspace\max(p_{v,\text{sat}}(T) - p_v,\thinspace 0)\thinspace A_f$$
 
-乔木冠层模型 `simplifiedVegetation` 映射至施加滑移壁面条件 `no_slip = False` 的 `courtyard_tree` 补丁。模型在邻近单元引入多孔拖曳动量阻力 $\mathbf{S} _ U = -C_d \thinspace\text{LAD}\thinspace\rho |\mathbf{u}|\mathbf{u}$，其中默认 $C_d = 0.2$，叶面积密度 $\text{LAD} = \text{LAI} _ t / H_t = 3.2 / 4.0 = 0.8\text{ m}^2/\text{m}^3$。依据默认消光系数 $k_c = 0.6$ 的比尔-朗伯定律，冠层吸收率 $f _ {\text{abs}} = 1 - e^{-0.6\thinspace\text{LAI} _ t} \approx 0.8534$。水分可用率 $m_a = 0.8$ 决定显热释放与蒸腾潜热吸收比例。
+乔木冠层模型 `simplifiedVegetation` 映射至施加滑移壁面条件 `no_slip = False` 的 `courtyard_tree` 补丁。模型在邻近单元引入多孔拖曳动量阻力 $\mathbf{S} _ U = -C_d \thinspace\text{LAD}\thinspace\rho |\mathbf{u}|\mathbf{u}$，其中默认 $C_d = 0.2$，叶面积密度 $\text{LAD} = \text{LAI} _ t / H_t = 3.2 / 4.0 = 0.8\text{ m}^2/\text{m}^3$。依据消光系数 $k_c = 0.6$（对应较密冠层的 Beer-Lambert 衰减经验值，区别于球形叶角假设常用的 `0.5`），冠层吸收率 $f _ {\text{abs}} = 1 - e^{-0.6\thinspace\text{LAI} _ t} \approx 0.8534$。水分可用率 $m_a = 0.8$ 决定显热释放与蒸腾潜热吸收比例。
 
 $$S_{h,\text{tree}} = (1 - m_a)\thinspace f_{\text{abs}}\thinspace I_{\text{solar}}\thinspace A_f - \lambda\thinspace\dot{m}_{v,t}$$
 
 ### 室外空间 UTCI 换算
 
-后处理采用 Bröde 等（2012）六阶多项式模型计算室外空间 UTCI。各点相对湿度 $\text{RH}$ 由比湿 $w$ 与气温 $T_a$ 经 WMO 饱和水汽压公式换算。距地 `1.5 m` 处风速按系数 `1.5` 折算至 `10 m` 高度，即 $v _ {10} = \max(0.5,\thinspace 1.5\thinspace|\mathbf{u}|)$。平均辐射温度取高辐射背景值 $\text{MRT} = 46.0\text{ °C}$。
+后处理采用 Bröde 等（2012）六阶多项式模型计算室外空间 UTCI。各点相对湿度 $\text{RH}$ 由比湿 $w$ 与气温 $T_a$ 经 WMO 饱和水汽压公式换算。距地 `1.5 m` 处风速按中性大气对数风廓线折算公式 $\ln((10 + z_0)/z_0) / \ln((1.5 + z_0)/z_0)$ 推算至 `10 m` 参考高度，默认折算系数 `1.5` 对应开阔草地 $z_0 \approx 0.03\text{ m}$（理论比值约 `1.48`），即 $v _ {10} = \max(0.5,\thinspace 1.5\thinspace|\mathbf{u}|)$，其中 `0.5 m/s` 下限为 Bröde 等（2012）UTCI 回归多项式的有效风速下界。需要特别说明的是，本算例入口粗糙长度取 $z_0 = 0.1\text{ m}$，对应理论对数比值为 `1.664`，沿用默认系数 `1.5` 约存在 `11%` 的偏低近似。平均辐射温度 $\text{MRT} = 46.0\text{ °C}$ 是用于演示室外热舒适评估的人为设定夏季晴日辐射背景值，并非耦合辐射求解所得结果；如需耦合太阳辐射计算空间 `MRT`，可参阅 [室外 UMCF 与 Honeybee Radiance 耦合](Case-Workflow-03-Outdoor-UMCF-HB-Radiance.md)。
 
 ## 2. 庭院几何分组与边界设定
 
@@ -100,7 +100,7 @@ $$S_{h,\text{tree}} = (1 - m_a)\thinspace f_{\text{abs}}\thinspace I_{\text{sola
 
 第一条支路调用 `BF UMCF Surface Props`，`_patches` 指向 `courtyard_pond`，`_land_cover_` 设为 `water`。
 
-面板设定水温 `_temp_c_ = 21.0 °C`、水深 `_depth_ = 0.8 m` 与水面平衡比湿 `_humidity_ = 0.0155 kg/kg`，对应底层 `constant/waterSurfaceProperties` 的 `fixedTemperature` 模式。
+面板设定水温 `_temp_c_ = 21.0 °C`、水深 `_depth_ = 0.8 m` 与水面平衡比湿 `_humidity_ = 0.0155 kg/kg`，对应底层 `constant/waterSurfaceProperties` 的 `fixedTemperature` 模式。需要说明的是，水池三维几何台基厚度设为 `0.65 m` 是为保证 `5.0 m` 背景网格在 `2` 至 `3` 级局部加密下可靠贴合表面；在当前 `fixedTemperature` 恒温水面边界模式下，端口传入的 `_depth_ = 0.8 m` 仅作为水面属性元数据记录，不参与固液热容计算，因此与几何台基厚度不产生冲突。
 
 第二条支路调用 `BF UMCF Surface Props`，`_patches` 指向 `courtyard_lawn`，`_land_cover_` 设为 `grass`。参数取草高 `_grass_height_ = 0.1 m`、叶面积指数 `_lai_ = 2.5` 与土壤含水率 `_moisture_ = 0.65`，对应 `constant/grassProperties` 的 `simpleGrass` 模式。
 
@@ -117,7 +117,7 @@ $$S_{h,\text{tree}} = (1 - m_a)\thinspace f_{\text{abs}}\thinspace I_{\text{sola
 
 四条支路输出的 `feature` 对象经 `Merge` 连入 `BF UMCF Properties` 的 `features_` 端口。
 
-组件同时接收 `Base Model` 与三项参数面板，即 `_init_humidity_ = 0.0085`、`_ref_temp_c_ = 30.0` 和 `_end_time_ = 60`。输出模型绑定单区域 `urbanMicroclimate` 稳态求解器、`kEpsilon` 粗糙壁面湍流模型与可压缩浮力物性。
+组件同时接收 `Base Model` 与三项参数面板，即 `_init_humidity_ = 0.0085`、`_ref_temp_c_ = 30.0` 和 `_end_time_ = 60`。此处 `60` 步是为缩短教学示例运行时间而设定的默认演示迭代上限，工程应用建议增大步数至残差收敛到 `1e-4` 量级。输出模型绑定单区域 `urbanMicroclimate` 稳态求解器、`kEpsilon` 粗糙壁面湍流模型与可压缩浮力物性，稳态欠松弛因子采用 `p_rgh = 0.3`、其余变量 `0.5`，以在四类蓝绿热湿源项并行激活时稳定压速耦合迭代。
 
 ## 4. 模型检核、网格质量与求解诊断
 
@@ -127,7 +127,7 @@ $$S_{h,\text{tree}} = (1 - m_a)\thinspace f_{\text{abs}}\thinspace I_{\text{sola
 
 ![模型校验、UMCF 一键求解与网格剖面复核 Grasshopper 局部画布](assets/umcf-03-urbancourtyard-bluegreen-utci/gh_snippet_04_validate_and_run_umcf.png)
 
-`UMCF Model` 分别接入 `BF Visualize by BC`、`BF Validate Model` 与 `BF Run UMCF` 的 `_model` 端口。`BF Validate Model` 开关 `Validate` 置为 `True`。布尔开关 `Run study` 默认设为 `False`，同步控制 `_write` 与 `run_` 端口。
+`UMCF Model` 分别接入 `BF Visualize by BC`、`BF Validate Model` 与 `BF Run UMCF` 的 `_model` 端口。`BF Validate Model` 开关 `Validate` 置为 `True`。布尔开关 `Run study` 默认设为 `False`，同步控制 `_write` 与 `run_` 端口。其中 `run_` 设为 `0` 或 `False` 仅写出算例目录，设为 `1` 或 `True` 启动带实时残差与按键控制的交互式终端监控窗口，设为 `2` 则执行无窗口静默后台求解。
 
 下游 `case_dir` 并行接入 `BF Check Mesh` 与 `BF Load Mesh`。`BF Load Mesh` 配合原点 `(16, 19, 6)`、法向 `(0, 1, 0)` 的 `XZ` 剖面 `Slice XZ (16,19,6)` 剖切庭院中轴面。
 
@@ -204,11 +204,11 @@ $$S_{h,\text{tree}} = (1 - m_a)\thinspace f_{\text{abs}}\thinspace I_{\text{sola
 
 上排将 $z = 1.50\text{ m}$ 处的规则网格 `grid_z1.5m` 接入 `BF Post Probe Grid` 的 `_geo` 端口。采样网覆盖 $x \in [-5.0, 50.0]\text{ m}$ 与 $y \in [2.0, 36.0]\text{ m}$，由 `55` 乘 `34` 共 `1,870` 个 `1.0 m` 见方单元构成。多行面板 `Probe Fields` 指定提取 `U`、`T`、`w` 与 `p_rgh`。
 
-`probe_cloud` 与 `BF Run UMCF` 的 `solution` 句柄连入 `BF Run PostProcess`。落入三栋建筑体块内的 `780` 个单元按原索引置空，包括北翼 `320` 点、南翼 `320` 点与西翼 `140` 点。其余 `1,090` 个有效流体点传入 `BF Load Probe Result`，配合下拉列表 `Field` 与矢量比例 `Arrows = 0.33` 实现交互浏览。
+`probe_cloud` 与 `BF Run UMCF` 的 `solution` 句柄连入 `BF Run PostProcess`。落入三栋建筑体块内的 `780` 个单元按原索引置空，包括北翼 `320` 点、南翼 `320` 点与西翼 `140` 点。其余 `1,090` 个有效流体点传入 `BF Load Probe Result`，配合下拉列表 `Field` 与矢量比例 `Arrows = 0.33` 实现交互浏览。该组件的 `color_mode_` 端口提供四种着色模式，分别为 `0` 单元常色、`1` 连续平滑、`2` 格心点连续插值与 `3` 邻域平滑滤波，本算例采用 `1` 以平滑展示空间梯度。
 
 ### 共享色标与热舒适切换
 
-下排值列表 `Colors` 选中索引 `1` 的 `Nuanced` 色带，经 `LB Color Range` 与 `LB Legend Parameters` 生成统一色标。`BF Spatial UTCI` 读取 `ProbeResult` 中的 `U`、`T` 与 `w`，结合 `_mrt_c_ = 46.0 °C` 同步计算空间 `UTCI` 与 `Relative Humidity`，输出热舒适可视化集 `vis_set`。
+下排值列表 `Colors` 选中索引 `1` 对应的 `Nuanced` 连续色带（区别于索引 `0` 的 `Original` 色带），经 `LB Color Range` 与 `LB Legend Parameters` 生成统一色标。`BF Spatial UTCI` 读取 `ProbeResult` 中的 `U`、`T` 与 `w`，结合人为设定的辐射背景值 `_mrt_c_ = 46.0 °C` 同步计算空间 `UTCI` 与 `Relative Humidity`，输出热舒适可视化集 `vis_set`。
 
 原生 `Stream Filter` 标签为 `Layer`，通道 `0` 接基础物理场图层，通道 `1` 接 `UTCI / RH` 图层，由值列表 `Show` 切换。输出与建筑上下文 `Context VisSet`、`LB Legend 2D Parameters` 及指标选择器 `Metric` 汇入 `LB Preview VisualizationSet`。
 
@@ -275,7 +275,7 @@ $$S_{h,\text{tree}} = (1 - m_a)\thinspace f_{\text{abs}}\thinspace I_{\text{sola
 因此水池上方取得庭院内部最低 `UTCI` 均值 `33.45 °C`，分布区间 `33.31 °C` 至 `33.71 °C`，低于迎风参考区均值 `33.66 °C`。全平面极小值 `32.49 °C` 出现在迎风角点高速区。东侧开口尾流区均值为 `33.73 °C`，草坪区与树冠下方分别为 `34.17 °C` 与 `34.51 °C`。
 
 > [!NOTE]
-> 本算例默认 `EndTime = 60` 步，第 `60` 步时比湿 $w$ 与 $\varepsilon$ 残差已降至 `1.81e-04` 与 `3.33e-03`，而 $U_z$ 与 $p _ {\text{rgh}}$ 残差仍处于 `2.46e-02` 至 `4.60e-02` 量级。算例对地坪与墙体施加均匀 `650.0 W/m²` 短波热源，并在 `BF Spatial UTCI` 中使用全局统一常数 `MRT = 46.0 °C`，未计入树冠遮阴导致的局地辐照度与平均辐射温度衰减。逐点阴影辐射耦合见 [室外 UMCF 与 Honeybee Radiance 耦合](Case-Workflow-03-Outdoor-UMCF-HB-Radiance.md)，固体土壤导热耦合见 [多区域空气土壤共轭传热](Case-UMCF-04-MultiRegion-CHT.md)。
+> 本算例默认 `EndTime = 60` 步为教学演示步数设定，第 `60` 步时比湿 $w$ 与 $\varepsilon$ 残差已降至 `1.81e-04` 与 `3.33e-03`，而 $U_z$ 与 $p _ {\text{rgh}}$ 残差仍处于 `2.46e-02` 至 `4.60e-02` 量级，实际工程模拟应适当增加迭代步数至 `1e-4` 量级收敛。算例对地坪与墙体施加均匀 `650.0 W/m²` 短波热源，并在 `BF Spatial UTCI` 中使用人为设定的全局统一背景值 `MRT = 46.0 °C` 与默认 `1.5` 风速折算系数（针对 $z_0 = 0.1\text{ m}$ 理论比值 `1.664` 约偏低 `11%`），未计入树冠遮阴导致的局地辐照度与平均辐射温度衰减。逐点阴影辐射耦合见 [室外 UMCF 与 Honeybee Radiance 耦合](Case-Workflow-03-Outdoor-UMCF-HB-Radiance.md)，固体土壤导热耦合见 [多区域空气土壤共轭传热](Case-UMCF-04-MultiRegion-CHT.md)。
 
 ## 参考文献
 

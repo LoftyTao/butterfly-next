@@ -20,11 +20,11 @@
 
 西楼背风墙 `leeward` 占据 $x \in [59.91, 60.0]\text{ m}$、 $y \in [100, 150]\text{ m}$、 $z \in [0, 10]\text{ m}$，采用 `0.09 m` 厚 `10` 层 `Hamstad5Brick` 砖墙。
 
-东楼迎风墙 `windward` 占据 $x \in [70.0, 70.09]\text{ m}$、 $y \in [100, 150]\text{ m}$、 $z \in [0, 10]\text{ m}$，构造相同。两墙室内面经 $h _ {\text{in}} = 0.405\text{ W/(m}^2\cdot\text{K)}$ 连接恒温 `20.0 °C` 室内空气，合 `293.15 K`。
+东楼迎风墙 `windward` 占据 $x \in [70.0, 70.09]\text{ m}$、 $y \in [100, 150]\text{ m}$、 $z \in [0, 10]\text{ m}$，构造相同。两墙室内面经 $h _ {\text{in}} = 0.405\text{ W/(m}^2\cdot\text{K)}$ 连接恒温 `20.0 °C` 室内空气，合 `293.15 K`。该内表面换热系数显著低于常规室内对流值，原因在于固体网格仅显式建出 `0.09 m` 外叶砖墙而未单独划分内保温层，因此将未建出的内保温热阻与室内表面热阻一并等效折合进 `h_in`，对应总等效热阻 $R = 1/0.405 \approx 2.47\text{ m}^2\cdot\text{K/W}$。
 
 街谷地基 `street` 占据 $x \in [60.0, 70.0]\text{ m}$、 $y \in [100, 150]\text{ m}$、 $z \in [-2.0, 0.0]\text{ m}$，总深 `2.00 m`。上层为 `0.10 m` 厚 `Hamstad5Brick`，法向分 `10` 层双向加密；下层为 `1.90 m` 厚 `Soil` 土壤基层，分 `12` 层向上加密。地基底面施加零梯度绝热隔湿条件。
 
-三块多孔固体初始均匀温度设为 $T _ {s,0} = 300.0\text{ K}$，合 `26.85 °C`，初始毛细压力 $p _ {c,0} = -1.0 \times 10^7\text{ Pa}$。各固体表面短波反照率均为 `0.4`，长波发射率均为 `0.9`。干态热物性参数列于下表，非饱和持水曲线 $w_s(p_c)$、液态导湿率 $K_l(p_c)$ 与蒸汽渗透率 $\delta_v(p_c)$ 由求解器内置材料模型实时计算。
+三块多孔固体初始均匀温度设为 $T _ {s,0} = 300.0\text{ K}$，合 `26.85 °C`，初始毛细压力 $p _ {c,0} = -1.0 \times 10^7\text{ Pa}$（即 $-10\text{ MPa}$）。按 Kelvin 方程 $\text{RH} = \exp\left(\frac{p_c}{\rho_l R_v T}\right)$ 换算（取液态水密度 $\rho_l = 1000\text{ kg/m}^3$、水汽气体常数 $R_v = 461.5\text{ J/(kg}\cdot\text{K)}$ 与初始温度 $T = 300.0\text{ K}$），该毛细压力对应约 `93%` 的孔隙初始相对湿度，代表温和潮湿的多孔介质初始含湿状态。各固体表面短波反照率均为 `0.4`，长波发射率均为 `0.9`。干态热物性参数列于下表，非饱和持水曲线 $w_s(p_c)$、液态导湿率 $K_l(p_c)$ 与蒸汽渗透率 $\delta_v(p_c)$ 由求解器内置材料模型实时计算。
 
 | 多孔材料模型 | 所属区域与厚度 | 干密度 $\rho$ | 比热容 $c_p$ | 干导热系数 $\lambda_1$ | 法向网格层数 |
 | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -63,6 +63,8 @@ $$-\lambda(w_s)\frac{\partial T_s}{\partial n}\bigg|_{\text{wall}} = h_c \left(T
 下方名为 `Building East` 的 `Domain Box` 结合 $X \in [70, 80]$ 与 $Y \in [100, 150]$ 生成东楼，命名为 `bldg_east`。调整 `Roof (m)` 可联动更新建筑高度、砖墙高度与 `Zref`。两枚输出经名为 `Canyon Rooms` 的 `Merge` 合并拍平，接入 `BF Model.rooms_`。
 
 左下支路的两枚 `Construct Point` 定义角点 `(0, 0, 0)` 与 `(230, 250, 60)`，连入名为 `Air Domain Mesh` 的 `BF BlockMesh Settings`。面板设 `_cell_size_ = 5.0`，输出 `block_mesh` 接入 `BF Model.mesh_settings_`。模型设 `_study_type_ = umcf` 与 `_name_ = 02_streetCanyon_CFDHAM`。
+
+在 `bfUrbanHAM` 街谷教程模式下，`BF BlockMesh Settings` 仅用于向写出器传递空气计算域外包络坐标。空气网格写出器直接采用面向街谷分块的预设单元数 `nx/ny/nz` 与壁面渐变比（如上游 `0.12`、建筑与街谷双向 `2.5` 与 `0.4` 以及下游与高空拉伸的 `8.0`，用于向建筑壁面与地面逐级加密至近壁小尺度首层），画布上传入的 `_cell_size_ = 5.0` 会被这套预设分块参数覆盖，调节网格疏密须通过 `BF UMCF Properties` 上的 `fine_grid_` 开关在标准与加密两套预设之间切换。
 
 ### 2.1 四区域轴测与纵剖拓扑对照
 
@@ -103,7 +105,7 @@ $$-\lambda(w_s)\frac{\partial T_s}{\partial n}\bigg|_{\text{wall}} = h_c \left(T
 
 下方控件设 `_solver_ = bfUrbanHAM`、`_hours_ = 1`、`_max_step_ = 30` 与 `fine_grid_ = False`。组件据此开启多区域标志，并按两栋 `BF Room` 坐标派生 `street`、`leeward` 与 `windward` 三块固体域。
 
-右端 `BF Run UMCF` 接收总装 `model`，由 `Write Case` 与 `Run UMCF` 分别控制 `_write` 与 `run_`。`run_` 取 `1` 时启动实时终端监控，取 `2` 时在静默后台运行。求解后 `case_dir` 接入 `BF Check Mesh`，配合 `region_ = air` 与 `Check Mesh` 开关审计正交性与扭曲度。
+右端 `BF Run UMCF` 接收总装 `model`，由 `Write Case` 与 `Run UMCF` 分别控制 `_write` 与 `run_`。`run_` 需配合 `_write = True` 使用并支持三态控制，取 `0` 或 `False` 仅写出算例目录而不执行求解，取 `1` 或 `True` 写盘并启动带实时残差监控窗口的求解进程，取 `2` 则写盘并在静默后台运行（无终端窗口，适合批处理）。求解后 `case_dir` 接入 `BF Check Mesh`，配合 `region_ = air` 与 `Check Mesh` 开关审计正交性与扭曲度。
 
 ### 4.1 四区域结构化网格与共轭界面
 
@@ -136,9 +138,9 @@ $$-\lambda(w_s)\frac{\partial T_s}{\partial n}\bigg|_{\text{wall}} = h_c \left(T
 
 ### 4.2 辐射预计算与逐时收敛诊断
 
-建网后管线执行三步辐射预处理。`faceAgglomerate -region air` 聚并空气域全部 `10` 个补丁。
+建网后管线执行三步辐射预处理。`faceAgglomerate -region air` 读取 `system/air/viewFactorsDict` 中为各补丁设定的自动面聚合上限 `nFacesInCoarsestLevel` 与特征角 `featureAngle = 10°`（远场补丁 `inlet`、`outlet`、`side1`、`side2` 上限各为 `10`，`buildings` 上限为 `100`，`top`、`ground` 及三处耦合界面上限各为 `50`），聚并空气域全部 `10` 个补丁。
 
-`viewFactorsGen -region air` 在 `269` 个粗化面元求解长波视角系数矩阵与天空视角系数。`solarRayTracingGen -region air` 针对 `ground`、`air_to_street`、`air_to_windward`、`air_to_leeward` 与 `buildings` 共 `200` 个粗化面元追踪 `25` 个太阳矢量，写出 `sunViewCoeff` 与 `skyViewCoeff`。
+在此聚合结果基础上，`viewFactorsGen -region air` 对覆盖全部 `10` 个补丁的 `269` 个长波粗化面元求解长波视角系数矩阵与天空视角系数。`solarRayTracingGen -region air` 仅针对 `ground`、`air_to_street`、`air_to_windward`、`air_to_leeward` 与 `buildings` 五个受照实体补丁自动聚合出的 `200` 个短波粗化面元，沿气象时序表 `constant/sunPosVector` 给出的 `25` 个逐时太阳矢量（对应苏黎世夏季 `24` 小时周期中 `00:00` 至 `24:00` 共 `25` 个整点时段）执行光线追踪，写出 `sunViewCoeff` 与 `skyViewCoeff`。
 
 主求解全流程耗时 `58.97 s`，其中 `bfUrbanHAM` 求解器 CPU 时间 `28.56 s`，墙钟时间 `34 s`。空气域完成 `120` 步稳态 SIMPLE 迭代，各控制方程初始残差列于下表。
 
@@ -169,7 +171,7 @@ $$-\lambda(w_s)\frac{\partial T_s}{\partial n}\bigg|_{\text{wall}} = h_c \left(T
 
 下排将 `Probe Mesh` 连入 `BF Post Probe Grid` 的 `_geo` 端口，命名 `_name_ = section`，面板 `_fields_` 指定 `U`、`T`、`w`。`BF Probe Series` 汇入上游 `case_dir` 与 `probe_cloud`，设置 `region_ = air`。开启 `Run Probe` 后针对全部写出小时执行独立 `foamPostProcess` 采样。
 
-输出列表 `results` 经 `List Item` 与 `Hour Index` 选第 `0` 帧 `t = 3600 s`，送入 `BF Load Probe Result`。下拉列表 `Field` 切换 `Velocity (U)`、`Air Temp (T)` 与 `Humidity (w)`，面板 `color_mode_ = 1` 启用连续插值。
+输出列表 `results` 经 `List Item` 与 `Hour Index` 选第 `0` 帧 `t = 3600 s`，送入 `BF Load Probe Result`。下拉列表 `Field` 切换 `Velocity (U)`、`Air Temp (T)` 与 `Humidity (w)`，面板 `color_mode_ = 1` 启用连续平滑着色。`color_mode_` 共支持四种模式，依次为 `0` 单元常色、`1` 连续平滑、`2` 格心点与 `3` 邻域平滑。
 
 下方 `LB Color Range` 索引 `0` 与 `LB Legend Parameters` 提供图例，经 `LB Preview VisualizationSet` 完成视口渲染。
 

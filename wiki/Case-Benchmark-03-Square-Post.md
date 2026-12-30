@@ -25,9 +25,9 @@ $$\nabla \cdot \mathbf{u} = 0$$
 
 $$(\mathbf{u} \cdot \nabla)\mathbf{u} = -\nabla p + \nu \nabla^2 \mathbf{u}$$
 
-入口截面 $x = 0$ 施加充分发展平行板层流抛物线速度剖面，截面平均流速 $\bar{U} = 0.2\text{ m/s}$，中线峰值流速 $U _ {\max} = 1.5\bar{U} = 0.3\text{ m/s}$，竖向速度与法向压力梯度均为零。
+入口截面 $x = 0$ 施加充分发展平行板层流抛物线速度剖面。由平行板抛物线 $u_x(y) = 4U_{\max}\frac{y}{H}\left(1 - \frac{y}{H}\right)$ 与截面平均流速关系 $\bar{U} = \frac{2}{3}U_{\max}$（即 $U_{\max} = 1.5\bar{U}$）展开，可写为平均流速 $\bar{U} = 0.2\text{ m/s}$（峰值 $U _ {\max} = 0.3\text{ m/s}$）与无量纲速度倍率 $f(y)$ 的乘积，竖向速度与法向压力梯度均为零。
 
-$$u_x(0, y) = \bar{U}\left(\frac{6}{H}y - \frac{6}{H^2}y^2\right) = 2.92682926829\thinspace y - 7.13860797145\thinspace y^2, \quad u_y = 0, \quad \frac{\partial p}{\partial n} = 0$$
+$$u_x(0, y) = \bar{U}\left(0 + \frac{6}{H}y - \frac{6}{H^2}y^2\right) = 2.92682926829\thinspace y - 7.13860797145\thinspace y^2, \quad u_y = 0, \quad \frac{\partial p}{\partial n} = 0$$
 
 出口截面 $x = 2.2\text{ m}$ 给定参考静压 $p = 0$，上下槽道壁与方柱四面施加无滑移条件 $\mathbf{u} = \mathbf{0}$。以方柱边长 $D$ 和入口平均流速 $\bar{U}$ 定义的雷诺数为 20。
 
@@ -57,9 +57,9 @@ $$C_D = \frac{2F_D}{\rho \bar{U}^2 A_{\text{ref}}}, \qquad C_L = \frac{2F_L}{\rh
 
 ### 抛物线入口与边边界绑定
 
-抛物线入口与 [稳态圆柱绕流](Case-Benchmark-01-Cylinder-Steady.md) 采用相同的解耦结构。面板 `0.2` 接入原生 `Unit X` 输出 `(0.2, 0, 0)`，并连入 `BF Inlet` 的 `_velocity` 端口。
+抛物线入口沿用 [稳态圆柱绕流](Case-Benchmark-01-Cylinder-Steady.md) 的解耦结构，使同一槽道高度下调整来流速度时无需重算多项式系数，且基准速度矢量 `U_in` 可直接复用于 `BF Force Coefficients` 归一化。面板 `0.2` 接入原生 `Unit X` 输出 `(0.2, 0, 0)`，并连入 `BF Inlet` 的 `_velocity` 端口。
 
-随后 `BF Inlet` 的 `bc` 输出、原生 `Unit Y` 轴向矢量 `(0, 1, 0)` 与系数面板 `0`、`14.6341463415`、`-35.6930398572` 依次连入 `BF Velocity Profile` 的 `_inlet`、`_axis` 与 `_factors` 端口，生成 `Parabolic Inlet`。
+随后 `BF Inlet` 的 `bc` 输出、原生 `Unit Y` 轴向矢量 `(0, 1, 0)` 与升幂系数面板 `0`、`14.6341463415`、`-35.6930398572` 依次连入 `BF Velocity Profile` 的 `_inlet`、`_axis` 与 `_factors` 端口，生成 `Parabolic Inlet`。三个数值由 $c_0 = 0$、 $c_1 = 6/H$ 与 $c_2 = -6/H^2$（$H = 0.41\text{ m}$）算得，多项式求值结果 $f(y) = c_0 + c_1 y + c_2 y^2$ 为无量纲速度倍率，而三个升幂系数在米制坐标下的量纲分别为 $1$、 $\text{m}^{-1}$ 与 $\text{m}^{-2}$。`positions_` 与 `origin_` 留空表示以 $y = 0$ 为原点启用解析多项式模式，写出算例时与 `(0.2, 0, 0)` 相乘生成 OpenFOAM `fixedProfile`（`polynomial`）入口边界。
 
 ![四组边边界曲线与物理条件绑定 Grasshopper 局部画布](assets/benchmark-03-square-post/gh_snippet_02_edge_boundaries.png)
 
@@ -85,9 +85,9 @@ $$C_D = \frac{2F_D}{\rho \bar{U}^2 A_{\text{ref}}}, \qquad C_L = \frac{2F_L}{\rh
 
 左侧并列三个 `BF Edge Grading` 组件。蓝色 `Around Strip` 连接滑块 `Around Cells` 与面板 `1.0`，取值 `28`、范围 12 至 48，使方柱每边均分 28 格、四周合计 112 格。
 
-红色 `Radial Strip` 连接滑块 `Radial Cells` 与拉伸比 `5.0`，取值 `18`、范围 8 至 36，向壁面逐层加密。绿色 `Wake Strip` 连接滑块 `Wake Cells` 与拉伸比 `2.6`，取值 `168`、范围 60 至 240，覆盖回流区并向出口渐宽。三条支路经 `Merge` 汇总为 `Gradings`。
+红色 `Radial Strip` 连接滑块 `Radial Cells` 与拉伸比 `5.0`，取值 `18`、范围 8 至 36，按 OpenFOAM `simpleGrading` 末首格比 `5.0` 向方柱壁面逐层加密。绿色 `Wake Strip` 连接滑块 `Wake Cells` 与末首格比 `2.6`，取值 `168`、范围 60 至 240，覆盖长 `1.80 m` 的回流尾迹区并向出口渐宽。三条支路经 `Merge` 汇总为 `Gradings`。
 
-中央 `BF Extruded Mesh` 接收 `O-Grid Quads`、`Boundaries`、默认边长 `0.007429`、单层厚度 `0.01` 与 `Gradings`，在 `n_cells` 端口反馈总单元数 `14000`。下游 `BF Model` 接收 `faces` 与 `mesh_settings`，将 `_study_type_` 设为 `indoor`、`_name_` 设为 `03_square_post`。
+中央 `BF Extruded Mesh` 接收 `O-Grid Quads`、`Boundaries`、回退尺度 `0.007429`、单层厚度 `0.01` 与 `Gradings`，在 `n_cells` 端口反馈总单元数 `14000`。其中 `0.007429` 按 $2.08D/28$ 换算得到，源于边长 $2D = 0.20\text{ m}$ 的 O-grid 外方框按 `28` 格划分所得格宽 $2D/28 \approx 0.007143\text{ m}$ 留出约 `4%` 裕量。当三条 `BF Edge Grading` 沿拓扑连通带覆盖周向、径向与尾流结构带后，其余四条未指定外围结构带（三段 `0.10 m` 与上方偏心 `0.11 m`）由 `_cell_size` 兜底，按最长边除以回退尺度向上取整自动分为 `14`、`14`、`14` 与 `15` 格，保持与圆柱算例一致的 14,000 单元规模。下游 `BF Model` 接收 `faces` 与 `mesh_settings`，将 `_study_type_` 设为 `indoor`、`_name_` 设为 `03_square_post`。
 
 ### 网格形态与质量对比
 
@@ -127,9 +127,9 @@ ParaView 无头渲染 `Surface With Edges` 平行投影视图如下，四块梯�
 
 左侧 `BF Force Coefficients` 将方柱边界 `body` 接入 `_patches`，基准来流矢量 `U_in` 即 `(0.2, 0, 0)` 接入 `_velocity`，特征边长 `0.1` 接入 `_length`，参考迎风面积 `0.001` 接入 `_area`。
 
-面板 `0.2`、`0.2` 与 `0.005` 经 `Construct Point` 构造轴线中点 `(0.2, 0.2, 0.005)` 接入 `center_`。`lift_` 留空默认以 $+Y$ 为升力正方向，输出 `forces` 送往求解器。
+面板 `0.2`、`0.2` 与 `0.005` 经 `Construct Point` 构造轴线中点 `(0.2, 0.2, 0.005)` 接入 `center_`，其中 $z = 0.005\text{ m}$ 位于单层挤出厚度 $d_z = 0.01\text{ m}$ 的展向中面。`lift_` 留空默认以 $+Y$ 为升力正方向，输出 `forces` 送往求解器。
 
-中央 `BF Incompressible Recipe` 接收 `BF Model`，设定运动黏度 `_nu_` 为 `0.001`、最大迭代步 `_end_time_` 为 `2500`、写盘间隔 `interval_` 为 `250`、保留目录数 `keep_` 为 `2`。`time_step_` 与 `turbulence_` 保持留空，按稳态 SIMPLE 算法与层流模式求解。底部 `Write Only` 与 `Run CFD` 控制写出与计算。
+中央 `BF Incompressible Recipe` 接收 `BF Model`，设定运动黏度 `_nu_` 为 `0.001`、最大迭代步 `_end_time_` 为 `2500`、写盘间隔 `interval_` 为 `250`、保留目录数 `keep_` 为 `2`。最大迭代步 `2500` 为稳态求解留足上限以保证残差达标后自然停机，写盘间隔 `250` 在兼顾过程核查与磁盘开销的同时保留检查点，`keep_ = 2`（对应 `purgeWrite 2`）将保留目录限制为最新两帧以节约磁盘空间。`time_step_` 与 `turbulence_` 保持留空，按稳态 SIMPLE 算法与层流模式求解。底部 `Write Only` 与 `Run CFD` 分别接入 `_write_` 与 `run_`，实现算例写盘与求解分离，其中 `run_` 取 `False`（或 `0`）为待机、`True`（或 `1`）为交互式监控控制台运行、`2` 为静默后台运行。
 
 ### 收敛历程与圆柱绕流对比
 
@@ -168,9 +168,9 @@ ParaView 无头渲染 `Surface With Edges` 平行投影视图如下，四块梯�
 > [!NOTE]
 > 规则网格尺寸恰好整除方柱边长，落入 $x \in [0.15, 0.25]\text{ m}$ 与 $y \in [0.15, 0.25]\text{ m}$ 实体内部的单元数恰好为 `100`，较 [稳态圆柱绕流](Case-Benchmark-01-Cylinder-Steady.md) 多出 20 个角区单元。后置提取阶段保持数组索引对齐并将内部 100 个单元置空，剩余 `8,920` 个有效流体单元进入可视化。
 
-`case_dir` 与 `probe_cloud` 接入 `BF Probe Series`，`Run Post` 切为 `True` 提取结果列表 `results`。随后经 `List Item` 与滑块 `Frame` 选定收敛帧，送入 `BF Load Probe Result` 的 `_probe_result` 端口。
+`case_dir` 与 `probe_cloud` 接入 `BF Probe Series`，其 `run_` 端口支持 `False`/`0`（待机）、`True`/`1`（交互式控制台提取）与 `2`（静默后台提取）。`Run Post` 切为 `True` 后提取结果列表 `results`，经 `List Item` 与滑块 `Frame` 选定收敛帧送入 `BF Load Probe Result` 的 `_probe_result` 端口。
 
-值列表 `Field` 提供 `U`、`p` 与 `omegaZ` 选项，面板 `1` 接入 `color_mode_` 启用连续着色。`LB Color Range` 索引 `0` 经 `LB Legend Parameters` 连入 `legend_par_`，最终由 `LB Preview VisualizationSet` 呈现于视口。
+值列表 `Field` 提供 `U`、`p` 与 `omegaZ` 选项，面板 `1` 接入 `color_mode_`。`color_mode_` 支持 `0`（单元常色）、`1`（连续平滑）、`2`（格心点着色）与 `3`（邻域平滑）四种着色模式，本案选 `1` 以平滑呈现剪切层与尾迹梯度同时避免额外邻域平滑削弱尖角极值。`LB Color Range` 索引 `0`（Ladybug Tools 内置默认彩虹色带）经 `LB Legend Parameters` 连入 `legend_par_`，最终由 `LB Preview VisualizationSet` 呈现于视口。
 
 ## 6. 流场切片解读
 

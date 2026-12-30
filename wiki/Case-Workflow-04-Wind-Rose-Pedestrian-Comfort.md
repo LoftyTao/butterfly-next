@@ -36,9 +36,11 @@ $$u^\ast = \frac{\kappa U_{\text{ref}}}{\ln\left(\frac{Z_{\text{ref}} + z_0}{z_0
 
 $$\gamma_i(\theta_m) = \frac{|\mathbf{u}_i(\theta_m)|}{U_{\text{ref}}}$$
 
-评估年度风舒适度时，先通过 60 m 混合层高度对数律将气象站风速 $U _ {\text{met}}(t)$ 换算至本场地参考风速 $U _ {\text{site}}(t)$。气象站取 $z _ {0,\text{met}} = 0.03\text{ m}$ 与 $z _ {\text{met}} = 10\text{ m}$，本场地取 $z_0 = 0.1\text{ m}$ 与 $Z _ {\text{ref}} = 10\text{ m}$。
+评估年度风舒适度时，先通过 `60 m` 混合层高度（城市边界层气象转换常用参考高度，假定该高度处近地粗糙度差异已充分混合）与标准开阔草地气象站粗糙长度 $z _ {0,\text{met}} = 0.03\text{ m}$、观测高度 $z _ {\text{met}} = 10\text{ m}$，将气象站风速 $U _ {\text{met}}(t)$ 经对数风廓线换算至本场地粗糙度 $z_0 = 0.1\text{ m}$ 与参考高度 $Z _ {\text{ref}} = 10\text{ m}$ 下的场地风速 $U _ {\text{site}}(t)$。
 
-随后按最邻近模拟扇区 $\theta _ {m(t)}$ 重构全年 8,760 小时行人风速 $U_i(t) = \gamma_i(\theta _ {m(t)}) U _ {\text{site}}(t)$，统计超过各阈值的年超限概率 $P(U_i > U _ {\text{th}})$。
+$$U_{\text{site}} = U_{\text{met}} \frac{\ln(60/z_{0,\text{met}})}{\ln(z_{\text{met}}/z_{0,\text{met}})} \frac{\ln(Z_{\text{ref}}/z_0)}{\ln(60/z_0)}$$
+
+代入上述参数后，由开阔气象站换算至城郊场地的风速折减因子约为 `0.942`。随后按最邻近模拟扇区 $\theta _ {m(t)}$ 重构全年 8,760 小时行人风速 $U_i(t) = \gamma_i(\theta _ {m(t)}) U _ {\text{site}}(t)$，统计超过各阈值的年超限概率 $P(U_i > U _ {\text{th}})$。
 
 Lawson LDDC 2001 标准以 5% 年超限概率划分五档等级。`Sitting` 要求 $P(U > 4\text{ m/s}) < 5$%，`Standing` 要求 $P(U > 6\text{ m/s}) < 5$%，`Strolling` 要求 $P(U > 8\text{ m/s}) < 5$%。
 
@@ -58,7 +60,7 @@ Lawson LDDC 2001 标准以 5% 年超限概率划分五档等级。`Sitting` 要�
 
 面板 `2` 与 `3` 分别连入 `_refine_min_` 与 `_refine_max_`，建筑表面执行 2 级至 3 级加密。布尔开关 `As Mesh` 设为 `True` 接入 `_as_mesh_`，每栋封闭体量保留为单一完整网格补丁。
 
-左下支路由 `BF Outdoor Wind Recipe` 集中管理基准风场与求解控制。面板 `5`、`10`、`0.1` 与 `240` 依次接入 `_wind_speed_`、`_ref_height_`、`_z0_` 与 `_end_time_`，同步输出 `recipe` 与 `solver_settings`。
+左下支路由 `BF Outdoor Wind Recipe` 集中管理基准风场与求解控制。面板 `5`、`10`、`0.1` 与 `240` 依次接入 `_wind_speed_`、`_ref_height_`、`_z0_` 与 `_end_time_`，同步输出 `recipe` 与 `solver_settings`。单风向迭代上限取 `EndTime = 240` 步是在八风向批量教学演示总耗时与收敛精度之间作出的平衡取舍，使绝大多数风向在可控时间内稳定收敛。
 
 > [!NOTE]
 > `BF Outdoor Wind Recipe` 其余端口维持默认，启用 Realizable $k\text{-}\varepsilon$ 模型、大气粗糙壁面函数与 `potentialFoam` 初始化，采用 OpenFOAM Foundation v13 字典格式。
@@ -133,7 +135,7 @@ Lawson LDDC 2001 标准以 5% 年超限概率划分五档等级。`Sitting` 要�
 
 右上方 `BF Validate Model` 接收 `BF Wind Rose.model` 与开启的开关 `Validate`，执行几何与补丁标识检查、CFD 就绪性检查、闭合性诊断与模式校验，返回 `valid = True` 且无错误或警告。
 
-右下方 `BF Run OpenFOAM` 接收同一份模型，由默认关闭的 `Write` 与 `Run Study` 分别控制 `_write` 与 `run_`。启用后求解器执行单次共享建网与八组每风向 240 步稳态迭代，并按风向缓存状态索引以支持断点续算。八个风向的终态残差、连续性误差及行人高度水平风速统计见下表。
+右下方 `BF Run OpenFOAM` 接收同一份模型，由默认关闭的 `Write` 与 `Run Study` 分别控制 `_write` 与 `run_`。其中 `run_` 端口支持三态控制，`0` 或 `False` 仅写出算例文件而不求解，`1` 或 `True` 启动带实时残差监控的交互式终端窗口，`2` 表示无窗口静默后台执行（尤适合多风向批量求解）。启用后求解器执行单次共享建网与八组每风向 240 步稳态迭代，并按风向缓存状态索引以支持断点续算。八个风向的终态残差、连续性误差及行人高度水平风速统计见下表。
 
 | 来流风向 | 复用共享网格 | 终态残差 $U_x$ | 终态残差 $p$ | 全局连续性误差 | 均值 $U _ {xy}$ | 峰值 $U _ {xy}$ | 最大放大系数 |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -146,7 +148,7 @@ Lawson LDDC 2001 标准以 5% 年超限概率划分五档等级。`Sitting` 要�
 | `270°` 西 | 是 | `3.35e-07` | `2.70e-05` | `1.49e-10` | `1.47 m/s` | `3.21 m/s` | `0.648` |
 | `315°` 西北 | 是 | `4.27e-06` | `5.88e-04` | `1.68e-09` | `1.89 m/s` | `3.61 m/s` | `0.722` |
 
-八个风向终态全局连续性误差位于 $10^{-11}$ 至 $10^{-9}$ 量级。除首个 $0^\circ$ 风向新建网格外，其余七个风向均标记 `mesh_reused = True`。四个正交方位 $0^\circ$、 $90^\circ$、 $180^\circ$ 与 $270^\circ$ 的水平风速峰值在 `3.21 m/s` 至 `3.61 m/s` 之间。
+八个风向终态全局连续性误差位于 $10^{-11}$ 至 $10^{-9}$ 量级。除首个 $0^\circ$ 风向新建网格外，其余七个风向均标记 `mesh_reused = True`。需要指出的是，表中 `45°` 东北风的终态压力残差为 `1.14e-02`，明显高于其余七个风向的 `1.29e-05` 至 `6.14e-04` 区间；其物理原因在于斜向东北来流掠过错列排布的东楼与北楼转角后，在建筑角区与狭管入口诱发较强的非稳态分离旋涡与压力脉动，在稳态框架及 `EndTime = 240` 截断步内尚未完全衰减，实际工程评估中建议针对斜向强分离风向适当延长迭代步数直至压力残差进一步收敛。四个正交方位 $0^\circ$、 $90^\circ$、 $180^\circ$ 与 $270^\circ$ 的水平风速峰值在 `3.21 m/s` 至 `3.61 m/s` 之间。
 
 四个斜向方位 $45^\circ$、 $135^\circ$、 $225^\circ$ 与 $315^\circ$ 均出现更高的转角与通道风速。其中 $135^\circ$ 东南风峰值最高为 `3.90 m/s`，合风速为 `3.93 m/s`，放大系数达 `0.785`，约为无建筑背景理论风速 `3.00 m/s` 的 1.30 倍。
 
@@ -164,7 +166,7 @@ Lawson LDDC 2001 标准以 5% 年超限概率划分五档等级。`Sitting` 要�
 
 右侧 `BF Load Probe Result` 读取 `result_json`。值列表 `Field` 接入 `_field_`，在 `Uxy`、`U`、`VAF` 与 `p` 间切换。值列表 `Direction` 接入 `direction_`，可在 `0°` 至 `315°` 单风向与 `max`、`mean`、`min`、`max_direction` 间切换。
 
-面板 `0.23` 接入 `vector_scale_` 叠加风速矢量。下方 `LB Color Range` 接收索引 `1` 选用 `Nuanced` 色带，经 `LB Legend Parameters` 接入 `legend_par_`，默认开启的 `shared_scale_` 统一 `0.00` 至 `3.90 m/s` 色标上下界。
+面板 `0.23` 接入 `vector_scale_` 叠加风速矢量，将 `3.90 m/s` 峰值风速对应的箭头显示长度控制在约 `0.9 m`，与 `1.0 m` 探针网格间距协调且避免狭管加速区箭头重叠。该组件的 `color_mode_` 端口支持 `0` 单元常色、`1` 连续平滑、`2` 格心点连续插值与 `3` 邻域平滑滤波四种着色模式，本算例采用 `1`。下方 `LB Color Range` 接收索引 `1` 选用 `Nuanced` 连续色带（区别于索引 `0` 的 `Original` 色带），经 `LB Legend Parameters` 接入 `legend_par_`，默认开启的 `shared_scale_` 统一 `0.00` 至 `3.90 m/s` 色标上下界。
 
 ### 单风向流态与八风向包络分布
 

@@ -18,7 +18,7 @@
 
 街谷核心区挂载三个多孔固体域与一个树冠域。背风墙 `leeward` 位于 $x \in [59.91, 60.0]\text{ m}$，迎风墙 `windward` 位于 $x \in [70.0, 70.09]\text{ m}$。
 
-两墙均为 `0.09 m` 厚 `10` 层 `Hamstad5Brick`， $\rho = 1{,}600\text{ kg/m}^3$、 $c_p = 1{,}000\text{ J/(kg}\cdot\text{K)}$、 $\lambda_1 = 0.682\text{ W/(m}\cdot\text{K)}$。外表面反照率 `0.4`、发射率 `0.9`，内表面经 $h _ {\text{in}} = 0.405\text{ W/(m}^2\cdot\text{K)}$ 连至 $T _ {\text{in}} = 20.0\text{ °C}$ 室内空气，合 `293.15 K`。
+两墙均为 `0.09 m` 厚 `10` 层 `Hamstad5Brick`， $\rho = 1{,}600\text{ kg/m}^3$、 $c_p = 1{,}000\text{ J/(kg}\cdot\text{K)}$、 $\lambda_1 = 0.682\text{ W/(m}\cdot\text{K)}$。外表面反照率 `0.4`、发射率 `0.9`，内表面经 $h _ {\text{in}} = 0.405\text{ W/(m}^2\cdot\text{K)}$ 连至 $T _ {\text{in}} = 20.0\text{ °C}$ 室内空气，合 `293.15 K`。该换热系数显著低于常规室内对流值，原因在于固体网格仅显式建出 `0.09 m` 外叶砖层，将未显式建出的内保温热阻一并等效折合进 `h_in`，对应总内侧热阻 $R = 1/0.405 \approx 2.47\text{ m}^2\cdot\text{K/W}$。
 
 路面固体域 `street` 占据 $x \in [60.0, 70.0]\text{ m}$、 $y \in [100.0, 150.0]\text{ m}$、 $z \in [-2.0, 0.0]\text{ m}$。
 
@@ -50,11 +50,13 @@ $$r_a = C\sqrt{\frac{l}{|\mathbf{u}|}}, \qquad r_s = r_{s,\min}\thinspace f_1(R_
 
 $$E_{\text{veg}} = H(R_g)\thinspace\frac{n_{\text{evap}}\thinspace\text{LAD}\thinspace\rho_a\thinspace(q_{\text{sat}}(T_l) - w)}{r_a + r_s}, \qquad Q_{\text{lat}} = \lambda E_{\text{veg}}, \qquad Q_{\text{sen}} = \frac{2\rho_a c_{p,a}\thinspace\text{LAD}\thinspace(T_l - T)}{r_a}$$
 
-式中默认 $C_d = 0.2$、 $C = 131.035\text{ s}^{1/2}/\text{m}$、特征叶宽 $l = 0.1\text{ m}$、最小气孔阻力 $r _ {s,\min} = 150\text{ s/m}$、 $n _ {\text{evap}} = 1$、潜热 $\lambda = 2.5 \times 10^6\text{ J/kg}$。
+式中默认 $C_d = 0.2$、 $C = 131.035\text{ s}^{1/2}/\text{m}$、特征叶宽 $l = 0.1\text{ m}$、最小气孔阻力 $r _ {s,\min} = 150\text{ s/m}$、 $n _ {\text{evap}} = 1$、潜热 $\lambda = 2.5 \times 10^6\text{ J/kg}$。其中经验常数 `131.035` 源自平板层流叶表边界层传热传质理论（Schuepp，1993；Manickathan 等，2018），乔木最小气孔阻力取 `150 s/m` 低于草地的 `200 s/m`，反映水分充足且强日照下阔叶乔木叶片具备更高的最大气孔导度。
+
+气孔调节函数 $f_1(R_g)$ 与 $f_2(\text{VPD})$ 沿用 Jarvis 乘性气孔阻力模型框架（Jarvis，1976；Manickathan 等，2018）。在 `simplifiedVegetation` 实现中，光照调节项采用双指数饱和形式 $f_1(R_g) = 7.119 e^{-0.05004 R_g} + 0.6174 e^{0.0006336 R_g}$，随太阳短波辐射 $R_g$ 增大由夜间关闭高阻态（$R_g = 0$ 时约 `7.74`）迅速衰减至白昼气孔全开饱和区；水汽压差抑制项采用幂律递增形式 $f_2(\text{VPD}) = 0.4372(\max(\text{VPD}, 0) + 1)^{0.204}$（饱和水汽压差 $\text{VPD}$ 单位 $\text{Pa}$），随空气干燥度升高而增大阻力以抑制过度蒸腾。
 
 阶跃因子 $H(R_g)$ 对应昼夜生理开关。夜间 $R_g = 0$ 时气孔闭合使 $E _ {\text{veg}} = 0$，白昼获得短波辐照时气孔开放并产生潜热冷却。
 
-三个多孔固体域以毛细压力 $p_c$ 与固体温度 $T_s$ 为主变量，在初始步 `6 s`、上限 `_max_step_ = 30 s` 的自适应子步下求解，并在 `air_to_street`、`air_to_leeward` 与 `air_to_windward` 界面满足对流、辐射与导热能量平衡。
+三个多孔固体域以毛细压力 $p_c$ 与固体温度 $T_s$ 为主变量，初始温度设为 $T _ {s,0} = 300.0\text{ K}$（`26.85 °C`），初始毛细压力设为 $p _ {c,0} = -1.0 \times 10^7\text{ Pa}$（按 Kelvin 方程 $\text{RH} = \exp\left(\frac{p_c}{\rho_l R_v T}\right)$ 换算对应约 `93%` 孔隙初始相对湿度），在初始步 `6 s`、上限 `_max_step_ = 30 s` 的自适应子步下求解，并在 `air_to_street`、`air_to_leeward` 与 `air_to_windward` 界面满足对流、辐射与导热能量平衡。
 
 $$\frac{\partial w_s}{\partial p_c}\frac{\partial p_c}{\partial t} = \nabla \cdot \left(K_{\text{rel}}\nabla p_c\right), \qquad \left(\rho_s c_{p,s} + c_{p,l} w_s\right)\frac{\partial T_s}{\partial t} = \nabla \cdot \left(\lambda_s \nabla T_s\right) + S_{\text{phase}}$$
 
@@ -75,7 +77,7 @@ $$\frac{\partial w_s}{\partial p_c}\frac{\partial p_c}{\partial t} = \nabla \cdo
 
 `Room HAM Set` 经 `objs` 输出更新后的房间，同时经 `ham_set` 输出 `HAMSet` 对象，供下游 `BF UMCF Properties.ham_set_` 自动派生 `street` 双层地基。
 
-下方泳道用两枚 `Construct Point` 定义角点 `(0, 0, 0)` 与 `(230, 250, 60)`，连同尺度 `5.0` 接入名为 `Air Domain Mesh` 的 `BF BlockMesh Settings`。最右侧 `BF Model` 接收拍平后的房间列表与 `block_mesh`，设定 `_study_type_ = umcf` 与 `_name_ = 04_streetCanyon_CFDHAM_veg`。
+下方泳道用两枚 `Construct Point` 定义角点 `(0, 0, 0)` 与 `(230, 250, 60)`，连同尺度 `5.0` 接入名为 `Air Domain Mesh` 的 `BF BlockMesh Settings`。最右侧 `BF Model` 接收拍平后的房间列表与 `block_mesh`，设定 `_study_type_ = umcf` 与 `_name_ = 04_streetCanyon_CFDHAM_veg`。在 `bfUrbanHAM` 街谷教程模式下，`BF BlockMesh Settings` 仅传递空气计算域外包络坐标，网格写出器直接采用面向街谷分块的预设 `nx/ny/nz` 与壁面渐变比（如 `0.12`、`8.0` 及双向 `2.5` 与 `0.4`，用于向建筑壁面与地面逐级加密至近壁小尺度首层），传入的 `_cell_size_ = 5.0` 会被预设参数覆盖，调节网格疏密须通过 `BF UMCF Properties` 上的 `fine_grid_` 开关在标准与加密两套预设间切换。
 
 ### 2.1 三维构型与纵剖拓扑对照
 
@@ -113,7 +115,7 @@ $$\frac{\partial w_s}{\partial p_c}\frac{\partial p_c}{\partial t} = \nabla \cdo
 
 下方设 `_solver_ = bfUrbanHAM`、`_hours_ = 1`、`_max_step_ = 30` 与 `Fine Grid = False`。
 
-总装模型接入 `BF Run UMCF._model`，由 `Write Case` 与 `Run UMCF` 开关门控写出与启动，向 `run_` 传入 `2` 时进入静默批处理模式。右侧 `BF Check Mesh` 接收 `case_dir`，设 `region_ = air` 独立核查空气网格质量。
+总装模型接入 `BF Run UMCF._model`，由 `Write Case` 与 `Run UMCF` 开关门控写出与启动。其中 `run_` 需配合 `_write = True` 使用并支持三态控制，传入 `0` 或 `False` 仅写盘不求解，传入 `1` 或 `True` 写盘并启动带实时残差监控窗口的求解进程，传入 `2` 则写盘并在静默后台批处理模式运行。右侧 `BF Check Mesh` 接收 `case_dir`，设 `region_ = air` 独立核查空气网格质量。
 
 ### 4.1 多区域网格与树冠嵌入特征
 
@@ -148,7 +150,7 @@ $$\frac{\partial w_s}{\partial p_c}\frac{\partial p_c}{\partial t} = \nabla \cdo
 
 空气域中，`topoSet` 选取中心落于 `[64, 66] × [120, 130] × [4, 8] m` 的 `16` 个单元组成 `trees` 单元区，`setFields` 赋值为 `LAD = 1.0 m²/m³`。`splitMeshRegions` 将该 `16` 个单元从 `62,032` 个空气单元中剥离，得到 `62,016` 单元的 `vegetation` 辐射网格与 `40` 个 `air_to_vegetation` 包络面。
 
-- `calcLAI -region air` 在 `1.48 s` 内完成双向插值，参数为 `minCellSizeFactor = 10`、`minCellL = 5.773 m`。工具追踪 `25` 个整点太阳方向，在 `16` 个白昼方向上检测到树冠截光，`vegLocalCoarseCf = 200`，写出 `constant/vegetation/kcLAIboundary` 与 `constant/air/divqrsw`。正午 `12:00` 与 `13:00` 时，`289` 个粗化面中有 `37` 个面产生部分衰减，另 `63` 个为建筑完全阴影面。单面最大光学厚度 $k_c\thinspace\text{LAI}$ 达 `2.397`，最低透射率 `9.1%`，削减率 `90.9%`。`13:00` 时 `16` 个树冠单元体积短波吸收散度均值 `-58.74 W/m³`，峰值 `-94.93 W/m³`。下午 `15:00` 斜射穿过对角长路径时，峰值 $k_c\thinspace\text{LAI}$ 增至 `2.838`，削减率 `94.1%`。
+- `calcLAI -region air` 在 `1.48 s` 内完成双向插值，参数为 `minCellSizeFactor = 10`、`minCellL = 5.773 m`。其中 `minCellSizeFactor` 控制光线积分辅助笛卡尔网格步长相对流场最小单元等效边长 $V _ {\min}^{1/3}$ 的缩放倍率（本案最小单元体积 `0.1924 m³`，对应 $0.1924^{1/3} \times 10 \approx 5.773\text{ m}$），兼顾积分精度与内存开销；`vegLocalCoarseCf = 200` 对应由 `viewFactorsDict` 各受照补丁聚合上限决定的植被局部受照辐射粗化面数量，用于向壁面投影遮荫光学厚度。工具追踪 `25` 个整点太阳方向，在 `16` 个白昼方向上检测到树冠截光，写出 `constant/vegetation/kcLAIboundary` 与 `constant/air/divqrsw`。正午 `12:00` 与 `13:00` 时，`289` 个粗化面中有 `37` 个面产生部分衰减，另 `63` 个为建筑完全阴影面。单面最大光学厚度 $k_c\thinspace\text{LAI}$ 达 `2.397`，最低透射率 `9.1%`，削减率 `90.9%`。`13:00` 时 `16` 个树冠单元体积短波吸收散度均值 `-58.74 W/m³`，峰值 `-94.93 W/m³`。下午 `15:00` 斜射穿过对角长路径时，峰值 $k_c\thinspace\text{LAI}$ 增至 `2.838`，削减率 `94.1%`。
 - `viewFactorsGen -region vegetation` 基于 `289` 个粗化面生成长波视角因子矩阵 `F`，文件大小 `116.6 KB`，以及 `skyViewCoeff`。
 - `solarRayTracingGen -region vegetation` 针对 `6` 个实体与树冠补丁的 `220` 个粗化面生成 `sunViewCoeff` 与 `solarLoadFineFaces`。
 
@@ -183,7 +185,7 @@ $$\frac{\partial w_s}{\partial p_c}\frac{\partial p_c}{\partial t} = \nabla \cdo
 
 后者接收 `case_dir`、`region_ = air` 与 `Run Probe` 开关，调用 `foamPostProcess -region air` 批量提取全部时刻。建筑内 `200` 点按原索引置空，其余 `1,550` 点对齐输出。
 
-`List Item` 经 `Hour Index` 滑块选帧，范围 `0` 至 `23`，送入 `BF Load Probe Result`。配合下拉列表 `Field`、`color_mode_ = 1` 及 `LB Color Range` 索引 `0` 与 `LB Legend Parameters`，最终在 `LB Preview VisualizationSet` 完成渲染。
+`List Item` 经 `Hour Index` 滑块选帧，范围 `0` 至 `23`，送入 `BF Load Probe Result`。配合下拉列表 `Field`、`color_mode_ = 1`（`color_mode_` 共支持 `0` 单元常色、`1` 连续平滑、`2` 格心点与 `3` 邻域平滑四种模式）及 `LB Color Range` 索引 `0` 与 `LB Legend Parameters`，最终在 `LB Preview VisualizationSet` 完成渲染。
 
 ## 6. 树冠阻力、昼夜辐射反转与蒸散传质
 

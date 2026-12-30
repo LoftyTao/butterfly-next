@@ -38,7 +38,7 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 ### 辐射负荷与草地蒸腾源项
 
-本算例在 `canyon_grass`、`bldg_upwind` 与 `bldg_downwind` 三个表面补丁施加太阳短波辐射负荷 $I _ {\text{solar}} = 600.0\text{ W/m}^2$。`solarLoadMapModel` 在每个补丁邻接的近壁流体单元内注入热功率 $Q _ {\text{sol},f} = I _ {\text{solar}} A_f$，其中 $A_f$ 为补丁面元面积。
+本算例在 `canyon_grass`、`bldg_upwind` 与 `bldg_downwind` 三个表面补丁施加太阳短波辐射负荷 $I _ {\text{solar}} = 600.0\text{ W/m}^2$，该数值代表夏季中午前后晴朗天气下水平地面的典型短波辐照度背景。`solarLoadMapModel` 在每个补丁邻接的近壁流体单元内注入热功率 $Q _ {\text{sol},f} = I _ {\text{solar}} A_f$，其中 $A_f$ 为补丁面元面积。
 
 在 `canyon_grass` 补丁上，正值短波负荷 $I _ {\text{solar}} > 0$ 会激活 `simpleGrass` 蒸腾模型。模型依据草高 $h _ {\text{grass}} = 0.1\text{ m}$ 与近壁局部风速 $|\mathbf{u} _ c|$ 计算空气动力学阻力 $r_a$，再结合气孔阻力 $r_s = 200\text{ s/m}$、叶面积指数 $\text{LAI} = 2.0$ 与土壤含水率 $\theta _ {\text{soil}} = 0.5$ 求得传质系数 $h _ {cm}$。由饱和水汽压 $p _ {v,\text{sat}}(T_c)$ 与当地水汽分压 $p_v(w_c)$ 逐面元计算蒸腾水汽源项 $\dot{m} _ {v,f}$ 及潜热冷却汇项 $Q _ {\text{lat},f}$。
 
@@ -46,11 +46,11 @@ $$r_a = 131.035\sqrt{\frac{\max(h_{\text{grass}},\thinspace 0.01)}{|\mathbf{u}_c
 
 $$\dot{m}_{v,f} = 0.5\thinspace\theta_{\text{soil}}\thinspace\text{LAI}\thinspace h_{cm}\max\left(p_{v,\text{sat}}(T_c) - p_v,\thinspace 0\right) A_f, \qquad Q_{\text{lat},f} = -\lambda \dot{m}_{v,f}$$
 
-式中参考参数取 $p = 101{,}325\text{ Pa}$、 $\rho_a = 1.225\text{ kg/m}^3$、干空气气体常数 $R_a = 287.042\text{ J/(kg}\cdot\text{K)}$、水汽气体常数 $R_v = 461.524\text{ J/(kg}\cdot\text{K)}$、汽化潜热 $\lambda = 2.5 \times 10^6\text{ J/kg}$。草地表面同时承受 `600.0 W/m²` 短波加热与蒸腾潜热吸收，其净微气候效应由局地风速、水汽压差与壁面辐射受热共同决定。
+上式中的经验常数 `131.035` 具有量纲 $\text{s}^{1/2}/\text{m}$，源自叶片与低矮冠层层流边界层传质关联式。蒸散公式前沿系数 `0.5` 代表有效蒸发面积与单面气孔通量的经验折减因子，气孔阻力 $r_s = 200\text{ s/m}$ 为夏季典型城市草地的参考取值。参考热物性取 $p = 101{,}325\text{ Pa}$、 $\rho_a = 1.225\text{ kg/m}^3$、干空气气体常数 $R_a = 287.042\text{ J/(kg}\cdot\text{K)}$、水汽气体常数 $R_v = 461.524\text{ J/(kg}\cdot\text{K)}$、汽化潜热 $\lambda = 2.5 \times 10^6\text{ J/kg}$。草地表面同时承受 `600.0 W/m²` 短波加热与蒸腾潜热吸收，其净微气候效应由局地风速、水汽压差与壁面辐射受热共同决定。
 
 ### 室外热舒适计算模型
 
-后处理阶段采用 Bröde 等（2012）的六阶多项式模型计算室外空间 UTCI。相对湿度 $\text{RH}$ 由比湿 $w$ 与空气温度 $T_a$ 经 WMO 饱和水汽压公式换算得到。距地 `1.5 m` 行人高度风速 $v _ {\text{ped}}$ 按系数 `1.5` 折算为 `10 m` 参考高度风速 $v _ {10} = \max(0.5,\thinspace 1.5\thinspace v _ {\text{ped}})$。平均辐射温度取夏季晴日强辐射背景值 $\text{MRT} = 45.0\text{ °C}$。
+后处理阶段采用 Bröde 等（2012）的六阶多项式模型计算室外空间 UTCI。相对湿度 $\text{RH}$ 由比湿 $w$ 与空气温度 $T_a$ 经 WMO 饱和水汽压公式换算得到。距地 `1.5 m` 行人高度风速 $v _ {\text{ped}}$ 依据中性大气对数风廓线关系 $\ln((10 + z_0)/z_0) / \ln((1.5 + z_0)/z_0)$ 折算至 `10 m` 参考高度，对应开阔草地 $z_0 \approx 0.03\text{ m}$ 时理论比值约为 `1.48`，与本案入口粗糙长度一致，故画布采用默认系数 `1.5` 并写出 $v _ {10} = \max(0.5,\thinspace 1.5\thinspace v _ {\text{ped}})$，其中 `0.5 m/s` 下限为 Bröde 等（2012）回归多项式的有效风速下界。平均辐射温度 $\text{MRT} = 45.0\text{ °C}$ 是用于演示室外热舒适评估的人为设定夏季晴日辐射背景值，并非耦合辐射求解所得结果；如需耦合太阳辐射光线追踪计算 `MRT`，可参阅 [室外 UMCF 与 Honeybee Radiance 耦合](Case-Workflow-03-Outdoor-UMCF-HB-Radiance.md)。
 
 ## 2. 几何边界与大气边界层设置
 
@@ -110,9 +110,9 @@ $$\dot{m}_{v,f} = 0.5\thinspace\theta_{\text{soil}}\thinspace\text{LAI}\thinspac
 
 面板 `Solar [W/m2]` 将短波通量 `_solar_flux_` 设为 `600.0`，对应 `constant/solarLoadProperties` 的 `metadata` 映射模式。两条支路输出经原生 `Merge` 合并后接入 `BF UMCF Properties` 的 `features_` 端口。
 
-在 `BF UMCF Properties` 上，`_model` 接入基础模型。面板 `Init w [kg/kg]` 与 `Ref T [C]` 分别填入 `0.0085` 和 `30.0`，面板 `End Iter` 将稳态最大迭代步数 `_end_time_` 设为 `60`。
+在 `BF UMCF Properties` 上，`_model` 接入基础模型。面板 `Init w [kg/kg]` 与 `Ref T [C]` 分别填入 `0.0085` 和 `30.0`，面板 `End Iter` 将稳态最大迭代步数 `_end_time_` 设为 `60`。该步数上限是为缩短教学示例运行时间而设定的默认演示值，实际工程计算应调大迭代步数直至各方程残差收敛至 `1e-4` 量级。
 
-组件返回独立模型副本，自动配置 `urbanMicroclimate` 单区域求解器、标准 $k\text{-}\varepsilon$ 粗糙壁面湍流模型与 `heRhoThermo` 热物性。稳态欠松弛因子设定为 `p_rgh = 0.3`，`U`、`h`、`w`、`k` 与 `epsilon` 均为 `0.5`。
+组件返回独立模型副本，自动配置 `urbanMicroclimate` 单区域求解器、标准 $k\text{-}\varepsilon$ 粗糙壁面湍流模型与 `heRhoThermo` 热物性。稳态欠松弛因子设定为 `p_rgh = 0.3`，`U`、`h`、`w`、`k` 与 `epsilon` 均为 `0.5`。压差场施加更强的欠松弛可有效抑制速度与压力耦合震荡，其余输运量取 `0.5` 则能在强太阳辐射与浮力源项耦合下兼顾迭代稳定性与推进速率。
 
 ## 4. 模型检核、网格质量与稳态求解
 
@@ -122,7 +122,7 @@ $$\dot{m}_{v,f} = 0.5\thinspace\theta_{\text{soil}}\thinspace\text{LAI}\thinspac
 
 ![模型校验、UMCF 求解启动与网格纵剖面检核 Grasshopper 局部画布](assets/umcf-01-streetcanyon-grass/gh_snippet_04_validate_and_run_umcf.png)
 
-上游 `UMCF Model` 分流至三条并行支路。第一支路接入 `BF Visualize by BC` 在 Rhino 视口按边界类型着色检查九个补丁。第二支路接入 `BF Validate Model` 并在 `Validate = True` 下核查几何闭合性与边界完整性。第三支路接入 `BF Run UMCF` 的 `_model` 端口，布尔开关 `Run study` 同步控制 `_write` 与 `run_` 端口。
+上游 `UMCF Model` 分流至三条并行支路。第一支路接入 `BF Visualize by BC` 在 Rhino 视口按边界类型着色检查九个补丁。第二支路接入 `BF Validate Model` 并在 `Validate = True` 下核查几何闭合性与边界完整性。第三支路接入 `BF Run UMCF` 的 `_model` 端口，布尔开关 `Run study` 同步控制 `_write` 与 `run_` 端口。其中 `run_` 支持三态控制，`0` 或 `False` 表示仅写出算例文件而不求解，`1` 或 `True` 表示弹出交互式终端监控窗口并支持运行期按键干预，`2` 表示静默后台执行以便参数化批处理。
 
 将 `Run study` 设为 `True` 后，`BF Run UMCF` 顺序执行 `blockMesh`、`surfaceFeatures`、`snappyHexMesh -overwrite` 与 `foamRun -solver urbanMicroclimate` 的 `60` 步定常计算。
 
@@ -199,11 +199,11 @@ $$\dot{m}_{v,f} = 0.5\thinspace\theta_{\text{soil}}\thinspace\text{LAI}\thinspac
 
 输出的 `probe_cloud` 与 `BF Run UMCF` 的 `solution` 句柄汇入 `BF Run PostProcess`，由 `Run study` 触发后置采样并写出 `result_json`。
 
-采样结果随后进入 `BF Load Probe Result`，值列表 `Field` 用于切换 `U`、`Uxy`、`T_C`、`T`、`w` 与 `p_rgh`。面板 `Arrows = 0.33` 连入 `vector_scale_` 端口控制水平风矢量箭头缩放比例。
+采样结果随后进入 `BF Load Probe Result`，值列表 `Field` 用于切换 `U`、`Uxy`、`T_C`、`T`、`w` 与 `p_rgh`。面板 `Arrows = 0.33` 连入 `vector_scale_` 端口控制水平风矢量箭头缩放比例。该组件的 `color_mode_` 端口支持四种显示模式，分别为 `0` 单元常色、`1` 连续平滑、`2` 保留格心值的连续插值与 `3` 邻域平滑滤波，本算例采用 `1` 以消除规则网格块状锯齿。
 
 ### 共享色标与热舒适图层
 
-下排链路中，值列表 `Colors` 选中索引 `1` 的 `Nuanced` 色带，经 `LB Color Range` 与 `LB Legend Parameters` 生成统一色标。`BF Spatial UTCI` 接收 `BF Load Probe Result.result`，面板 `MRT [C]` 将 `_mrt_c_` 设为 `45.0`，风速折算系数保持默认 `1.5`，逐点计算相对湿度 `RH` 与空间 `UTCI`。
+下排链路中，值列表 `Colors` 选中索引 `1` 对应的 `Nuanced` 连续色带（区别于索引 `0` 的经典 `Original` 色带），经 `LB Color Range` 与 `LB Legend Parameters` 生成统一色标。`BF Spatial UTCI` 接收 `BF Load Probe Result.result`，面板 `MRT [C]` 将 `_mrt_c_` 设为 `45.0`，风速折算系数保持默认 `1.5`，逐点计算相对湿度 `RH` 与空间 `UTCI`。
 
 原生 `Stream Filter` 标签为 `Layer`，在值列表 `Show` 控制下切换通道 `0` 的 `Sampled field` 与通道 `1` 的 `UTCI / RH`。所选图层与建筑上下文几何一同接入 `LB Preview VisualizationSet`，并结合 `LB Legend 2D Parameters` 与下拉列表 `Metric` 输出视口图像。
 
@@ -264,7 +264,7 @@ $$\dot{m}_{v,f} = 0.5\thinspace\theta_{\text{soil}}\thinspace\text{LAI}\thinspac
 按 UTCI 热应激十级分类统计，全部 `910` 个有效流体点中有 `32` 点占 `3.5%` 处于 `Moderate Heat Stress`，`860` 点占 `94.5%` 处于 `Strong Heat Stress`，`18` 点占 `2.0%` 处于 `Very Strong Heat Stress`。另有 `520` 个建筑内部占位点标记为 `OutOfDomain`。
 
 > [!NOTE]
-> 本算例的计算参数按交互式稳态设定配置，采用 `CellSize = 4.0 m`、`_cells_between_ = 2` 与 `End Iter = 60` 步。第 `60` 步时 $U_z$ 与 $p _ {\text{rgh}}$ 的初始残差仍位于 `1.18e-02` 至 `2.96e-02` 量级。物理模型对三块表面施加均匀 `600.0 W/m²` 短波辐射热源，后处理阶段采用空间均匀的 `MRT = 45.0 °C`，未计入建筑相互遮挡带来的阴影反差以及土壤内部蓄热吸湿响应。相关拓展物理建模可分别参阅 [街谷树冠阻力与蒸散](Case-UMCF-02-StreetCanyon-Vegetation.md)、[室外 UMCF 与 Honeybee Radiance 耦合](Case-Workflow-03-Outdoor-UMCF-HB-Radiance.md) 以及 [街谷土壤 HAM 与草地](Case-UMCF-Tutorial-03-StreetCanyon-CFDHAM-Grass.md)。
+> 本算例的计算参数按教学演示耗时配置，采用 `CellSize = 4.0 m`、`_cells_between_ = 2` 与默认演示步数 `End Iter = 60` 步。第 `60` 步时 $U_z$ 与 $p _ {\text{rgh}}$ 的初始残差仍位于 `1.18e-02` 至 `2.96e-02` 量级，工程应用应将迭代上限调大至各场残差降至 `1e-4` 量级。物理模型对三块表面施加均匀 `600.0 W/m²` 短波辐射热源，后处理阶段采用人为设定的空间均匀背景值 `MRT = 45.0 °C`，未计入建筑相互遮挡带来的阴影反差以及土壤内部蓄热吸湿响应。相关拓展物理建模可分别参阅 [街谷树冠阻力与蒸散](Case-UMCF-02-StreetCanyon-Vegetation.md)、[室外 UMCF 与 Honeybee Radiance 耦合](Case-Workflow-03-Outdoor-UMCF-HB-Radiance.md) 以及 [街谷土壤 HAM 与草地](Case-UMCF-Tutorial-03-StreetCanyon-CFDHAM-Grass.md)。
 
 ## 参考文献
 

@@ -14,13 +14,13 @@
 
 包围盒中部设置壁厚 $0.20\text{ m}$ 的实体房间壳体 `wall`。其外轮廓为 $[-0.20, 3.70] \times [-0.20, 3.70] \times [0.0, 3.20]\text{ m}$，室内净空腔为 $[0.0, 3.50] \times [0.0, 3.50] \times [0.20, 3.00]\text{ m}$，名义室内容积为 $34.30\text{ m}^3$。南墙开设净宽 $1.40\text{ m}$、净高 $1.20\text{ m}$ 的矩形窗洞，范围为 $x \in [1.20, 2.60]\text{ m}$ 与 $z \in [1.10, 2.30]\text{ m}$，开口面积为 $1.68\text{ m}^2$。
 
-窗洞内侧布置厚 $0.08\text{ m}$ 的平开窗扇 `window`。初始包络为 $[1.28, 2.52] \times [0.10, 0.18] \times [1.18, 2.22]\text{ m}$，四周保留 $0.08\text{ m}$ 间隙以免贴体网格畸变。窗扇绕西侧铰链轴 $(1.28, 0.14, 1.18)$ 沿 $+Z$ 轴向室内旋转开启 $36^\circ$。厚墙壳体与窗扇表面均维持 $T _ {\text{wall}} = 22.0\thinspace^\circ\text{C}$ 即 $295.15\text{ K}$ 等温无滑移边界，红外发射率为 $0.98$。
+窗洞内侧布置厚 $0.08\text{ m}$ 的平开窗扇 `window`。初始包络为 $[1.28, 2.52] \times [0.10, 0.18] \times [1.18, 2.22]\text{ m}$，四周保留 $0.08\text{ m}$ 间隙以免贴体网格畸变。窗扇绕西侧铰链轴 $(1.28, 0.14, 1.18)$ 沿 $+Z$ 轴向室内旋转开启 $36^\circ$，该中等开启度沿用上游 `RWTH-E3D/carbonfly` 示例并呼应 Wang et al. (2017) 的平开窗研究，兼顾有效换气截面积与窗扇导流遮挡效应。厚墙壳体与窗扇表面均维持 $T _ {\text{wall}} = 22.0\thinspace^\circ\text{C}$ 即 $295.15\text{ K}$ 等温无滑移边界，P1 辐射表面发射率与介质吸收率均取 Carbonfly 默认简化参数 $0.98$（用于室内灰体表面热辐射耦合近似，并不代表干燥洁净空气的真实红外吸收系数）。
 
 ### 人体边界与初始条件
 
 室内距南窗 $2.20\text{ m}$ 处放置坐姿 LOD0 呼吸人体 `occupant_1`。足底基点为 $(2.0, 2.2, 0.25)\text{ m}$，高出地板 $z = 0.20\text{ m}$ 处 $0.05\text{ m}$。肩宽为 $0.34\text{ m}$，胸厚为 $0.17\text{ m}$，总高为 $1.08\text{ m}$，头顶至口中心距为 $0.17\text{ m}$。朝向角为 $180^\circ$，面朝 $-Y$ 方向正对南窗。
 
-体表温度维持 $34.7\thinspace^\circ\text{C}$ 即 $307.85\text{ K}$。重体力基准口面积放大 `10` 倍后为 $0.0025\text{ m}^2$。分钟通气量保持 $7.2\text{ L/min}$ 即 $1.2 \times 10^{-4}\text{ m}^3/\text{s}$，对应质量守恒呼气速度 $0.048\text{ m/s}$。呼气温度为 $36.0\thinspace^\circ\text{C}$，二氧化碳浓度为 $46,000\text{ ppm}$。扣除厚墙 $14.036\text{ m}^3$、窗扇 $0.1032\text{ m}^3$ 与人体 $0.0624\text{ m}^3$ 后，理论流体总容积为 $720.7984\text{ m}^3$，其中室内有效流体容积为 $34.1344\text{ m}^3$。
+体表温度维持 $34.7\thinspace^\circ\text{C}$ 即 $307.85\text{ K}$。人体组件选用 `heavy` 活动等级以取得较大的未缩放基准口面积 $2.5 \times 10^{-4}\text{ m}^2$（放大 `10` 倍后达 $0.0025\text{ m}^2$，便于体网格稳定解析口腔射流），同时将分钟通气量显式覆写为静息典型值 $7.2\text{ L/min}$ 即 $1.2 \times 10^{-4}\text{ m}^3/\text{s}$，对应名义质量守恒呼气速度 $0.048\text{ m/s}$；下游热舒适评估另按办公静坐代谢率 `met = 1.2` 独立设定。呼气温度为 $36.0\thinspace^\circ\text{C}$，二氧化碳浓度为 $46,000\text{ ppm}$。扣除厚墙 $14.036\text{ m}^3$、窗扇 $0.1032\text{ m}^3$ 与人体 $0.0624\text{ m}^3$ 后，理论流体总容积为 $720.7984\text{ m}^3$，其中室内有效流体容积为 $34.1344\text{ m}^3$。
 
 初始时刻 $t = 0\text{ s}$ 全域空气静止。初始温度为 $T_0 = 26.85\thinspace^\circ\text{C}$ 即 $300.0\text{ K}$，初始二氧化碳浓度为 $C_0 = 1000\text{ ppm}$。结合建筑高度 $H_b = 3.2\text{ m}$、来流风速 $0.1\text{ m/s}$ 与初始温差 $\Delta T = 14.85\text{ K}$，理查森数估算如下。
 
@@ -28,7 +28,7 @@ $$\text{Ri} = \frac{g \beta \Delta T H_b}{U_{\text{in}}^2} \approx \frac{9.81 \t
 
 ### 瞬态多组分控制方程
 
-计算域处于强浮力主导的混合自然通风区。OpenFOAM Foundation v13 的 `multicomponentFluid` 求解器联立求解可压缩连续性、RNG $k\text{-}\varepsilon$ 雷诺平均动量、总焓能量、P1 辐射与二元理想气体组分输运方程。
+计算域处于强浮力主导的混合自然通风区。OpenFOAM Foundation v13 的 `multicomponentFluid` 求解器在 Carbonfly 默认参考绝对压力 $p _ {\text{ref}} = 100{,}000\text{ Pa}$（以 $1\text{ bar}$ 为工程基准，区别于海平面标准大气压 $101{,}325\text{ Pa}$）下联立求解可压缩连续性、RNG $k\text{-}\varepsilon$ 雷诺平均动量、总焓能量、P1 辐射与二元理想气体组分输运方程。
 
 $$\frac{\partial \rho}{\partial t} + \nabla \cdot (\rho \mathbf{u}) = 0$$
 
@@ -60,15 +60,15 @@ $$C_{\text{ppm}} = \frac{Y_{\text{CO}_2} / M_{\text{CO}_2}}{Y_{\text{CO}_2} / M_
 
 ![36 度平开窗扇、房间局部加密盒与 LOD0 人体 Grasshopper 局部画布](assets/carbonfly-03c-nat-vent-boundingbox/gh_snippet_02_casement_and_manikin.png)
 
-上方泳道构造可调角度平开窗扇。`Domain Box` 生成未开启窗扇 `Casement Leaf` `[1.28, 2.52]×[0.10, 0.18]×[1.18, 2.22]`。滑块 `Casement Angle (deg)` 默认 `36`，范围 `5` 至 `90` 度，经 `Multiplication` 乘以弧度系数 `0.01745329`。
+上方泳道构造可调角度平开窗扇。`Domain Box` 生成未开启窗扇 `Casement Leaf` `[1.28, 2.52]×[0.10, 0.18]×[1.18, 2.22]`。滑块 `Casement Angle (deg)` 默认 `36`（沿用上游示例中等开启角以兼顾进排风通量与窗扇导流遮挡），范围 `5` 至 `90` 度，经 `Multiplication` 乘以角度转弧度换算因子 `0.01745329`（即 $\pi / 180$）。
 
 配合铰链点 `1.28, 0.14, 1.18` 与 `Unit Z` 轴送入 `Rotate 3D`，输出向内敞开 $36^\circ$ 的 `Open Casement`。窗扇接入名为 `window` 的 `BF Face`，复用 `Room Wall 22C` 边界，表面加密为 `2` 至 `3` 级，且保持 `Single Patch = True`。
 
-中部泳道使用 `Domain Box` 建立覆盖房间与窗口近场的局部加密盒 `Room Refine Box`，范围为 `[-0.6, 4.2]×[-1.6, 4.2]×[0.0, 3.8]`。几何接入 `BF Refinement Region`，`_name_` 设为 `room_zone`，`_level` 设为 `1`。该加密区将外围 $0.40\text{ m}$ 背景单元细分至 $0.20\text{ m}$。
+中部泳道使用 `Domain Box` 建立覆盖房间与窗口近场的局部加密盒 `Room Refine Box`，范围为 `[-0.6, 4.2]×[-1.6, 4.2]×[0.0, 3.8]`。该盒向外包络厚墙体、南侧窗外迎风近场及窗顶热羽流过渡区（$y$ 向窗外延展至 $-1.6\text{ m}$、$z$ 向高出屋顶至 $3.8\text{ m}$），保证室内外穿窗交换流场具备均匀过渡分辨率。几何接入 `BF Refinement Region`，`_name_` 设为 `room_zone`，`_level` 设为 `1`。该加密区将外围 $0.40\text{ m}$ 背景单元细分至 $0.20\text{ m}$。
 
 下方泳道通过 `BF Carbonfly Manikin` 生成坐姿呼吸人体。`Construct Point` 给定基点 `(2.0, 2.2, 0.25)`，面板依次传入 `_name_ = occupant_1`、`_width_ = 0.34`、`_height_ = 1.08`、`_stv_height_ = 0.17`、`_activity_ = heavy`、`_breath_rate_ = 7.2` 与 `_mouth_scale_ = 10.0`。
 
-其余参数为 `_angle_ = 180.0`、`_body_temp_c_ = 34.7`、`_exhale_temp_c_ = 36.0`、`_exhale_co2_ = 46000`、`_transient_ = False` 与 `_weight_kg_ = 60.0`。右侧六通道 `Merge` 汇集全部几何，共输出 `18` 个独立边界补丁。
+其余参数为 `_angle_ = 180.0`、`_body_temp_c_ = 34.7`、`_exhale_temp_c_ = 36.0`、`_exhale_co2_ = 46000`、`_transient_ = False` 与 `_weight_kg_ = 60.0`。需要指出的是，`BF Carbonfly Manikin` 默认在嘴部属性中写入了呼吸频率 `breathing_freq_bpm = 15.0`；尽管画布上 `_transient_` 设为 `False`，下游启用 `transient` 瞬态求解模式时，写出器仍会依据该频率元数据自动将 `occupant_1_mouth` 写出为频率 $0.25\text{ Hz}$（周期 $4.0\text{ s}$）的原生 `flowRateInletVelocity` 正弦呼吸入口及 `inletOutlet` 标量边界，这与第 4 节末帧 $t = 599.96\text{ s}$ 接近吸气过零点时测得的微弱吸气质量通量 `+3.16e-05 kg/s` 一致。右侧六通道 `Merge` 汇集全部几何，共输出 `18` 个独立边界补丁。
 
 > [!NOTE]
 > `BF Carbonfly Manikin` 生成的九块体表壁面默认赋予 `2` 至 `3` 级加密，总面积为 `1.2147 m²`，与 Du Bois 体表面积 `1.2199 m²` 接近。口部补丁 `occupant_1_mouth` 自动赋予 `4` 至 `5` 级加密以防止贴体网格吞并。
@@ -89,7 +89,7 @@ $$C_{\text{ppm}} = \frac{Y_{\text{CO}_2} / M_{\text{CO}_2}}{Y_{\text{CO}_2} / M_
 
 由于计算域显式包含室外包围盒，第二阶段改用 `BF BlockMesh Settings` 精确匹配外盒边界。`Box Min` 设为 `-1.75, -7.0, 0.0`，`Box Max` 设为 `5.25, 7.0, 7.5`，`_cell_size_` 面板设为 `0.40`，构建 `18 × 35 × 19` 的初始六面体网格。
 
-`block_mesh` 接入 `BF SnappyHexMesh Settings`。流体保留点 `Inside Point` 置于室内 `(0.6, 2.1, 1.5)` 并经窗洞连通室外空气域，一次保留室内外全部流体单元并剔除固体体积。`_n_procs_` 设为 `4`。
+`block_mesh` 接入 `BF SnappyHexMesh Settings`。流体保留点 `Inside Point` 置于西侧开阔室内空气域 `(0.6, 2.1, 1.5)`（远离人体与厚墙体），并经开启的窗洞连通室外空气域，一次保留室内外全部流体单元并剔除固体体积。`_n_procs_` 设为 `4`。
 
 `BF Model` 在展平的 `faces_` 端口汇入全部 `18` 个补丁，在 `mesh_settings_` 端口接入贴体设置，在 `refinements_` 端口接入 `Room Zone Refine` 一级加密盒。`_study_type_` 设为 `indoor`，`_name_` 设为 `03c_simple_nat_vent_human_lod0_boundingbox`。模型向下连入 `BF Visualize by BC`，向右连入 `BF Carbonfly Properties`。
 
@@ -146,9 +146,9 @@ ParaView 平行投影无头渲染以 `Surface With Edges` 模式导出两张剖�
 
 ### 瞬态推进与通量平衡
 
-第三阶段由 `BF Carbonfly Properties` 驱动四个管控组件。`BF Validate Model` 默认开启 `Validate = True` 检查边界与属性。`BF Run Carbonfly` 在依次将 `Write Case` 与 `Run Solver` 置为 `True` 后执行建网、分区与求解。右侧 `BF Check Mesh` 与 `BF Load Mesh` 读取 `case_dir` 核查网格并载入 `wall`、`window` 与 `occupant_1_mouth` 等补丁。
+第三阶段由 `BF Carbonfly Properties` 驱动四个管控组件。`BF Validate Model` 默认开启 `Validate = True` 检查边界与属性。`BF Run Carbonfly` 的 `run_` 端口支持三态控制，`0` 或 `False` 仅待机写盘，`1` 或 `True` 启动带实时残差监控的交互式 TUI 窗口，`2` 执行无窗口静默后台求解。依次将 `Write Case` 与 `Run Solver` 置为 `True`（或向 `run_` 传入 `2`）后执行建网、分区与求解。右侧 `BF Check Mesh` 与 `BF Load Mesh` 读取 `case_dir` 核查网格并载入 `wall`、`window` 与 `occupant_1_mouth` 等补丁。
 
-瞬态求解采用隐式 PIMPLE 算法，每步含两轮外迭代与两轮压力修正，压力方程采用容限 $10^{-6}$ 的 GAMG 求解器。计算经 `1,798` 个自适应时间步推进至末帧 $t = 599.96\text{ s}$。墙钟耗时 `1,404.2 s`，CPU 耗时 `1,398.3 s`。时间步长位于 `0.060 s` 至 `0.400 s` 之间，末步步长为 `0.299 s`。受口部五级细密单元尺度影响，全局峰值库朗数为 `9.54`，末步最大库朗数为 `8.46`，末步全域平均库朗数为 `0.417`。
+瞬态求解采用隐式欧拉时间离散与 PIMPLE 算法，每步含两轮外迭代与两轮压力修正，压力方程采用容限 $10^{-6}$ 的 GAMG 求解器。`BF Carbonfly Properties` 默认写出 `maxCo = 1.0` 与 `maxDeltaT = 0.2 s`，但在本算例 `76,218` 单元室内外耦合域与 `600 s` 长时程计算中，口部五级细密单元（边长约 `0.0125 m`）与窗扇加速区若严格受限于 `maxCo = 1.0` 会将步长压低至数毫秒并大幅拉长耗时；因此在隐式 PIMPLE 稳定框架下，本算例运行期在 `system/controlDict` 中放宽了 `maxCo` 上限（允许局部细密单元峰值库朗数处于约 `8` 至 `10` 区间）并将 `maxDeltaT` 调高至 `0.40 s`。计算经 `1,798` 个自适应时间步推进至末帧 $t = 599.96\text{ s}$。墙钟耗时 `1,404.2 s`，CPU 耗时 `1,398.3 s`。时间步长位于 `0.060 s` 至 `0.400 s` 之间，末步步长为 `0.299 s`。受口部五级细密单元与窗洞近场加速影响，全局峰值库朗数为 `9.54`，末步最大库朗数为 `8.46`，而末步全域平均库朗数保持在 `0.417` 的较低水平。
 
 末步各方程初始残差分别为 $U_x = 2.40 \times 10^{-3}$、 $U_y = 1.05 \times 10^{-3}$、 $U_z = 1.44 \times 10^{-3}$、 $\text{CO} _ 2 = 4.18 \times 10^{-4}$、 $h = 7.09 \times 10^{-4}$、 $G = 3.06 \times 10^{-4}$、 $k = 1.53 \times 10^{-4}$ 与 $\varepsilon = 1.10 \times 10^{-4}$。连续性全局误差为 $-2.46 \times 10^{-10}$，累计误差为 $1.07 \times 10^{-4}$。
 
@@ -180,15 +180,15 @@ ParaView 平行投影无头渲染以 `Surface With Edges` 模式导出两张剖�
 
 ![跨室内外垂直切片时序采样、七国 IAQ 与 Gagge 热舒适及 Ladybug 预览 Grasshopper 局部画布](assets/carbonfly-03c-nat-vent-boundingbox/gh_snippet_05_post_iaq_preview.png)
 
-后处理与求解阶段解耦，修改切片坐标、切换时间帧或变更标准均无须重算。上半泳道中，滑块 `Slice X (m)` 默认 `2.0`，范围 `0.2` 至 `3.3`，与面板 `-3.0` 和 `0.0` 组成原点 `(2.0, -3.0, 0.0)`。原点驱动 `YZ Plane` 与 `Rectangle` 生成 `0 To 7.5` 乘 `0 To 4.0` 的跨界切片框。该框同时横跨迎风室外区 $y \in [-3.0, -0.2]\text{ m}$、室内区 $y \in [0.0, 3.5]\text{ m}$ 以及北侧背风与屋顶上方区。
+后处理与求解阶段解耦，修改切片坐标、切换时间帧或变更标准均无须重算。上半泳道中，滑块 `Slice X (m)` 默认 `2.0`（穿过窗洞与人体中轴），范围 `0.2` 至 `3.3`，与面板 `-3.0` 和 `0.0` 组成原点 `(2.0, -3.0, 0.0)`。原点驱动 `YZ Plane` 与 `Rectangle` 生成 `0 To 7.5` 乘 `0 To 4.0` 的跨界切片框，覆盖 $y \in [-3.0, 4.5]\text{ m}$ 与 $z \in [0.0, 4.0]\text{ m}$，以便在同一剖面完整捕捉南侧室外迎风近场（$y \in [-3.0, -0.2]\text{ m}$）、窗洞双向置换区、室内全纵深（$y \in [0.0, 3.5]\text{ m}$）以及北侧背风与屋顶上方尾流区。
 
-曲面经 `Boundary Surfaces` 与 `Mesh Surface` 剖分为 `U = 30`、`V = 16` 共 `480` 个单元，边长 `0.25 m`。网格送入 `BF Post Probe Grid`，设 `_name_` 为 `cf_slice`，`_fields_` 为 `CO2`、`T` 与 `U`。
+曲面经 `Boundary Surfaces` 与 `Mesh Surface` 剖分为 `U = 30`、`V = 16` 共 `480` 个单元，边长 `0.25 m`（与 `room_zone` 一级体网格 `0.20 m` 尺度匹配，兼顾室内外穿堂流场解析度与 60 帧批量采样速度）。网格送入 `BF Post Probe Grid`，设 `_name_` 为 `cf_slice`，`_fields_` 为 `CO2`、`T` 与 `U`。
 
 探针网格与 `solution` 接入 `BF Probe Series`，开启 `Run Post` 输出全部时刻序列。落入固体内部的 `57` 个中心点按原索引置空，包括厚墙与楼板内 `49` 点、平开窗扇内 `4` 点及人体内 `4` 点。其余 `423` 个有效流体点包含室内 `146` 点、迎风区 `176` 点与背风及屋顶上方 `101` 点。通过 `List Item` 与 `Frame Index` 滑块可定位至末帧 $t = 599.96\text{ s}$。
 
-下半泳道将选定帧并行分流。`BF Load Probe Result` 在 `CO2`、`T_C` 与 `U` 间切换并设 `color_mode_ = 1`。`BF Carbonfly IAQ Comfort` 设 `co2_unit_ = mass_fraction` 与 `_outdoor_co2_ = 400`，依据值列表 `IAQ Standard` 切换七套标准。
+下半泳道将选定帧并行分流。`BF Load Probe Result` 在 `CO2`、`T_C` 与 `U` 间切换并设 `color_mode_ = 1`（该端口枚举为 `0` 单元常色、`1` 连续平滑插值、`2` 格心点保留、`3` 邻域平滑显示）。`BF Carbonfly IAQ Comfort` 设 `co2_unit_ = mass_fraction` 与 `_outdoor_co2_ = 400`，依据值列表 `IAQ Standard` 切换七套标准。
 
-热舒适同时调用纯 Python Gagge 双节点模型，参数为 `_rh_ = 50.0`、`_met_ = 1.2`、`_clo_ = 0.5` 与 `_position_ = sitting`。共享的 `LB Color Range` 索引 `0` 与 `LB Legend Parameters` 统一色带。最右侧 `Stream Filter`、`IAQ / Comfort Metric` 与 `LB Preview VisualizationSet` 控制图层切换。
+热舒适同时调用纯 Python Gagge 双节点模型，参数为 `_rh_ = 50.0`、`_met_ = 1.2`、`_clo_ = 0.5` 与 `_position_ = sitting`。共享的 `LB Color Range` 索引 `0`（Ladybug 默认 `Original` 蓝绿黄红渐变色带）与 `LB Legend Parameters` 统一色带。最右侧 `Stream Filter`、`IAQ / Comfort Metric` 与 `LB Preview VisualizationSet` 控制图层切换。
 
 ## 6. 末帧跨室内外流场解读与空气品质
 
@@ -239,7 +239,7 @@ ParaView 平行投影无头渲染以 `Surface With Edges` 模式导出两张剖�
 室内核心活动区气温为 `19.0` 至 `21.2 °C`，平均 `SET` 为 `17.99 °C`，平均 `PMV` 为 `-0.67`，第 95 百分位 `SET` 为 `20.23 °C`。紧贴窗台下方及窗扇边缘的冷流下沉区受 `13` 至 `15 °C` 低温与 `0.30` 至 `0.45 m/s` 局地气流叠加影响，局部 `SET` 降至 `9.49 °C`，`PMV` 为 `-1.94`，皮肤温度为 `27.98 °C`。
 
 > [!NOTE]
-> 本算例的计算假设如下。计算采用单一 `76,218` 单元 `snappyHexMesh` 网格且未添加壁面棱柱边界层，未开展网格与时间步独立性对比。初始场在包含室外包围盒在内的全域均赋为 `26.85 °C` 与 `1000 ppm`，使室外上空在 `0.1 m/s` 低风速下保留了暖分层气团。`BF Carbonfly IAQ Comfort` 默认以局部空气温度近似平均辐射温度。人体口部采用稳态连续呼气而非周期正弦呼吸。
+> 本算例的计算假设如下。计算采用单一 `76,218` 单元 `snappyHexMesh` 网格且未添加壁面棱柱边界层，未开展网格与时间步独立性对比。初始场在包含室外包围盒在内的全域均赋为 `26.85 °C` 与 `1000 ppm`，使室外上空在 `0.1 m/s` 低风速下保留了暖分层气团。`BF Carbonfly IAQ Comfort` 默认以局部空气温度近似平均辐射温度。画布上人体组件虽将 `_transient_` 设为 `False`，但在瞬态模式下写出器仍依据默认 `15.0 bpm` 呼吸频率自动启用了周期 `4.0 s` 的正弦呼吸边界，末帧 `599.96 s` 恰位于吸气尾段过零点附近。
 
 ## 参考文献
 

@@ -19,9 +19,9 @@
 
 $$\frac{\partial p}{\partial y} = 0, \qquad \nu \frac{d^2 u_x}{d y^2} = \frac{dp}{dx} = \text{const}$$
 
-在上下固壁 $y = 0$ 与 $y = H$ 施加无滑移条件 $u_x(0) = u_x(H) = 0$，沿 $y$ 方向两次积分并结合平均流速 $\bar{U} = \frac{1}{H}\int_0^H u_x(y)\thinspace dy = 0.2\text{ m/s}$，得到速度、峰值速度、压力梯度与通道总压降的解析表达式。
+在上下固壁 $y = 0$ 与 $y = H$ 施加无滑移条件 $u_x(0) = u_x(H) = 0$，沿 $y$ 方向两次积分可得对称抛物线 $u_x(y) = 4U_{\max}\frac{y}{H}\left(1 - \frac{y}{H}\right)$。结合截面平均流速定义 $\bar{U} = \frac{1}{H}\int_0^H u_x(y)\thinspace dy = \frac{2}{3}U_{\max} = 0.2\text{ m/s}$（即 $U_{\max} = 1.5\bar{U}$），展开得到速度、峰值速度、压力梯度与通道总压降的解析表达式。
 
-$$u_x(y) = 6\bar{U}\frac{y}{H}\left(1 - \frac{y}{H}\right) = \bar{U}\left(15.0\thinspace y - 37.5\thinspace y^2\right) = 3.0\thinspace y - 7.5\thinspace y^2$$
+$$u_x(y) = 6\bar{U}\frac{y}{H}\left(1 - \frac{y}{H}\right) = \bar{U}\left(0 + \frac{6}{H}y - \frac{6}{H^2}y^2\right) = \bar{U}\left(15.0\thinspace y - 37.5\thinspace y^2\right) = 3.0\thinspace y - 7.5\thinspace y^2$$
 
 $$U_{\max} = u_x\left(\frac{H}{2}\right) = \frac{3}{2}\bar{U} = 0.30\text{ m/s}$$
 
@@ -57,14 +57,14 @@ $$\omega_z(y) = \frac{\partial u_y}{\partial x} - \frac{\partial u_x}{\partial y
 
 三条并行 `BF Edge Boundary` 支路完成物理条件绑定。第一条将 `Wall Edges`、文本面板 `walls` 与默认无滑移 `BF Wall` 的 `bc` 输出绑定。第二条将 `Outlet`、面板 `outlet` 与零参考压 `BF Outlet` 绑定。
 
-第三条入口支路先构造抛物线剖面。面板 `0.2` 连入原生 `Unit X` 节点 `U_in` 的 `F` 端口，生成 `(0.2, 0, 0)` 接入 `BF Inlet` 的 `_velocity` 端口，等温工况下 `_temperature_c_` 留空。随后 `BF Inlet` 的 `bc` 输出连入 `BF Velocity Profile` 的 `_inlet` 端口，原生 `Unit Y` 节点 `Profile Axis` 连入 `_axis` 端口。
+第三条入口支路通过 `BF Velocity Profile` 将基准速度矢量与空间剖面多项式解耦，这样在同一通道高度 $H$ 下调节雷诺数或平均流速时无需重新计算多项式系数，在含障碍物绕流案例中基准速度矢量还可直接复用于升阻力归一化。面板 `0.2` 连入原生 `Unit X` 节点 `U_in` 的 `F` 端口，生成 `(0.2, 0, 0)` 接入 `BF Inlet` 的 `_velocity` 端口，等温工况下 `_temperature_c_` 留空。随后 `BF Inlet` 的 `bc` 输出连入 `BF Velocity Profile` 的 `_inlet` 端口，原生 `Unit Y` 节点 `Profile Axis` 连入 `_axis` 端口。
 
-多行面板 `Parabola Poly` 提供二次多项式无量纲系数 `0`、`15.0` 与 `-37.5`，分别对应 $0$、 $6/0.4$ 与 $-6/0.4^2$，接入 `_factors` 端口。
+多行面板 `Parabola Poly` 提供二次多项式的三个升幂系数 `0`、`15.0` 与 `-37.5`，分别对应 $c_0 = 0$、 $c_1 = 6/0.4$ 与 $c_2 = -6/0.4^2$，接入 `_factors` 端口。在米制坐标 $y$ 下，多项式求值结果 $f(y) = c_0 + c_1 y + c_2 y^2$ 是无量纲速度倍率，而三个升幂系数本身的量纲依次为 $1$、 $\text{m}^{-1}$ 与 $\text{m}^{-2}$。
 
 > [!NOTE]
-> `positions_` 与 `origin_` 保持留空，表示以 $y = 0$ 为原点启用解析多项式模式。若改变通道高度 `Height (m)`，`Parabola Poly` 中的一次项与二次项系数须按 $6/H$ 与 $-6/H^2$ 同步匹配，否则截面平均流速不再等于 `U_in`。
+> `positions_` 与 `origin_` 保持留空，表示以 $y = 0$ 为原点启用解析多项式模式并按升幂系数解析。若改变通道高度 `Height (m)`，`Parabola Poly` 中的一次项与二次项系数须按 $6/H$ 与 $-6/H^2$ 同步匹配，否则截面平均流速不再等于 `U_in`。
 
-写出算例时，`BF Velocity Profile` 自动将系数与 `0.2 m/s` 相乘生成抛物线入口，再经第三个 `BF Edge Boundary` 与 `Inlet` 绑定为 `inlet`。三条支路输出汇总至原生 `Merge` 得到 `Boundaries`。
+写出算例时，`BF Velocity Profile` 自动将三个升幂系数与 `(0.2, 0, 0)` 相乘，生成 OpenFOAM `fixedProfile`（`polynomial`）抛物线入口边界，再经第三个 `BF Edge Boundary` 与 `Inlet` 绑定为 `inlet`。三条支路输出汇总至原生 `Merge` 得到 `Boundaries`。
 
 ### 轴测几何与边界核查
 
@@ -89,7 +89,7 @@ $$\omega_z(y) = \frac{\partial u_y}{\partial x} - \frac{\partial u_x}{\partial y
 > [!NOTE]
 > 展向选用奇数 `41` 格使第 21 行单元中心恰好位于通道对称中线 $y = 0.20\text{ m}$ 上，无需插值即可直接对比理论峰值流速。
 
-`BF Extruded Mesh` 的 `_boundaries` 接收 `Boundaries`，`_cell_size` 接入回退尺寸 `0.05`，`_depth` 接入单层厚度 `0.01`。
+`BF Extruded Mesh` 的 `_boundaries` 接收 `Boundaries`，`_cell_size` 接入回退尺寸 `0.05`，`_depth` 接入单层厚度 `0.01`。`_cell_size` 是 `BF Extruded Mesh` 的必填兜底参数，用于为未被 `BF Edge Grading` 指定的拓扑带按最长边除以该尺寸向上取整自动分段。本算例单块矩形的流向与展向边均已由 `Stream Grade` 与 `Span Grade` 显式覆盖，因此 `0.05` 被完全覆盖而不改变单元数，仅在用户断开某条引导支路时作为回退尺度生效。
 
 组件生成 $110 \times 41 = 4,510$ 个六面体单元并自动设置前后 `empty` 面。最右侧 `BF Model` 接收 `faces` 与 `mesh_settings`，`_study_type_` 设为 `indoor`，`_name_` 设为 `04_plane_poiseuille`。
 
@@ -130,7 +130,7 @@ ParaView 无头渲染 `Surface With Edges` 平行投影视图如下，网格线�
 
 核心组件 `BF Incompressible Recipe` 接收上游 `BF Model`，运动黏度面板 `0.001` 接入 `_nu_`，滑块 `Iterations` 当前值 `800`、范围 50 至 2000，接入 `_end_time_`。
 
-`time_step_`、`interval_`、`keep_`、`turbulence_` 与 `forces_` 均留空，按稳态层流 SIMPLE 算法运行并保留终态结果。底部 `Write Only` 与 `Run CFD` 分别接入 `_write_` 与 `run_`，右侧 `Solver Report` 展示执行摘要。
+`time_step_`、`interval_`、`keep_`、`turbulence_` 与 `forces_` 均留空，按稳态层流 SIMPLE 算法运行并保留终态结果。底部 `Write Only` 与 `Run CFD` 分别接入 `_write_` 与 `run_`，支持写盘与求解分离（`_write_ = True` 且 `run_ = False` 时仅写出算例字典而不求解，`_write_ = False` 则同时阻断写盘与求解；`run_` 支持 `False`/`0` 待机、`True`/`1` 交互式监控控制台运行与 `2` 静默后台运行），右侧 `Solver Report` 展示执行摘要。
 
 `Run CFD` 切为 `True` 后执行 800 步迭代。初始残差由第 5 步的 $U_x = 5.67 \times 10^{-2}$、 $U_y = 1.81 \times 10^{-1}$ 与 $p = 5.78 \times 10^{-2}$ 下降。
 
@@ -167,13 +167,13 @@ ParaView 无头渲染 `Surface With Edges` 平行投影视图如下，网格线�
 
 后处理划分为上方采样提取与下方视口预览两条链条，修改显示字段、色带或探针密度均无需重算。
 
-上方链条中，面板 `0,0,0.005` 接入 `XY Plane` 原点 `O`，定位至展向中面 $z = 0.005\text{ m}$。经 `Rectangle` 范围 `0 To 4.0` 与 `0 To 0.4`、`Boundary Surfaces` 及 `Mesh Surface` 参数 `U = 80` 和 `V = 20`，生成 1,600 个 `0.05 m` 乘 `0.02 m` 规则单元。
+上方链条中，面板 `0,0,0.005` 接入 `XY Plane` 原点 `O`，定位至展向中面 $z = 0.005\text{ m}$。经 `Rectangle` 范围 `0 To 4.0` 与 `0 To 0.4`、`Boundary Surfaces` 及 `Mesh Surface` 参数 `U = 80` 和 `V = 20`，生成 1,600 个 `0.05 m` 乘 `0.02 m` 规则单元。通道全长 `4.0 m`、高 `0.4 m`（几何长高比 10 比 1），速度与涡量的主要梯度集中在展向 $y$，而沿流向 $x$ 仅存在平缓线性压降；选用 4 比 1 的 `U = 80` 与 `V = 20` 采样分段可在较窄高度方向分配更密的 `0.02 m` 物理间距以解析抛物线剖面，同时以轻量的 1,600 个探针点完整捕捉全段线性压降。
 
-网格接入 `BF Post Probe Grid` 的 `_geo` 端口，配合 `probe_grid` 与字段 `U`、`p`、`omegaZ` 生成 `probe_cloud`。`case_dir` 与 `probe_cloud` 接入 `BF Probe Series`，`Run Post` 切为 `True` 后输出 1,600 个有效探针结果 `results`。
+网格接入 `BF Post Probe Grid` 的 `_geo` 端口，配合 `probe_grid` 与字段 `U`、`p`、`omegaZ` 生成 `probe_cloud`。`case_dir` 与 `probe_cloud` 接入 `BF Probe Series`，其 `run_` 端口支持 `False`/`0`（待机）、`True`/`1`（交互式控制台提取）与 `2`（静默后台提取），`Run Post` 切为 `True` 后输出 1,600 个有效探针结果 `results`。
 
-下方链条中，`results` 接入 `List Item` 的 `L` 端口，滑块 `Frame` 默认取 `0` 并连入 `BF Load Probe Result` 的 `_probe_result` 端口。值列表 `Field` 提供 `U`、`p` 与 `omegaZ` 选项接入 `_field_`，面板 `1` 接入 `color_mode_`。
+下方链条中，`results` 接入 `List Item` 的 `L` 端口，滑块 `Frame` 默认取 `0` 并连入 `BF Load Probe Result` 的 `_probe_result` 端口。值列表 `Field` 提供 `U`、`p` 与 `omegaZ` 选项接入 `_field_`，面板 `1` 接入 `color_mode_`。`color_mode_` 提供 `0`（单元常色）、`1`（连续平滑）、`2`（格心点着色）与 `3`（邻域平滑）四种着色模式，本案选 `1` 以平滑展示连续速度、压力与线性涡量分布且不对原始值施加邻域滤波。
 
-`LB Color Range` 索引 `0` 经 `LB Legend Parameters` 连入 `legend_par_`，输出 `VisualizationSet` 至 `LB Preview VisualizationSet` 呈现于 Rhino 视口。
+`LB Color Range` 索引 `0`（Ladybug Tools 内置默认彩虹色带）经 `LB Legend Parameters` 连入 `legend_par_`，输出 `VisualizationSet` 至 `LB Preview VisualizationSet` 呈现于 Rhino 视口。
 
 ## 6. 流场切片解读
 

@@ -18,7 +18,7 @@
 
 空气计算域覆盖 $x \in [0, 230]\text{ m}$、 $y \in [0, 250]\text{ m}$、 $z \in [0, 60]\text{ m}$。上游发展段为 $5H = 50.0\text{ m}$，下游尾流段为 $15H = 150.0\text{ m}$。
 
-展向两侧净空各为 $10H = 100.0\text{ m}$，域顶高度为 $6H = 60.0\text{ m}$。建筑迎风投影面积为 `500.0 m²`，横截面积为 `15,000.0 m²`，截面阻塞率为 `3.33%`。
+展向两侧净空各为 $10H = 100.0\text{ m}$，域顶高度为 $6H = 60.0\text{ m}$。建筑迎风投影面积为 `500.0 m²`，横截面积为 `15,000.0 m²`，截面阻塞率为 `3.33%`。该值略高于 COST 732 常规建议的 `3%` 准则，系忠实沿用上游 `urbanMicroclimateFoam-tutorials` 中 `streetCanyon_CFD` 原始 `230 × 250 × 60 m` 计算域尺寸，以保证与官方算例及后续多区域耦合教程之间的横向对照一致性。
 
 ### 1.2 边界条件与逐时气象强迫
 
@@ -71,6 +71,8 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 下方支路用两枚 `Construct Point` 定义角点 `(0, 0, 0)` 与 `(230, 250, 60)`。连同步长面板 `5.0`，三者接入名为 `Air Domain Mesh` 的 `BF BlockMesh Settings`。输出 `block_mesh` 连至 `BF Model.mesh_settings_`，同时设置 `_study_type_ = umcf` 与 `_name_ = 01_streetCanyon_CFD`。
 
+在 `bfUrbanHAM` 街谷教程模式下，`BF BlockMesh Settings` 主要用于提供空气计算域的起止包围盒坐标。底层网格写出器直接采用面向街谷分块的预设单元数 `nx/ny/nz` 与壁面渐变比（例如上游来流向西建筑加密的 `0.12`、建筑屋顶与街谷内部的双向加密 `2.5` 与 `0.4` 以及下游尾流与高空拉伸的 `8.0`，用于向建筑壁面与地面逐级加密至近壁小尺度首层）。画布上向 `_cell_size_` 传入的 `5.0` 会被该预设分块参数覆盖，调节网格疏密须通过 `BF UMCF Properties` 上的 `fine_grid_` 开关在标准教学网格与加密网格两套预设之间切换。
+
 ### 2.1 三维构型与 28 块贴体共形拓扑
 
 当 `BF Model` 选用 `blockMesh` 后端且包含两栋平行街谷建筑时，`bfUrbanHAM` 写出器读取计算域与两栋 `BF Room` 的轴对齐包围盒坐标。写出器将 `230 m` 乘 `250 m` 乘 `60 m` 空间切分为 `5` 乘 `3` 乘 `2` 共 `30` 个正交笛卡尔子块。剔除西、东两栋建筑占据的 `2` 个实体子块后，形成 `28` 块贴体共形结构化六面体网格。
@@ -95,7 +97,7 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 右侧 `BF UMCF Properties` 汇总上游 `BF Model` 与 `BF UMCF Weather` 输出的 `weather` 对象。五项核心控件配置 `bfUrbanHAM` 的离散与推进参数，包括每小时内部稳态迭代上限 `Air Iterations`、求解后端 `_solver_`、总推进小时数 `Hours (1-24)`、最大固体时间步 `Solid Step (s)` 与网格档位开关 `Fine Grid`。
 
-其中 `_end_time_` 设为 `120`，范围 `10` 至 `1000`。`_solver_` 指定为 `bfUrbanHAM`，`_hours_` 默认 `1` 小时对应 `3600 s`。`_max_step_` 设为 `30` s，在纯空气域中保留记录以对齐耦合算例。
+其中 `_end_time_` 设为 `120`，范围 `10` 至 `1000`。`_solver_` 指定为 `bfUrbanHAM`，`_hours_` 默认 `1` 小时对应 `3600 s`。虽然本算例仅求解纯空气单区域，画布仍保留 `Solid Step (s) = 30` 接入 `_max_step_`，以维持与后续 `CFDHAM` 系列教程统一的耦合时间步接口，切换至多区域模式时无需改动属性总装接线。
 
 `fine_grid_` 默认设为 `False`，对应 `62,032` 单元快速网格。切换为 `True` 后启用 `nx = [30, 34, 34, 34, 29]`、`ny = [37, 52, 37]`、`nz = [34, 30]` 的百万级高密网格。
 
@@ -108,7 +110,7 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 ![BF Run UMCF 一键求解与 BF Check Mesh 空气域核查 Grasshopper 局部画布](assets/umcf-tutorial-01-streetcanyon-cfd/gh_snippet_03_run_umcf_and_checkmesh.png)
 
-上游 `UMCF Model` 接入 `BF Run UMCF` 的 `_model` 端口。布尔开关 `Write Case` 与 `Run UMCF` 分别控制 `_write` 与 `run_`，向 `run_` 传入整型 `2` 时可在静默后台模式运行。
+上游 `UMCF Model` 接入 `BF Run UMCF` 的 `_model` 端口。布尔开关 `Write Case` 与 `Run UMCF` 分别控制 `_write` 与 `run_`。其中 `run_` 需配合 `_write = True` 使用并支持三态控制，传入 `0` 或 `False` 仅写出 OpenFOAM 算例目录而不求解，传入 `1` 或 `True` 写盘并启动带实时残差监控窗口的求解进程，传入 `2` 则写盘并在静默后台执行（无终端窗口，适合参数化与批处理运行）。
 
 两者置为 `True` 后，组件依次执行 `blockMesh -region air`、`createPatch -region air -overwrite`、`hydrostatic air 100000 1.2 -9.81` 与 `bfUrbanHAM`。输出的 `case_dir` 接入右侧 `BF Check Mesh` 的 `_case_dir` 端口，配合 `region_ = air` 与 `Check Mesh` 开关单独核查空气域网格质量。
 
@@ -191,7 +193,7 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 原生 `List Item` 配合滑块 `Hour Index` 选帧，范围 `0` 至 `23`，单小时默认取 `0` 对应 `3600 s`。结果接入 `BF Load Probe Result`，下拉列表 `Field` 切换 `Velocity (U)`、`Air Temp (T)` 与 `Humidity (w)`。
 
-面板 `color_mode_ = 1` 开启连续插值着色。下方 `LB Color Range` 索引 `0` 与 `LB Legend Parameters` 接入 `legend_par_`，经 `LB Preview VisualizationSet` 在 Rhino 视口预览。
+面板 `color_mode_ = 1` 开启连续插值着色。`BF Load Probe Result` 的 `color_mode_` 共支持四种着色模式，其中 `0` 为单元常色（按采样网格单元逐格填色），`1` 为连续平滑（共享角点反距离加权插值），`2` 为格心点（保留格心原始采样值的三角扇插值），`3` 为邻域平滑（经邻域加权滤波后再做连续插值）。下方 `LB Color Range` 索引 `0` 与 `LB Legend Parameters` 接入 `legend_par_`，经 `LB Preview VisualizationSet` 在 Rhino 视口预览。
 
 ## 6. 街谷浮力混合对流流场与热湿分布
 

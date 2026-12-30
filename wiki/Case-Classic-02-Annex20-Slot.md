@@ -132,7 +132,7 @@ $$(\mathbf{u} \cdot \nabla)\mathbf{u} = -\nabla p + \nabla \cdot \left[(\nu + \n
 
 在 `BF Indoor Airflow Recipe` 中，`_buoyant_` 接入默认关闭的布尔开关 `Buoyant`，使求解器工作在等温不可压缩稳态模式并调用 `incompressibleFluid` SIMPLE 算法。
 
-滑块 `Iterations` 默认 `1000`，范围 `50` 至 `2000`，连入 `_end_time_` 设定最大迭代步数。`model_` 端口接收上游 `BF Model`，底部 `Write Only` 与 `Run CFD` 默认关闭。
+滑块 `Iterations` 默认 `1000`，范围 `50` 至 `2000`，连入 `_end_time_` 设定最大迭代步数。将默认上限设为 `1000` 步旨在兼顾计算耗时与射流剖面精度。尽管运动压力初始残差在该步数附近仍停留在 `9.76e-04` 量级而未触及 `1e-4` 提前停机阈值，但各速度分量与比耗散率残差均已降至 `1e-5` 量级、压力最终残差低至 `3.04e-05`，且贴顶主射流剖面与主回流涡形态均已充分稳定，无需继续耗费多余迭代步数。`model_` 端口接收上游 `BF Model`，底部 `Write Only` 与 `Run CFD` 默认关闭。
 
 ### 残差收敛与通量守恒
 
@@ -167,9 +167,9 @@ $$(\mathbf{u} \cdot \nabla)\mathbf{u} = -\nabla p + \nabla \cdot \left[(\nu + \n
 
 `BF Run PostProcess` 从 `BF Indoor Airflow Recipe` 的 `solution` 端口接收算例上下文并接入 `_case_dir`，从 `BF Post Probe Grid` 接收 `probe_cloud` 接入 `samplers_`。将 `Run Post` 布尔开关切为 `True` 后，组件提取第 1000 步切片数据并输出 `result_json`。
 
-`BF Load Probe Result` 的 `_probe_result` 接收 `result_json`。值列表 `Field` 提供 `U` 与 `p` 选项连入 `_field_` 端口。面板 `1` 接入 `color_mode_` 启用连续顶点插值平滑着色。
+`BF Load Probe Result` 的 `_probe_result` 接收 `result_json`。值列表 `Field` 提供 `U` 与 `p` 选项连入 `_field_` 端口。面板 `1` 接入 `color_mode_` 启用连续顶点插值平滑着色。该端口共提供四种显示模式，分别为 `0` 逐单元分块着色、`1` 共享顶点反距离加权连续着色、`2` 保留精确面心值的连续着色以及 `3` 邻域加权滤波平滑预览。
 
-色标支路由面板 `0` 驱动 `LB Color Range` 选用默认色带，经 `LB Legend Parameters` 输出 `leg_par` 接入 `legend_par_` 端口。`vis_set` 送入 `LB Preview VisualizationSet` 在 Rhino 视口渲染，全部 `2,700` 个面心探针有效率达 100%。
+色标支路由面板 `0` 驱动 `LB Color Range`，索引 `0` 对应 Ladybug Tools 默认原生彩虹色带（自深蓝经青黄过渡至深红），经 `LB Legend Parameters` 输出 `leg_par` 接入 `legend_par_` 端口。`vis_set` 送入 `LB Preview VisualizationSet` 在 Rhino 视口渲染，全部 `2,700` 个面心探针有效率达 100%。
 
 ## 6. 流场切片解读与 IEA Annex 20 定量对照
 

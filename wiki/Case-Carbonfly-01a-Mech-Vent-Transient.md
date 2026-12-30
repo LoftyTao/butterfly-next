@@ -14,11 +14,11 @@
 
 天花板平面 $z = 3.0\text{ m}$ 开设两处 $0.6\text{ m} \times 0.6\text{ m}$ 的方形风口，单口面积 $A = 0.36\text{ m}^2$。送风口位于 $x \in [1.5, 2.1]\text{ m}$、 $y \in [0.3, 0.9]\text{ m}$，垂直向下送出速度 $\mathbf{u} _ {\text{in}} = (0, 0, -0.5)\text{ m/s}$ 的室外新风。送风温度 $T _ {\text{in}} = 10.0\thinspace^\circ\text{C}$，即 $283.15\text{ K}$，二氧化碳体积分数为 $400\text{ ppm}$。回风口位于 $x \in [1.5, 2.1]\text{ m}$、 $y \in [1.8, 2.4]\text{ m}$，设为零表压自由排风。
 
-地板、四面侧墙与开洞天花板共六个外围壁面均为等温无滑移边界，壁温 $T _ {\text{wall}} = 22.0\thinspace^\circ\text{C}$，即 $295.15\text{ K}$。中央热体表面保持 $T _ {\text{body}} = 31.85\thinspace^\circ\text{C}$，即 $305.0\text{ K}$。全部壁面的红外发射率均为 $0.98$。初始时刻 $t = 0\text{ s}$ 全室空气静止，初始室温 $T_0 = 26.85\thinspace^\circ\text{C}$，即 $300.0\text{ K}$，初始二氧化碳浓度为 $C_0 = 1000\text{ ppm}$。
+地板、四面侧墙与开洞天花板共六个外围壁面均为等温无滑移边界，壁温 $T _ {\text{wall}} = 22.0\thinspace^\circ\text{C}$，即 $295.15\text{ K}$。中央热体表面保持 $T _ {\text{body}} = 31.85\thinspace^\circ\text{C}$，即 $305.0\text{ K}$。初始时刻 $t = 0\text{ s}$ 全室空气静止，初始室温 $T_0 = 26.85\thinspace^\circ\text{C}$，即 $300.0\text{ K}$，初始二氧化碳浓度为 $C_0 = 1000\text{ ppm}$。热体温度 $31.85\thinspace^\circ\text{C}$ 与初始室温 $26.85\thinspace^\circ\text{C}$ 均源自上游 `RWTH-E3D/carbonfly` 示例直接采用整开尔文数值 $305.0\text{ K}$ 与 $300.0\text{ K}$ 的基准设定。全部壁面的红外发射率均为 $0.98$。
 
 ### 1.2 多组分控制方程与稀释基准
 
-底层 OpenFOAM Foundation v13 `multicomponentFluid` 求解器将空气视为干空气与二氧化碳的二元理想气体混合物。计算在可压缩浮力框架下联立求解连续性方程、采用 RNG $k\text{-}\varepsilon$ 模型的雷诺平均动量方程、总焓能量方程、P1 辐射输运方程与二氧化碳组分质量分数 $Y _ {\text{CO} _ 2}$ 对流扩散方程。
+底层 OpenFOAM Foundation v13 `multicomponentFluid` 求解器将空气视为干空气与二氧化碳的二元理想气体混合物，热物性参考绝对压力采用 Carbonfly 默认值 $p _ {\text{ref}} = 100{,}000\text{ Pa}$（以 $1\text{ bar}$ 为工程基准，区别于海平面标准大气压 $101{,}325\text{ Pa}$）。计算在可压缩浮力框架下联立求解连续性方程、采用 RNG $k\text{-}\varepsilon$ 模型的雷诺平均动量方程、总焓能量方程、P1 辐射输运方程与二氧化碳组分质量分数 $Y _ {\text{CO} _ 2}$ 对流扩散方程。其中 P1 辐射模块沿用 Carbonfly 默认简化参数，将表面发射率与介质吸收率均设为 $0.98$，用于室内壁面灰体热交换近似并保障辐射方程数值耦合稳定，并不代表室温干燥洁净空气的真实红外吸收系数。
 
 $$\frac{\partial \rho}{\partial t} + \nabla \cdot (\rho \mathbf{u}) = 0$$
 
@@ -58,7 +58,7 @@ $$C_{\text{ideal}}(t) = C_{\text{sup}} + (C_0 - C_{\text{sup}}) e^{-n t} = 400 +
 
 第二条支路配置顶送风口。滑块 `U_in (m/s)` 取值 `-0.5`，接入原生 `Unit Z` 输出向下射流矢量 `(0, 0, -0.5)` 并连入 `BF HVAC Inlet` 的 `_velocity_` 端口。
 
-`_role_` 面板设为 `supply`，滑块 `Supply T (C)` 设为 `10.0`，`co2_ppm_` 面板设为 `400`，湍流强度与混合长度保持默认 `0.08` 与 `0.05 m`。生成的 `Supply BC` 接入 `BF Face`，`_name_` 设为 `inlet`，`_type_` 设为 `Inlet`，表面加密层级为 `2` 到 `3`。
+`_role_` 面板设为 `supply`，滑块 `Supply T (C)` 设为 `10.0`，`co2_ppm_` 面板设为 `400`，入口湍流强度 $I$ 与湍流混合长度 $l$ 保持 `BF HVAC Inlet` 默认值 `0.08` 与 `0.05 m`（表征室内小型送风风口的典型脉动水平与特征尺度）。底层通过 `turbulentIntensityKineticEnergyInlet` 与 `turbulentMixingLengthDissipationRateInlet` 按 $k = 1.5(UI)^2$ 与 $\varepsilon = C_\mu^{3/4} k^{3/2} / l$（$C_\mu = 0.09$）换算入口湍动能与耗散率。生成的 `Supply BC` 接入 `BF Face`，`_name_` 设为 `inlet`，`_type_` 设为 `Inlet`，表面加密层级为 `2` 到 `3`。
 
 第三条支路配置顶回风口。文本面板 `return` 接入 `BF HVAC Inlet` 的 `_role_` 端口，组件自动构建零表压且带回流抑制的出口边界。随后接入 `BF Face`，`_name_` 设为 `outlet`，`_type_` 设为 `Outlet`，表面加密层级同样为 `2` 到 `3`。
 
@@ -78,7 +78,7 @@ $$C_{\text{ideal}}(t) = C_{\text{sup}} + (C_0 - C_{\text{sup}}) e^{-n t} = 400 +
 
 ### 3.1 自动背景网格与多组分求解参数
 
-左侧 `Construct Point` 由面板 `0.597`、`1.5` 与 `1.5` 构造流体域保留点 `Inside Point`。该点避开中央 $[1.05, 1.95]^3\text{ m}$ 固体热体，位于西侧空气域内部。该点与上游 `Mesh Envelope` 及单元尺寸面板 `0.25` 一同接入 `BF Auto Mesh`。
+左侧 `Construct Point` 由面板 `0.597`、`1.5` 与 `1.5` 构造流体域保留点 `Inside Point`。该坐标沿用上游 `RWTH-E3D/carbonfly` 示例室内的自由流体域内部定位点，位于西侧开阔空气域内部且远离中央 $[1.05, 1.95]^3\text{ m}$ 固体热体与全部围护壁面，用于指示 `snappyHexMesh` 在贴体裁剪时保留室内空气域。该点与上游 `Mesh Envelope` 及单元尺寸面板 `0.25` 一同接入 `BF Auto Mesh`。
 
 `BF Auto Mesh` 在房间外围自动增加两层背景裕量，总厚度 $0.5\text{ m}$，生成覆盖 $[-0.5, 3.5]^3\text{ m}$ 的 `16` 乘 `16` 乘 `16` 六面体背景块。组件输出的 `block_mesh` 与 `loc_in_mesh` 连入 `BF SnappyHexMesh Settings`。阶梯细分 castellated 与贴体吸附 snap 保持开启，棱柱边界层保持关闭，`_n_procs_` 面板设为 `4` 以启用四核并行计算。
 
@@ -138,7 +138,7 @@ $$C_{\text{ideal}}(t) = C_{\text{sup}} + (C_0 - C_{\text{sup}}) e^{-n t} = 400 +
 
 `BF Carbonfly Properties` 的输出驱动四个管理与执行组件。上方 `BF Validate Model` 默认开启 `Validate = True`，在写出算例前校验几何闭合性、补丁命名与扩展属性结构。中部 `BF Run Carbonfly` 串联建网、并行分区与瞬态多组分求解。
 
-默认状态下 `Run Mesh` 与 `Stage ext4` 设为 `True`，`Write Case` 与 `Run Solver` 设为 `False`。启动计算时将 `Write Case` 与 `Run Solver` 依次切为 `True`，或向 `run_` 传入整数 `2` 静默运行。算例目录 `case_dir` 同时引出至 `BF Check Mesh` 与 `BF Load Mesh`，用于读取网格质量指标并将边界网格载入 Rhino 视口。
+默认状态下 `Run Mesh` 与 `Stage ext4` 设为 `True`，`Write Case` 与 `Run Solver` 设为 `False`。`BF Run Carbonfly` 的 `run_` 端口支持三态控制，传入 `0` 或 `False` 时仅写出算例目录而不求解，传入 `1` 或 `True` 时启动带实时残差曲线与停机控制的交互式 TUI 监控窗口，传入 `2` 时以无窗口静默后台模式运行以适配参数化批量研究。启动计算时将 `Write Case` 与 `Run Solver` 依次切为 `True`，或向 `run_` 传入整数 `2`。算例目录 `case_dir` 同时引出至 `BF Check Mesh` 与 `BF Load Mesh`，用于读取网格质量指标并将边界网格载入 Rhino 视口。
 
 四核并行求解经历 `5,467` 个自适应时间步，推进至末帧 $t = 299.98\text{ s}$，挂钟耗时约 `696 s`。时间步长在 `0.0374 s` 至 `0.0667 s` 区间调节，末步步长为 `0.0547 s`。启动初期射流冲击阶段峰值库朗数短暂达到 `1.428`，随后受控于 `1.0` 以内。末步全局最大库朗数为 `1.000`，平均库朗数为 `0.0947`。
 
@@ -177,9 +177,9 @@ $$C_{\text{ideal}}(t) = C_{\text{sup}} + (C_0 - C_{\text{sup}}) e^{-n t} = 400 +
 
 网格送入 `BF Post Probe Grid`，`_name_` 设为 `cf_slice`，`_fields_` 为多行面板 `CO2`、`T`、`U`。探针云与求解目录 `solution` 接入 `BF Probe Series`，将 `Run Post` 切换为 `True` 后对全部 60 个写出时刻执行采样。落入中央热体 $[1.05, 1.95]^3\text{ m}$ 内部的 `64` 个面心在全部 60 帧中保持原索引位置置空，其余 `512` 个流体点返回有效数值。通过 `List Item` 与 `Frame Index` 滑块可读取任意时间帧。
 
-下游分流至两条并行分析支路，并共享左侧的 `LB Color Range` 索引 `0` 与 `LB Legend Parameters`。上方支路接入 `BF Load Probe Result`，由 `CFD Field` 值列表切换 `CO2`、`T_C` 与 `U`，`Arrow Scale` 控制速度矢量箭头，`color_mode_` 设为 `1` 启用连续着色。
+下游分流至两条并行分析支路，并共享左侧的 `LB Color Range` 索引 `0`（Ladybug 默认蓝绿黄红 `Original` 渐变色带）与 `LB Legend Parameters`。上方支路接入 `BF Load Probe Result`，由 `CFD Field` 值列表切换 `CO2`、`T_C` 与 `U`，`Arrow Scale` 控制速度矢量箭头，`color_mode_` 支持四种面片着色模式（`0` 为单元常色、`1` 为顶点连续平滑插值、`2` 为保留实测格心值着色、`3` 为邻域平滑显示配色），此处设为 `1`。
 
-下方支路接入 `BF Carbonfly IAQ Comfort`，`co2_unit_` 设为 `mass_fraction` 以执行质量分数至 `ppmv` 换算。`IAQ Standard` 值列表覆盖七套国际标准，分别为 EN 16798-1、日本 LEHB、新加坡 SS 554、香港 HK EPD、德国 UBA、马来西亚 DOSH 与巴西 NBR，室外基准 `_outdoor_co2_` 设为 `400`。
+下方支路接入 `BF Carbonfly IAQ Comfort`，`co2_unit_` 设为 `mass_fraction` 以执行质量分数至 `ppmv` 换算。`IAQ Standard` 值列表覆盖七套国际标准，分别为 EN 16798-1、日本 LEHB、新加坡 SS 554、香港 HK EPD、德国 UBA、马来西亚 DOSH 与巴西 NBR，室外基准 `_outdoor_co2_` 设为 `400`。除本节给出的 EN 16798-1 统计外，其余六套国际标准的详细分级阈值汇总可参见 [垂直切片热力图与分级](Case-Carbonfly-08-Postprocessing-Heatmap.md)。
 
 组件同时调用纯 Python Gagge 双节点人体热调节模型，参数为 `_rh_ = 50.0`、`_met_ = 1.2`、`_clo_ = 0.5` 与 `_position_ = sitting`，逐点输出 `SET`、Gagge `PMV`、`T_skin` 与 `T_core`。
 

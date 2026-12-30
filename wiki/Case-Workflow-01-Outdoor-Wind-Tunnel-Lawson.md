@@ -78,7 +78,7 @@ $$u_\ast = \frac{\kappa U_{\text{ref}}}{\ln\left((Z_{\text{ref}} + z_0)/z_0\righ
 
 滑块 `WindSpeed (m/s)` 当前值为 `6.0`，范围 1.0 至 20.0，连入 `BF Outdoor Wind Recipe` 的 `_wind_speed_` 端口。面板 `270` 连入 `_wind_dir_` 端口。保持默认 `KOmegaSST` 配置的 `BF Turbulence Model` 输出 `turbulence` 连入 `turbulence_` 端口。
 
-滑块 `EndTime` 当前值为 `200`，范围 10 至 2000，连入 `_end_time_` 端口。组件同时输出承载风场与粗糙度参数的 `recipe`，以及承载定常 SIMPLE 迭代、松弛因子与湍流封闭控制的 `solver_settings`。
+滑块 `EndTime` 当前值为 `200`，范围 10 至 2000，连入 `_end_time_` 端口。将默认迭代步数取为 `200` 步是在教学演示耗时与主体绕流形态基本建立之间所作的折中取舍，实际工程风环境评估建议调大该值直至全部残差收敛至 `1e-4` 量级以下。组件同时输出承载风场与粗糙度参数的 `recipe`，以及承载定常 SIMPLE 迭代、松弛因子与湍流封闭控制的 `solver_settings`。
 
 > [!NOTE]
 > `BF Outdoor Wind Recipe` 其余可选端口保持默认值，参考高度取 $Z _ {\text{ref}} = 10.0\text{ m}$，地表粗糙度取 $z_0 = 0.1\text{ m}$，默认启用 `potentialFoam` 势流初始化与 OpenFOAM Foundation v13 语法。
@@ -87,7 +87,7 @@ $$u_\ast = \frac{\kappa U_{\text{ref}}}{\ln\left((Z_{\text{ref}} + z_0)/z_0\righ
 
 组件依据建筑最大高度 $H = 8.0\text{ m}$ 自动计算 `5H / 15H / 5H / 6H` 矩形风洞外包络并核算阻塞率。它将建筑面与六张风洞外边界合并输出至 `faces`，并输出 `83` 乘 `43` 乘 `24` 共 `85,656` 个单元的背景 `block_mesh` 设定，同时给出位于建筑上方自由流体中的内部选域点 `loc_in_mesh`，坐标为 `(0, 0, 28.0)`。
 
-右侧的 `BF SnappyHexMesh Settings` 接收 `block_mesh` 与 `loc_in_mesh`。组件保持默认三阶段贴体网格参数，开启 `castellated` 切割与 `snap` 表面吸附，关闭附面层挤出，特征边识别角取 `150°`，加密级间缓冲层数取 `3`。打包后的 `mesh_settings` 对象送往模型组装阶段。
+右侧的 `BF SnappyHexMesh Settings` 接收 `block_mesh` 与 `loc_in_mesh`。组件保持默认三阶段贴体网格参数，开启 `castellated` 切割与 `snap` 表面吸附，关闭附面层挤出，特征边识别角取 `150°`，加密级间缓冲层数取 `3`。其中特征角 `150°` 为 `resolveFeatureAngle` 阈值，用于在贴体吸附时识别并保留建筑锐利棱角，防止直角边缘被磨圆；缓冲层数 `3` 对应 `nCellsBetweenLevels`，确保相邻加密级别之间至少保留 `3` 层同尺度过渡单元，以平缓控制单元尺寸变化并维持较低非正交角。打包后的 `mesh_settings` 对象送往模型组装阶段。
 
 ## 4. 模型组装、网格质量与稳态求解
 
@@ -103,7 +103,7 @@ $$u_\ast = \frac{\kappa U_{\text{ref}}}{\ln\left((Z_{\text{ref}} + z_0)/z_0\righ
 
 第二行接入 `BF Visualize by BC` 与 `BF Validate Model`，配合默认开启的 `Validate?` 开关及画布中的 `BF Label Faces`、`BF Dump BFJSON`、`BF Load BFJSON` 与 `BF Check WSL Env`，核对边界归属、模型合法性与求解环境状态。
 
-第三行 `BF Run Mesh` 由独立开关 `Run Mesh?` 控制，可单独生成并核查计算网格。第四行 `BF Run OpenFOAM` 由 `Run study` 开关驱动，自动完成算例写出、贴体网格生成与稳态求解。
+第三行 `BF Run Mesh` 由独立开关 `Run Mesh?` 控制，可单独生成并核查计算网格。第四行 `BF Run OpenFOAM` 由 `Run study` 开关驱动，自动完成算例写出、贴体网格生成与稳态求解。该组件的 `run_` 端口支持三态控制，`0` 或 `False` 表示仅写出算例文件而不求解，`1` 或 `True` 表示弹出带实时残差曲线与按键控制的交互式终端监控窗口，`2` 表示无窗口静默后台执行以适配批量参数化运行。
 
 ### 计算网格形态与质量统计
 
@@ -176,9 +176,9 @@ $$u_\ast = \frac{\kappa U_{\text{ref}}}{\ln\left((Z_{\text{ref}} + z_0)/z_0\righ
 
 `BF Load Probe Result` 从 `_probe_result` 接收 `result_json`，无需重算即可切换视图。值列表 `Sample` 在 `Probes` 对应的 `probe_grid`、`Section` 对应的 `cutting_plane` 与 `Streamlines` 对应的 `cutting_plane_lines` 间切换。值列表 `Field` 在 `U`、默认选中的 `Uxy`、`p` 与 `VAF` 间切换。
 
-面板 `0.2` 接入 `vector_scale_` 端口叠加风速矢量箭头。参考风速滑块 `6.0` 接入 `ref_speed_` 端口用于归一化计算 `VAF`。
+面板 `0.2` 接入 `vector_scale_` 端口叠加风速矢量箭头，使 `5 m/s` 级高风速区对应的箭头长度保持在约 `1.0 m` 的网格间距尺度内，避免在角部加速带出现密集重叠。该组件的 `color_mode_` 端口支持四种显示模式，分别为 `0` 单元常色、`1` 连续平滑、`2` 格心点连续插值与 `3` 邻域平滑滤波，本算例采用 `1` 以平滑展示流场梯度。参考风速滑块 `6.0` 接入 `ref_speed_` 端口用于归一化计算 `VAF`。
 
-左侧色标链条将默认索引 `1` 对应 `Nuanced` 色带连入 `LB Color Range` 的 `_index_` 端口，经 `LB Legend Parameters` 送入 `legend_par_`。右侧 `LB Preview VisualizationSet` 同时接收 `vis_set` 与 `context` 建筑体块图层，配合 `LB Legend 2D Parameters` 输出二维图例。
+左侧色标链条将默认索引 `1` 对应的 `Nuanced` 连续色带（区别于索引 `0` 的 `Original` 色带）连入 `LB Color Range` 的 `_index_` 端口，经 `LB Legend Parameters` 送入 `legend_par_`。右侧 `LB Preview VisualizationSet` 同时接收 `vis_set` 与 `context` 建筑体块图层，配合 `LB Legend 2D Parameters` 输出二维图例。
 
 下方支路将 `BF Load Probe Result` 输出的 `result` 接入 `BF Lawson Wind Comfort` 的 `_probe_results` 端口。`BF Wind Rose` 输出的 `270°` 列表 `directions` 接入 `_directions` 端口，参考风速 `6.0` 接入 `_u_ref_` 端口。
 
@@ -231,7 +231,7 @@ $$u_\ast = \frac{\kappa U_{\text{ref}}}{\ln\left((Z_{\text{ref}} + z_0)/z_0\righ
 建筑南北两侧角部加速翼内共 `76` 个单元处于 `Strolling` 等级，占比 `11.80%`。全部 `644` 个有效采样点中，`BusinessWalking` 与 `Uncomfortable` 单元数均为 `0`，超过 `15 m/s` 强风安全阈值的点位数为 `0`。
 
 > [!NOTE]
-> 本算例的计算假设包括三项。其一，稳态 SIMPLE 迭代步数为 `EndTime = 200`，网格设置关闭近壁附面层挤出。其二，流场仅求解 `270°` 单一西风来流，`BF Lawson Wind Comfort` 将全年 8,760 小时风速均映射至该单风向放大系数场。其三，算例基于单一背景网格尺寸 `CellSize (m) = 2.0` 与两级加密，未开展多套加密网格独立性对比。
+> 本算例的计算假设包括三项。其一，稳态 SIMPLE 迭代步数 `EndTime = 200` 为兼顾演示运行速度的默认取舍，第 `200` 步时 `omega` 与 `p` 残差分别为 `2.82e-03` 与 `9.45e-04`，工程应用宜延长步数至 `1e-4` 量级，且网格设置关闭近壁附面层挤出。其二，流场仅求解 `270°` 单一西风来流，`BF Lawson Wind Comfort` 将全年 8,760 小时风速均映射至该单风向放大系数场。其三，算例基于单一背景网格尺寸 `CellSize (m) = 2.0` 与两级加密，未开展多套加密网格独立性对比。
 
 ## 参考文献
 

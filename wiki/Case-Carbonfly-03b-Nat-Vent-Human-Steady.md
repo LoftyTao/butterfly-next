@@ -14,9 +14,9 @@
 
 房间长宽为 $L_x = L_y = 3.5\text{ m}$，净高为 $H = 3.0\text{ m}$。空间覆盖 $[0, 3.5] \times [0, 3.5] \times [0, 3.0]\text{ m}^3$，总容积为 $36.750\text{ m}^3$。一名面向南窗就坐的 LOD0 简化人体 `occupant_1` 位于基点 $(2.0, 2.2, 0.2)\text{ m}$ 处。其肩宽为 $0.34\text{ m}$，胸厚为 $0.17\text{ m}$，身高为 $1.08\text{ m}$，体积为 $0.0624\text{ m}^3$。扣除固体后有效空气容积为 $V _ {\text{air}} = 36.6876\text{ m}^3$。
 
-南墙 $y = 0$ 处开设宽 $1.40\text{ m}$、高 $1.20\text{ m}$ 的窗洞。窗洞覆盖 $x \in [1.2, 2.6]\text{ m}$ 与 $z \in [1.10, 2.30]\text{ m}$，总面积为 $1.680\text{ m}^2$。该窗洞沿高程 $z = 1.94\text{ m}$ 划分为两块无重叠边界补丁。其余六面围护壁面均设为 $22.0\text{ °C}$ 即 $295.15\text{ K}$ 的恒温无滑移边界。
+南墙 $y = 0$ 处开设宽 $1.40\text{ m}$、高 $1.20\text{ m}$ 的窗洞。窗洞覆盖 $x \in [1.2, 2.6]\text{ m}$ 与 $z \in [1.10, 2.30]\text{ m}$，总面积为 $1.680\text{ m}^2$。该窗洞沿高程 $z = 1.94\text{ m}$（即窗高 `70%` 处，下部 `70%` 进风、上部 `30%` 排风）划分为两块无重叠边界补丁。其余六面围护壁面均设为 $22.0\text{ °C}$ 即 $295.15\text{ K}$ 的恒温无滑移边界。
 
-下部进风补丁 `window_bottom` 覆盖 $z \in [1.10, 1.94]\text{ m}$。其高度为 $0.84\text{ m}$，面积为 $A _ {\text{in}} = 1.176\text{ m}^2$。该处以固定速度 $\mathbf{u} _ {\text{in}} = (0, 0.01, 0)\text{ m/s}$ 送入室外冷新风。进风温度为 $12.0\text{ °C}$ 即 $285.15\text{ K}$，二氧化碳浓度为 $400\text{ ppm}$。名义进风流量为 $Q _ {\text{in}} = 0.01176\text{ m}^3/\text{s}$，对应换气次数 `1.15 ACH`，标称换气时间常数为 $\tau_n = V _ {\text{air}} / Q _ {\text{in}} \approx 3,120\text{ s}$。
+下部进风补丁 `window_bottom` 覆盖 $z \in [1.10, 1.94]\text{ m}$。其高度为 $0.84\text{ m}$，面积为 $A _ {\text{in}} = 1.176\text{ m}^2$。该处以固定速度 $\mathbf{u} _ {\text{in}} = (0, 0.01, 0)\text{ m/s}$ 送入室外冷新风。进风温度为 $12.0\text{ °C}$ 即 $285.15\text{ K}$，二氧化碳浓度为 $400\text{ ppm}$。名义进风流量为 $Q _ {\text{in}} = 0.01176\text{ m}^3/\text{s}$，对应换气次数 `1.15 ACH`，标称换气时间常数为 $\tau_n = V _ {\text{air}} / Q _ {\text{in}} \approx 3,120\text{ s}$。窗洞按 `70%` 窗高 $z = 1.94\text{ m}$ 划分以及下部低速进风 $u _ {\text{in}} = 0.01\text{ m/s}$ 均源自对齐上游 `RWTH-E3D/carbonfly` 示例预设；与之相比，经典无风纯热压单侧开窗的理论中性面位于窗高 `50%` 处即 $z = 1.70\text{ m}$（如[自然通风动态开窗瞬态求解](Case-Carbonfly-03a-Nat-Vent-Human-Transient.md)所核验），偏高的预设分界压缩了上部排风截面，也在弱进风动量下诱发了排风补丁下缘的局部热压回流。
 
 上部排风补丁 `window_top` 覆盖 $z \in [1.94, 2.30]\text{ m}$。其高度为 $0.36\text{ m}$，面积为 $A _ {\text{out}} = 0.504\text{ m}^2$。该处施加零参考表压 $p _ {\text{rgh}} = 0\text{ Pa}$ 的压力出口边界，允许室内热浮力气流排出。
 
@@ -26,11 +26,11 @@
 
 人体朝向角设为 $180^\circ$，胸前面位于 $y = 2.115\text{ m}$，嘴部正对南窗 $-Y$ 方向。嘴部补丁 `occupant_1_mouth` 位于高程 $z = z _ {\text{base}} + H - h _ {\text{stv}} = 1.11\text{ m}$。重度活动水平 `heavy` 的原始嘴部面积为 $2.5 \times 10^{-4}\text{ m}^2$，取自 Gupta et al. (2010)。
 
-模型将嘴部面积放大 `10.0` 倍至 $A _ {\text{mouth}} = 2.50 \times 10^{-3}\text{ m}^2$，使贴体网格能够分辨开口。按体积流量守恒原则，分钟通气量保持 $\dot{V} _ {\text{breath}} = 7.2\text{ L/min} = 1.20 \times 10^{-4}\text{ m}^3/\text{s}$。对应的稳态呼气速度为 $u _ {\text{mouth}} = 0.048\text{ m/s}$。呼气温度为 $36.0\text{ °C}$ 即 $309.15\text{ K}$，呼出浓度为 $C _ {\text{exh}} = 46,000\text{ ppm}$，质量分数为 $Y _ {\text{CO} _ 2,\text{exh}} = 6.8263 \times 10^{-2}$。
+模型将嘴部面积放大 `10.0` 倍至 $A _ {\text{mouth}} = 2.50 \times 10^{-3}\text{ m}^2$，使贴体网格能够稳定分辨开口与呼气射流；此处选用 `heavy` 等级正是为了取得较大的未缩放基准口面积 $2.5 \times 10^{-4}\text{ m}^2$（高于 `light` 的 $1.2 \times 10^{-4}\text{ m}^2$ 与 `medium` 的 $1.8 \times 10^{-4}\text{ m}^2$），而通气量显式覆写为静息值 $\dot{V} _ {\text{breath}} = 7.2\text{ L/min} = 1.20 \times 10^{-4}\text{ m}^3/\text{s}$。按体积流量守恒原则，据此折算的稳态呼气速度为 $u _ {\text{mouth}} = 0.048\text{ m/s}$，下游热舒适评估则另按办公静坐代谢率 `met = 1.2` 独立设定。呼气温度为 $36.0\text{ °C}$ 即 $309.15\text{ K}$，呼出浓度为 $C _ {\text{exh}} = 46,000\text{ ppm}$，质量分数为 $Y _ {\text{CO} _ 2,\text{exh}} = 6.8263 \times 10^{-2}$。
 
 ### 稳态多组分控制方程
 
-OpenFOAM Foundation v13 的 `multicomponentFluid` 求解器在稳态 RANS 框架下运行。求解器联立处理干空气 `air` 与二氧化碳 `CO2` 两相理想气体。摩尔质量分别为 $M _ {\text{air}} = 28.9647\text{ g/mol}$ 与 $M _ {\text{CO} _ 2} = 44.01\text{ g/mol}$。方程组涵盖质量、动量、显焓、组分输运与 P1 热辐射。
+OpenFOAM Foundation v13 的 `multicomponentFluid` 求解器在稳态 RANS 框架下运行。求解器联立处理干空气 `air` 与二氧化碳 `CO2` 两相理想气体，热物性参考绝对压力采用 Carbonfly 默认值 $p _ {\text{ref}} = 100,000\text{ Pa}$（以 $1\text{ bar}$ 为工程基准，区别于海平面标准大气压 $101,325\text{ Pa}$）。摩尔质量分别为 $M _ {\text{air}} = 28.9647\text{ g/mol}$ 与 $M _ {\text{CO} _ 2} = 44.01\text{ g/mol}$。方程组涵盖质量、动量、显焓、组分输运与 P1 热辐射，其中 P1 辐射表面发射率与介质吸收率均取 Carbonfly 默认简化参数 $0.98$（用于灰体表面热辐射耦合近似，并不代表干燥洁净空气的真实红外吸收系数）。
 
 $$\nabla \cdot (\rho \mathbf{u}) = 0$$
 
@@ -78,7 +78,7 @@ $$Y_{\text{CO}_2,\infty} = \frac{\dot{m}_{\text{win,in}} Y_{\text{CO}_2,\text{su
 
 第二条泳道配置下部进风窗 `window_bottom`。滑块 `U_win (m/s)` 取值 `0.01`，范围 `0.005` 至 `0.500`，接入 `Unit Y` 的 `F` 端口生成矢量 `(0, 0.01, 0)`。矢量由 `V` 端口连入名为 `Win Bottom BC` 的 `BF HVAC Inlet` 的 `_velocity_` 端口。
 
-`_role_` 设为 `supply`，滑块 `Outdoor T (C)` 取值 `12.0` 接入 `_supply_temp_c_`，面板 `400` 接入 `co2_ppm_`。湍流强度保持默认 `0.08`，混合长度保持 `0.05 m`。输出的 `VelocityInletBC` 接入 `BF Face`，`_type_` 设为 `Inlet`，加密等级设为 `2` 至 `3`。
+`_role_` 设为 `supply`，滑块 `Outdoor T (C)` 取值 `12.0` 接入 `_supply_temp_c_`，面板 `400` 接入 `co2_ppm_`。入口湍流强度 $I$ 保持默认 `0.08`，混合长度 $l$ 保持 `0.05 m`（室内小送风口特征尺度），底层通过 `turbulentIntensityKineticEnergyInlet` 与 `turbulentMixingLengthDissipationRateInlet` 按 $k = 1.5(UI)^2$ 与 $\varepsilon = C_\mu^{3/4} k^{3/2} / l$（$C_\mu = 0.09$）换算入口湍流边界。输出的 `VelocityInletBC` 接入 `BF Face`，`_type_` 设为 `Inlet`，加密等级设为 `2` 至 `3`。
 
 第三条泳道配置上部排风窗 `window_top`。`Window Top` 接入第三个 `BF Face` 的 `_geo` 端口。名为 `Win Top BC` 的 `BF Outlet` 连入 `_bc_`，保持默认零表压 `0.0 Pa` 与回流参考温 `20.0 °C`。`_type_` 设为 `Outlet`，加密等级设为 `2` 至 `3`。
 
@@ -103,7 +103,7 @@ $$Y_{\text{CO}_2,\infty} = \frac{\dot{m}_{\text{win,in}} Y_{\text{CO}_2,\text{su
 
 ### 背景网格与求解属性
 
-`BF Auto Mesh` 接收上游 `Mesh Envelope` 连入 `_domain` 端口，面板 `0.28` 连入 `cell_size_` 端口。组件在房间六个方向各向外扩展两层单元，生成 `17` 乘 `17` 乘 `15` 的六面体背景域。下方 `Construct Point` 以 `0.6`、`2.1`、`1.5` 构造远离人体的空气域种子点，接入 `loc_in_mesh_` 端口。
+`BF Auto Mesh` 接收上游 `Mesh Envelope` 连入 `_domain` 端口，面板 `0.28` 连入 `cell_size_` 端口。组件在房间六个方向各向外扩展两层单元，生成 `17` 乘 `17` 乘 `15` 的六面体背景域。下方 `Construct Point` 以 `0.6`、`2.1`、`1.5` 构造位于西侧开阔自由流体域内部且远离人体与壁面的空气域种子点，接入 `loc_in_mesh_` 端口以指示 `snappyHexMesh` 保留室内空气域。
 
 `block_mesh` 与 `loc_in_mesh` 随后接入 `BF SnappyHexMesh Settings`。面板 `4` 接入 `_n_procs_` 启用四核并行建网，阶梯切割与贴体吸附保持开启，棱柱边界层保持关闭。`BF Model` 汇合展平后的十八块 `All Faces` 与 `mesh_settings`，并由面板分别将 `_study_type_` 设为 `indoor`、`_name_` 设为 `03b_simple_nat_vent_human_lod0_steadystate`。
 
@@ -158,9 +158,9 @@ ParaView 无头管线沿 $X = 2.0\text{ m}$ 的 `YZ` 中面执行平行投影剖
 
 第三阶段包含 `BF Validate Model`、`BF Run Carbonfly`、`BF Check Mesh` 与 `BF Load Mesh`。上游 `CF Model` 同时连入 `BF Validate Model` 与 `BF Run Carbonfly`。
 
-默认开启 `Run Mesh` 与 `Stage ext4`。将 `Write Case` 与 `Run Solver` 置为 `True`，或向 `run_` 传入整数 `2`，即可完成建网、四核并行分解、`foamRun -solver multicomponentFluid` 五千步迭代与场重组。
+默认开启 `Run Mesh` 与 `Stage ext4`。`BF Run Carbonfly` 的 `run_` 端口采用三态控制，`0` 或 `False` 仅待机写盘，`1` 或 `True` 启动带实时残差监控的交互式 TUI 窗口，`2` 执行无窗口静默后台求解。将 `Write Case` 与 `Run Solver` 置为 `True`，或向 `run_` 传入整数 `2`，即可完成建网、四核并行分解、`foamRun -solver multicomponentFluid` 五千步迭代与场重组。
 
-本次四核并行计算完成全部 `5,000` 步迭代。求解器纯耗时为 `344.45 s`，含建网与同步的总耗时为 `396.52 s`。下表列出各方程初始步与终态步的初始残差，速度、组分与湍流残差均降至 $10^{-3}$ 及以下量级。
+本次四核并行计算完成全部 `5,000` 步迭代。求解器纯耗时为 `344.45 s`，含建网与同步的总耗时为 `396.52 s`。由于稳态浮力多组分求解中密度、温度浮力、 $\text{CO} _ 2$ 组分与 P1 辐射存在强非线性耦合，Carbonfly 稳态配置将场松弛因子 `p_rgh` 与 `rho` 压低至 `0.2`，其余方程（`U`、`h`、`CO2`、`k`、`epsilon` 与 `G`）压低至 `0.3`，以抑制迭代发散。下表列出各方程初始步与终态步的初始残差，速度、组分与湍流残差均降至 $10^{-3}$ 及以下量级。
 
 | 物理场方程 | 初始步残差 | 第 5,000 步残差 |
 | :--- | :---: | :---: |
@@ -204,7 +204,7 @@ ParaView 无头管线沿 $X = 2.0\text{ m}$ 的 `YZ` 中面执行平行投影剖
 
 采样网格接入 `BF Post Probe Grid` 的 `_geo` 端口。`_name_` 设为 `cf_slice`，`_fields_` 设为多行面板 `CO2`、`T` 与 `U`。`BF Run Carbonfly` 的 `solution` 端口接入 `BF Run PostProcess` 的 `_case_dir` 端口，与 `probe_cloud` 和 `Run Post` 开关共同触发终态采样。落入人体内部的 `8` 个格点位于 $Y = 2.260\text{ m}$、 $Z \in [0.313, 1.188]\text{ m}$。采样器保留其索引并置空，对其余 `568` 个流体格点返回完整数值。
 
-下方两条并行支路共享左下角的 `LB Color Range` 索引 `0` 与 `LB Legend Parameters`。上方支路通过 `BF Load Probe Result` 切换 `CO2`、`T_C` 与 `U`，`color_mode_` 设为 `1` 连续着色。
+下方两条并行支路共享左下角的 `LB Color Range` 索引 `0`（Ladybug 默认 `Original` 蓝绿黄红渐变色带）与 `LB Legend Parameters`。上方支路通过 `BF Load Probe Result` 切换 `CO2`、`T_C` 与 `U`，`color_mode_` 设为 `1` 连续着色（该端口枚举为 `0` 单元常色、`1` 连续平滑插值、`2` 格心点保留、`3` 邻域平滑显示）。
 
 下方支路通过 `BF Carbonfly IAQ Comfort` 将质量分数换算为体积浓度 $\text{ppmv}$，`co2_unit_` 设为 `mass_fraction`。组件依据 `EN 16798-1`、`LEHB`、`SS 554`、`HK EPD`、`UBA`、`DOSH` 与 `NBR` 七套标准逐点分级，室外基准 `_outdoor_co2_` 取 `400`。
 

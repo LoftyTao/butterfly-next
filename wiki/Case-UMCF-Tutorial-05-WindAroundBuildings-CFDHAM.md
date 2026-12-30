@@ -20,9 +20,9 @@
 
 西南角另有一栋旋转 `45°` 的 `54.0 m` 塔楼。地面 `ground_refined.stl` 位于 $z = 0.0\text{ m}$，含 `21,329` 个三角面与 `11,094` 个顶点。
 
-空气计算域取 $x \in [-115, 365]\text{ m}$、 $y \in [-120, 300]\text{ m}$、 $z \in [0, 150]\text{ m}$，尺寸 `480 m` 乘 `420 m` 乘 `150 m`。西侧上游约 `123 m` 合 `2.2` 倍 $H _ {\max}$，东侧下游约 `128 m`，南北各约 `139 m`，域顶为 `2.65` 倍 $H _ {\max}$。
+空气计算域取 $x \in [-115, 365]\text{ m}$、 $y \in [-120, 300]\text{ m}$、 $z \in [0, 150]\text{ m}$，尺寸 `480 m` 乘 `420 m` 乘 `150 m`。西侧上游约 `123 m` 合 `2.2` 倍 $H _ {\max}$，东侧下游约 `128 m`，南北各约 `139 m`，域顶为 `2.65` 倍 $H _ {\max}$。东西及南北侧域边距（约 `2.2` 至 `2.5` 倍 $H _ {\max}$）与域顶高度（`2.65` 倍 $H _ {\max}$）小于 COST 732 常规建议（上游 `5H`、下游 `15H`、侧向 `5H` 及顶高 `5H` 至 `6H`），系沿用上游 `urbanMicroclimateFoam-tutorials` 中 `windAroundBuildings_CFDHAM` 标准算例尺寸以保证基准可比性，同时借助开放侧界与高空阻尼混合层抑制近边界反射。
 
-域顶以下 `60 m` 区间 $z \in [90, 150]\text{ m}$ 开启阻尼混合层，`blending true`、`alphaCoeffU = 0.3`、`alphaCoeffT = 0.1`，用于抑制顶边界重力内波与回流。
+域顶以下 `60 m` 区间 $z \in [90, 150]\text{ m}$ 开启阻尼混合层，`blending true`，动量混合系数 `alphaCoeffU = 0.3` 与温度混合系数 `alphaCoeffT = 0.1` 沿用上游官方教程设定，用于在近顶区域将速度与温度平滑松弛至远场环境廓线，抑制顶边界回流、重力内波与温度反射。
 
 ### 1.2 边界条件与控制方程
 
@@ -36,13 +36,13 @@ $$u(z) = \frac{u_\ast}{\kappa}\ln\left(\frac{z + z_0}{z_0}\right), \qquad u_\ast
 
 入口气温 `Tambient` 与比湿 `wambient` 由苏黎世夏季晴日 `24` 小时气象强迫序列驱动。 $t = 0\text{ s}$ 时气温为 `286.56 K` 合 `13.41 °C`，比湿 `0.007612 kg/kg`。至第 `1` 小时末 $t = 3600\text{ s}$，气温降至 `285.77 K` 合 `12.62 °C`，比湿降至 `0.007448 kg/kg`，夜间直射与散射辐射为零。
 
-两套多孔固体域 `buildings` 与 `ground` 初始温度均为 `300.0 K` 合 `26.85 °C`，初始毛细压强均为 $p_c = -1.0 \times 10^7\text{ Pa}$。共轭界面平衡对流换热、长波辐射净通量 $q_r$ 与短波太阳辐射通量 $q_s$。长波采用 `viewFactorSky` 模型，发射率 $\varepsilon = 0.9$；短波采用 `directAndDiffuse` 模型，反照率 $\alpha = 0.3$。
+两套多孔固体域 `buildings` 与 `ground` 初始温度均为 `300.0 K` 合 `26.85 °C`，初始毛细压强均为 $p_c = -1.0 \times 10^7\text{ Pa}$（即 $-10\text{ MPa}$）。按 Kelvin 方程 $\text{RH} = \exp\left(\frac{p_c}{\rho_l R_v T}\right)$ 在 $T = 300.0\text{ K}$ 下换算（$\rho_l = 1000\text{ kg/m}^3$、$R_v = 461.5\text{ J/(kg}\cdot\text{K)}$），该初始毛细压力对应约 `93%` 的孔隙初始相对湿度（温和潮湿初态）。共轭界面平衡对流换热、长波辐射净通量 $q_r$ 与短波太阳辐射通量 $q_s$。长波采用 `viewFactorSky` 模型，发射率 $\varepsilon = 0.9$；短波采用 `directAndDiffuse` 模型，反照率 $\alpha = 0.3$。
 
 $$\left(c_s \rho_s + c_l w_s\right)\frac{\partial T_s}{\partial t} = \nabla \cdot \left(\lambda(w_s)\nabla T_s\right) + L_v \nabla \cdot \left(\delta_v \nabla p_v\right), \qquad \frac{\partial w_s}{\partial p_c}\frac{\partial p_c}{\partial t} = \nabla \cdot \left(K_{\text{rel}}\nabla p_c\right)$$
 
 $$-\lambda_s \left.\frac{\partial T_s}{\partial n}\right|_{\Gamma} = h_c\left(T_{\text{air}} - T_s\right) + q_r + q_s$$
 
-`buildings` 室内背面补丁 `interior` 通过 `CFDHAMsolidTemperatureTransferCoeffInterior` 与 $h _ {\text{in}} = 8.0\text{ W/(m}^2\cdot\text{K)}$ 连接 `22.0 °C` 室内空气，合 `295.15 K`。
+`buildings` 室内背面补丁 `interior` 通过 `CFDHAMsolidTemperatureTransferCoeffInterior` 与 $h _ {\text{in}} = 8.0\text{ W/(m}^2\cdot\text{K)}$ 连接 `22.0 °C` 室内空气，合 `295.15 K`。与[街谷多孔固体 HAM](Case-UMCF-Tutorial-02-StreetCanyon-CFDHAM.md) 至[街谷 Room 级 HAM 与树冠](Case-UMCF-Tutorial-04-StreetCanyon-CFDHAM-Veg.md) 中采用 `h_in = 0.405 W/(m² K)` 不同，此处 `8.0 W/(m² K)` 为常规室内表面综合对流辐射换热系数（对应内表面热阻 $R _ {\text{si}} = 0.125\text{ m}^2\cdot\text{K/W}$），原因在于本案例 `0.18 m` 双层复合墙体已在固体网格中显式包含 `0.08 m` `Hamstad5Insulation` 保温层（导热热阻约 $2.35\text{ m}^2\cdot\text{K/W}$），无需再将保温热阻等效折叠进 `h_in`。
 
 `ground` 深 `2.0 m` 的底面 `bottom` 保持地温 `10.0 °C`，合 `283.15 K`。气固界面均采用不透湿边界 `CFDHAMfluidMoistureCoupledImpermeable` 与 `CFDHAMsolidMoistureCoupledImpermeable`。
 
@@ -80,7 +80,7 @@ $$-\lambda_s \left.\frac{\partial T_s}{\partial n}\right|_{\Gamma} = h_c\left(T_
 
 ![双层 BF HAM Material、BF HAM Set（UrbanDistrict 预设）与 BF UMCF Weather Grasshopper 局部画布](assets/umcf-tutorial-05-windaroundbuildings-cfdham/gh_snippet_02_dual_layer_ham_set.png)
 
-上方第一枚名为 `Bldg Layer1 (Brick)` 的 `BF HAM Material` 定义外层砖体，`_name = buildings_layer1`，模型 `Hamstad5Brick`， $\rho = 1600\text{ kg/m}^3$、 $c_p = 1000\text{ J/(kg}\cdot\text{K)}$、 $\lambda_1 = 0.682\text{ W/(m}\cdot\text{K)}$，厚 `0.10 m`，层数 `10`，膨胀比 `1.2`。
+上方第一枚名为 `Bldg Layer1 (Brick)` 的 `BF HAM Material` 定义外层砖体，`_name = buildings_layer1`，模型 `Hamstad5Brick`， $\rho = 1600\text{ kg/m}^3$、 $c_p = 1000\text{ J/(kg}\cdot\text{K)}$、 $\lambda_1 = 0.682\text{ W/(m}\cdot\text{K)}$，厚 `0.10 m`，层数 `10`，膨胀比 `1.2`。膨胀比 `1.2` 使挤出层厚由暴露于室外空气的外表面向墙体内侧按几何级数拉宽，以较薄的外侧首层解析外表面昼夜剧烈的温度与毛细压力梯度，同时控制固体总单元数；内层保温材料热扩散较缓，故取均匀膨胀比 `1.0`。
 
 第二枚名为 `Bldg Layer2 (Insul)` 的 `BF HAM Material` 定义内层保温，`_name = buildings_layer2`，模型 `Hamstad5Insulation`， $\rho = 73.9\text{ kg/m}^3$、 $c_p = 1000\text{ J/(kg}\cdot\text{K)}$、 $\lambda_1 = 0.034\text{ W/(m}\cdot\text{K)}$，厚 `0.08 m`，层数 `4`，膨胀比 `1.0`。
 
@@ -101,9 +101,9 @@ $$-\lambda_s \left.\frac{\partial T_s}{\partial n}\right|_{\Gamma} = h_c\left(T_
 
 `_max_step_` 设为 `100` s 范围 `10` 至 `300` s，`damping_` 设为 `60` m 范围 `20` 至 `100` m。
 
-开关 `Fine Grid` 保持 `False`，启用快速网格档位，`snappyHexMesh` 建筑加密级 `(2, 3)`，固体挤出层数折半为建筑 `5 + 2 = 7` 层、地面 `3 + 7 = 10` 层。开启 `True` 后切换为 `(2, 4)` 级与 `10 + 4 = 14` 层、`6 + 14 = 20` 层高密网格。
+开关 `Fine Grid` 保持 `False`，启用快速网格档位。此时 `snappyHexMesh` 建筑加密上限取 `base_level + 1` 即 `(2, 3)` 级，固体每层名义挤出层数由写出器自动切半（每层下限保留 `2` 层），使建筑墙体由 `10 + 4 = 14` 层切半为 `5 + 2 = 7` 层、地面由 `6 + 14 = 20` 层切半为 `3 + 7 = 10` 层，在保留双层结构热阻与近表梯度分辨力的前提下将三区域总单元数控制在约 `42.3` 万以便交互式快速求解。开启 `True` 后则恢复完整 `14` 层与 `20` 层挤出及 `(2, 4)` 级高密贴体网格。
 
-`Write Case` 与 `Run UMCF` 置为 `True` 后，底层依次调用 `blockMesh`、`surfaceFeatures`、`snappyHexMesh -overwrite`。
+下游 `BF Run UMCF` 的 `_write` 控制写盘，`run_` 需配合 `_write = True` 使用并支持三态控制，传入 `0` 或 `False` 仅写出算例目录而不求解，传入 `1` 或 `True` 写盘并启动带实时残差监控窗口的求解进程，传入 `2` 则写盘并在静默后台批处理运行。`Write Case` 与 `Run UMCF` 置为 `True` 后，底层依次调用 `blockMesh`、`surfaceFeatures`、`snappyHexMesh -overwrite`。
 
 随后对 `buildings` 与 `ground` 两次执行 `extrudeMesh`，并经 `createPatch`、`changeDictionary`、`topoSet` 绑定 `mappedWall` 与材质 `cellZone`。最后依次执行 `hydrostatic air 101325 1.2 -9.81`、`faceAgglomerate`、`viewFactorsGen`、`solarRayTracingGen` 与 `bfUrbanHAM`。
 
@@ -178,7 +178,7 @@ $$-\lambda_s \left.\frac{\partial T_s}{\partial n}\right|_{\Gamma} = h_c\left(T_
 
 下排将 `Probe Mesh` 连入 `BF Post Probe Grid` 的 `_geo` 端口，命名 `_name_ = section`，面板 `_fields_` 指定 `U`、`T`、`w`。`BF Probe Series` 接收 `probe_cloud` 与 `case_dir`，设置 `region_ = air`。开启 `Run Probe` 后在约 `17.7 s` 内完成 `7,200` 点采样并输出 `results`。
 
-`List Item` 与 `Hour Index` 选帧送入 `BF Load Probe Result`，范围 `0` 至 `23`，默认取 `0`。下拉列表 `Field` 切换 `Velocity (U)`、`Air Temp (T)` 与 `Humidity (w)`，`color_mode_ = 1` 开启连续着色。
+`List Item` 与 `Hour Index` 选帧送入 `BF Load Probe Result`，范围 `0` 至 `23`，默认取 `0`。下拉列表 `Field` 切换 `Velocity (U)`、`Air Temp (T)` 与 `Humidity (w)`，`color_mode_ = 1` 开启连续平滑着色（`color_mode_` 共支持 `0` 单元常色、`1` 连续平滑、`2` 格心点与 `3` 邻域平滑四种模式）。
 
 下方 `LB Color Range` 索引 `0` 与 `LB Legend Parameters` 提供图例，经 `LB Preview VisualizationSet` 预览。
 

@@ -30,6 +30,8 @@ $$u^\ast = \frac{\kappa U_{\text{ref}}}{\ln\left(\frac{Z_{\text{ref}} + z_0}{z_0
 
 $$U(z) = \frac{u^\ast}{\kappa}\ln\left(\frac{z - z_{\text{ground}} + z_0}{z_0}\right), \qquad k(z) = \frac{(u^\ast)^2}{\sqrt{C_\mu}}, \qquad \varepsilon(z) = \frac{(u^\ast)^3}{\kappa (z - z_{\text{ground}} + z_0)}$$
 
+上式中模型常数默认取 $C _ \mu = 0.09$。代入 $u^\ast = 0.4442\text{ m/s}$、 $\kappa = 0.41$ 与 $z_0 = 0.10\text{ m}$ 可算得入口来流湍动能沿高度恒为 $k _ {\text{in}} \approx 0.658\text{ m}^2/\text{s}^2$，在参考高度 $Z _ {\text{ref}} = 10.0\text{ m}$ 处湍流耗散率 $\varepsilon(10.0\text{ m}) \approx 2.12 \times 10^{-2}\text{ m}^2/\text{s}^3$，而在行人高度 $z = 1.5\text{ m}$ 处 $\varepsilon(1.5\text{ m}) \approx 1.34 \times 10^{-1}\text{ m}^2/\text{s}^3$。
+
 代入行人呼吸带参考高度 $z = 1.5\text{ m}$，未扰动参考风速为 $U _ {\text{ref}}(1.5\text{ m}) = 3.0038\text{ m/s}$。后处理定义局部风速放大系数 $K = |\mathbf{u}(x, y, 1.5)| / U _ {\text{ref}}(1.5\text{ m})$。
 
 ### 计算域准则与边界设定
@@ -46,7 +48,7 @@ $$U(z) = \frac{u^\ast}{\kappa}\ln\left(\frac{z - z_{\text{ground}} + z_0}{z_0}\r
 
 ![参数化主塔旋转与街区体量转 BF Face 局部画布](assets/classic-05-tower-district/gh_snippet_01_tower_district_geo.png)
 
-画布左上角布置主塔构造链条。原生 `Domain Box` 组件 `Main Tower` 分别接收区间面板 `-8 To 8`、`-5 To 5` 与 `0 To 48`，生成高 $48\text{ m}$ 的主塔体量。滑块 `Tower Angle (deg)` 默认 `0`、范围 `-90` 至 `90`，与弧度换算面板 `0.01745329` 接入 `Multiplication` 组件 `Deg->Rad`。输出弧度连入 `Rotate` 组件 `Rotated Tower` 的 `A` 端口，将主塔绕世界原点旋转。
+画布左上角布置主塔构造链条。原生 `Domain Box` 组件 `Main Tower` 分别接收区间面板 `-8 To 8`、`-5 To 5` 与 `0 To 48`，生成高 $48\text{ m}$ 的主塔体量。滑块 `Tower Angle (deg)` 默认 `0`、范围 `-90` 至 `90`，与角度转弧度常数 $\pi / 180 \approx 0.01745329$（由面板 `0.01745329` 提供）接入 `Multiplication` 组件 `Deg->Rad`。输出弧度连入 `Rotate` 组件 `Rotated Tower` 的 `A` 端口，将主塔绕世界原点旋转。
 
 下方四组并行的 `Domain Box` 分别定义四栋周边建筑。`Block SW`、`Block SE`、`Block NW` 与 `Block NE` 的精确坐标范围见下方对照表。旋转后的主塔与四栋街区经五端口 `Merge` 组件 `District Massing` 合并，送入 `BF Face` 组件 `Buildings` 的 `_geo` 端口。
 
@@ -76,7 +78,7 @@ $$U(z) = \frac{u^\ast}{\kappa}\ln\left(\frac{z - z_{\text{ground}} + z_0}{z_0}\r
 
 `BF Face` 输出的 `faces` 接入 `BF Wind Tunnel` 的 `_faces` 端口。左下方 `BF ABL Inlet` 定义气象来流条件。滑块 `Wind (m/s)` 当前值 `5.0`、范围 `1.0` 至 `15.0`，接入 `_wind_speed_`。滑块 `Wind Dir (deg)` 当前值 `270`、范围 `0` 至 `360`，接入 `_wind_dir_`。参考高度 $Z _ {\text{ref}} = 10.0\text{ m}$、地表粗糙度 $z_0 = 0.10\text{ m}$、地面标高 $z _ {\text{ground}} = 0.0\text{ m}$ 与环境温度 $20^\circ\text{C}$ 均取默认值。
 
-`BF ABL Inlet` 的 `bc` 输出接入 `BF Wind Tunnel` 的 `wind_` 端口，面板 `6.0` 接入 `_cell_size_` 设定背景笛卡尔网格尺度。组件读取建筑群包围盒 $x \in [-32, 34]\text{ m}$、 $y \in [-24, 26]\text{ m}$ 与 $H _ {\max} = 48.0\text{ m}$，按 $5H / 15H / 5H / 5H$ 准则构建矩形风洞。
+`BF ABL Inlet` 的 `bc` 输出接入 `BF Wind Tunnel` 的 `wind_` 端口，面板 `6.0` 接入 `_cell_size_` 设定背景笛卡尔网格尺度。该基础尺寸配合建筑表面的 `(2, 3)` 级局部八叉树加密后，贴近建筑立面的单元边长细化至 `0.75 m`，使主塔 `10.0 m` 迎风宽度跨越约 `13` 格，基本满足 COST 732 与 AIJ 指南关于关键建筑迎风边至少划分 `10` 个单元的工程建议，同时将全风洞单元数控制在约 79.3 万的合理规模。组件读取建筑群包围盒 $x \in [-32, 34]\text{ m}$、 $y \in [-24, 26]\text{ m}$ 与 $H _ {\max} = 48.0\text{ m}$，按 $5H / 15H / 5H / 5H$ 准则构建矩形风洞。
 
 风洞长 $1026\text{ m}$，覆盖 $x \in [-272, 754]\text{ m}$；宽 $530\text{ m}$，覆盖 $y \in [-264, 266]\text{ m}$；高 $288\text{ m}$，覆盖 $z \in [0, 288]\text{ m}$。垂直于来流方向的建筑群包络投影面积为 $50 \times 48 = 2400\text{ m}^2$，风洞横截面积为 $530 \times 288 = 152,640\text{ m}^2$，计算堵塞率 `1.57%`，低于 COST 732 与 AIJ 的 `3%` 上限。组件输出 36 个表面 `faces`、尺寸 $171 \times 89 \times 48$ 的背景块网格 `block_mesh` 与安全内点 `loc_in_mesh (1.0, 1.0, 168.0)`。
 
@@ -140,7 +142,7 @@ $$U(z) = \frac{u^\ast}{\kappa}\ln\left(\frac{z - z_{\text{ground}} + z_0}{z_0}\r
 
 文本面板 `RealizableKE` 接入 `BF Turbulence Model` 的 `_model_` 端口，输出 `turbulence` 对象连入 `BF Outdoor Wind Recipe` 的 `turbulence_` 端口。滑块 `Iterations` 默认 `400`、范围 `50` 至 `1500`，接入 `_end_time_` 端口。上游 `BF Model` 连入 `model_` 端口。
 
-`BF Outdoor Wind Recipe` 的风速、风向、参考高度与粗糙度端口保持留空，自动继承模型中 `BF Wind Tunnel` 的大气边界层参数。`_potential_init_` 默认开启，迭代前由势流求解器 `potentialFoam` 生成连续性初场。本次建网与求解通过 `_n_procs_` 配置 8 核并行完成。底部 `Write Only` 与 `Run CFD` 默认关闭，分别连入 `_write_` 与 `run_` 端口。
+`BF Outdoor Wind Recipe` 的风速、风向、参考高度与粗糙度端口保持留空，自动继承模型中 `BF Wind Tunnel` 的大气边界层参数。`_potential_init_` 默认开启，迭代前由势流求解器 `potentialFoam` 生成连续性初场。本次建网与求解通过 `_n_procs_` 配置 8 核并行完成，面向常规多核桌面工作站使单核平均承担约 `10` 万单元，在并行加速收益与域分解通信开销之间取得折中。底部 `Write Only` 与 `Run CFD` 默认关闭，分别连入 `_write_` 与 `run_` 端口。
 
 ### 迭代残差与流量守恒
 
@@ -163,7 +165,7 @@ $$U(z) = \frac{u^\ast}{\kappa}\ln\left(\frac{z - z_{\text{ground}} + z_0}{z_0}\r
 
 ### 行人高度采样网格与提取
 
-第四阶段上泳道提取行人高度 $z = 1.5\text{ m}$ 处的水平流场切片。面板 `-44,-39,1.5` 接入 `XY Plane` 的 `O` 端口定位基准面。`Rectangle` 接收 `0 To 104` 与 `0 To 78`，覆盖 $x \in [-44, 60]\text{ m}$ 与 $y \in [-39, 39]\text{ m}$。矩形经 `Boundary Surfaces` 与 `Mesh Surface` 剖分为 4,800 个单元，`U = 80`、`V = 60`，单元尺寸 `1.3 m` 乘 `1.3 m`。
+第四阶段上泳道提取行人高度 $z = 1.5\text{ m}$ 处的水平流场切片。面板 `-44,-39,1.5` 接入 `XY Plane` 的 `O` 端口定位基准面。`Rectangle` 接收 `0 To 104` 与 `0 To 78`，覆盖 $x \in [-44, 60]\text{ m}$ 与 $y \in [-39, 39]\text{ m}$。相较建筑群外廓 $x \in [-32, 34]\text{ m}$ 与 $y \in [-24, 26]\text{ m}$，该采样框在上游前扩 `12 m`、下游延伸 `26 m`、南北两侧外扩 `13 m` 至 `15 m`，得以完整囊括迎风滞止区、狭管加速带与近尾迹回流区。矩形经 `Boundary Surfaces` 与 `Mesh Surface` 剖分为 4,800 个单元，`U = 80`、`V = 60`，形成各向同性的 `1.3 m` 乘 `1.3 m` 采样间距，在最窄的 `5 m` 狭管通道内横向布置约 `4` 个采样点以分辨角部强风核。
 
 网格接入 `BF Post Probe Grid` 的 `_geo` 端口，`_name_` 设为 `probe_grid`，多行面板 `U` 与 `p` 接入 `_fields_`，输出 `probe_cloud`。
 
@@ -171,9 +173,9 @@ $$U(z) = \frac{u^\ast}{\kappa}\ln\left(\frac{z - z_{\text{ground}} + z_0}{z_0}\r
 
 ### 视口色标渲染
 
-下泳道将 `result_json` 接入 `BF Load Probe Result` 的 `_probe_result` 端口。值列表 `Field` 提供 `U` 与 `p` 选项接入 `_field_`，面板 `1` 接入 `color_mode_` 启用连续平滑着色。
+下泳道将 `result_json` 接入 `BF Load Probe Result` 的 `_probe_result` 端口。值列表 `Field` 提供 `U` 与 `p` 选项接入 `_field_`，面板 `1` 接入 `color_mode_` 启用连续平滑着色。该端口提供四种显示模式，分别为 `0` 逐单元分块着色、`1` 共享顶点反距离加权连续着色、`2` 保留精确面心值的连续着色以及 `3` 邻域加权滤波平滑预览。
 
-面板 `0` 接入 `LB Color Range` 的 `_index_` 选用默认色带，经 `LB Legend Parameters` 连入 `legend_par_` 端口。`vis_set` 送入 `LB Preview VisualizationSet` 在 Rhino 视口渲染并自动剔除 663 个建筑内部置空点。
+面板 `0` 接入 `LB Color Range` 的 `_index_` 选用 Ladybug Tools 默认原生彩虹色带，经 `LB Legend Parameters` 连入 `legend_par_` 端口。`vis_set` 送入 `LB Preview VisualizationSet` 在 Rhino 视口渲染并自动剔除 663 个建筑内部置空点。
 
 ## 6. 行人高度流场切片解读与计算边界
 

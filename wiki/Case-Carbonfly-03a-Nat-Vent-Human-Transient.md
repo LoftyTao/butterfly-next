@@ -22,11 +22,11 @@
 
 在 OpenFOAM 底层，动态开口对速度采用 `pressureInletOutletVelocity`，对压力采用零参考总压 `totalPressure`，对温度与组分采用 `inletOutlet`，允许每个窗面单元按瞬时通量方向切换进流或出流。
 
-人体九面躯干维持 $34.7\text{ °C}$、即 $307.85\text{ K}$ 恒温。嘴部面积经十倍放大至 $25.0\text{ cm}^2$，保持分钟通气量 $7.2\text{ L/min}$ 守恒，名义连续呼气流速 $0.048\text{ m/s}$。瞬态模式下自动映射为 $0.25\text{ Hz}$、即 $15\text{ bpm}$ 正弦呼吸波形，呼气相注入 $36.0\text{ °C}$、 $46,000\text{ ppm}$ 气体，对应 $Y _ {\text{CO} _ 2} = 0.06825$。
+人体九面躯干维持 $34.7\text{ °C}$、即 $307.85\text{ K}$ 恒温。嘴部选用 `heavy` 活动等级对应较大的未缩放基准面积 $2.5 \times 10^{-4}\text{ m}^2$ 并经十倍放大至 $25.0\text{ cm}^2$（便于体网格稳定解析口腔射流），同时将分钟通气量显式覆写为静息典型值 $7.2\text{ L/min}$ 保持守恒，对应名义连续呼气流速 $0.048\text{ m/s}$；下游热舒适评估另按办公静坐代谢率 `met = 1.2` 独立设定。瞬态模式下自动映射为 $0.25\text{ Hz}$、即 $15\text{ bpm}$ 正弦呼吸波形，呼气相注入 $36.0\text{ °C}$、 $46,000\text{ ppm}$ 气体，按干空气摩尔质量 $M _ {\text{air}} = 28.9647\text{ g/mol}$（近似 $28.97\text{ g/mol}$）与二氧化碳摩尔质量 $M _ {\text{CO} _ 2} = 44.01\text{ g/mol}$ 代入质量分数换算式 $Y _ {\text{CO} _ 2} = x _ {\text{CO} _ 2} M _ {\text{CO} _ 2} / [x _ {\text{CO} _ 2} M _ {\text{CO} _ 2} + (1 - x _ {\text{CO} _ 2}) M _ {\text{air}}]$，得精确质量分数 $Y _ {\text{CO} _ 2} = 0.068263$。
 
 ### 1.2 控制方程与热压公式
 
-空气建模为干空气 $M _ {\text{air}} = 28.9647\text{ g/mol}$ 与二氧化碳 $M _ {\text{CO} _ 2} = 44.01\text{ g/mol}$ 的可压缩理想混合气体，参考压力 $p _ {\text{ref}} = 100,000\text{ Pa}$，黏度遵循 Sutherland 定律。OpenFOAM Foundation v13 瞬态 `multicomponentFluid` 在 PIMPLE 框架下联立求解质量、动量、显焓、二氧化碳质量分数与 P1 辐射方程。
+空气建模为干空气 $M _ {\text{air}} = 28.9647\text{ g/mol}$ 与二氧化碳 $M _ {\text{CO} _ 2} = 44.01\text{ g/mol}$ 的可压缩理想混合气体，参考绝对压力取 Carbonfly 默认值 $p _ {\text{ref}} = 100,000\text{ Pa}$（以 $1\text{ bar}$ 为工程基准，区别于海平面标准大气压 $101,325\text{ Pa}$），黏度遵循 Sutherland 定律。OpenFOAM Foundation v13 瞬态 `multicomponentFluid` 在 PIMPLE 框架下联立求解质量、动量、显焓、二氧化碳质量分数与 P1 辐射方程。
 
 $$\frac{\partial \rho}{\partial t} + \nabla \cdot (\rho \mathbf{u}) = 0$$
 
@@ -36,7 +36,7 @@ $$\frac{\partial (\rho h)}{\partial t} + \nabla \cdot (\rho \mathbf{u} h) = \nab
 
 $$\frac{\partial (\rho Y_{\text{CO}_2})}{\partial t} + \nabla \cdot (\rho \mathbf{u} Y_{\text{CO}_2}) = \nabla \cdot \left[\left(\rho D_{\text{CO}_2} + \frac{\mu_t}{Sc_t}\right)\nabla Y_{\text{CO}_2}\right]$$
 
-式中 $p _ {\text{rgh}} = p - \rho \mathbf{g} \cdot \mathbf{x}$， $\mathbf{g} = (0, 0, -9.81)\text{ m/s}^2$。湍流选用 RNG $k\text{-}\varepsilon$ 模型， $Pr_t = 0.85$， $Sc_t = 0.7$。P1 辐射发射率与吸收率均为 $0.98$，辐射源项为 $S _ {\text{rad}} = \kappa (G - 4\sigma T^4)$。体积浓度 $\text{ppmv}$ 与质量分数 $Y _ {\text{CO} _ 2}$ 换算如下。
+式中 $p _ {\text{rgh}} = p - \rho \mathbf{g} \cdot \mathbf{x}$， $\mathbf{g} = (0, 0, -9.81)\text{ m/s}^2$。湍流选用 RNG $k\text{-}\varepsilon$ 模型， $Pr_t = 0.85$， $Sc_t = 0.7$。P1 辐射表面发射率与介质吸收率均沿用 Carbonfly 默认简化参数 $0.98$（用于室内灰体表面热辐射耦合近似，不代表干燥洁净空气的真实红外吸收系数），辐射源项为 $S _ {\text{rad}} = \kappa (G - 4\sigma T^4)$。体积浓度 $\text{ppmv}$ 与质量分数 $Y _ {\text{CO} _ 2}$ 换算如下。
 
 $$Y_{\text{CO}_2} = \frac{x_{\text{CO}_2} M_{\text{CO}_2}}{x_{\text{CO}_2} M_{\text{CO}_2} + (1 - x_{\text{CO}_2}) M_{\text{air}}}, \qquad x_{\text{CO}_2} = C_{\text{ppm}} \times 10^{-6}$$
 
@@ -44,7 +44,7 @@ $$Y_{\text{CO}_2} = \frac{x_{\text{CO}_2} M_{\text{CO}_2}}{x_{\text{CO}_2} M_{\t
 
 $$Q_{\text{theory}} = \frac{1}{3} C_d A_w \sqrt{\frac{g H_w \Delta T}{T_{\text{avg}}}}$$
 
-式中 $C_d \approx 0.61$ 为锐缘矩形窗孔流量系数， $\Delta T = T _ {\text{room}} - T _ {\text{out}}$， $T _ {\text{avg}}$ 为室内外绝对平均温度。Maas (1995) 经验关系式为 $Q _ {\text{Maas}} = 0.5 A_w \sqrt{0.0056 u^2 + 0.0037 H_w \Delta T + 0.012}$。
+式中 $C_d \approx 0.61$ 为锐缘矩形窗孔流量系数， $\Delta T = T _ {\text{room}} - T _ {\text{out}}$， $T _ {\text{avg}}$ 为室内外绝对平均温度。Maas (1995) 博士论文基于单侧开窗实测换气实验拟合得到经验关系式 $Q _ {\text{Maas}} = 0.5 A_w \sqrt{0.0056 u^2 + 0.0037 H_w \Delta T + 0.012}$（单位 $\text{m}^3/\text{s}$，乘以 $3600$ 折合 $\text{m}^3/\text{h}$），其中 $u$ 为室外未受扰动来流风速（单位 $\text{m/s}$，本算例无主导风压取 $u = 0$），三项经验系数 $0.0056$、 $0.0037$ 与 $0.012$ 分别对应风压驱动项、热压浮力项与室外微风脉动底噪项。
 
 ## 2. 南向动态窗与人体搭建
 
@@ -68,7 +68,7 @@ $$Q_{\text{theory}} = \frac{1}{3} C_d A_w \sqrt{\frac{g H_w \Delta T}{T_{\text{a
 
 中部泳道配置动态窗。`BF Boundary Condition` 的 `_bc_type_` 设为 `OpeningBC`，滑块 `Outdoor T (C)` 当前值 `12.0`、范围 `0.0` 至 `26.0` 接入 `temperature_c_`，`pressure_` 设为 `0.0`，`co2_ppm_` 设为 `400`。输出与 `Dynamic Window` 曲面、`_name_ = window`、`_type_ = Opening` 及 `2` 至 `3` 级加密连入 `BF Face`。
 
-底部泳道调用 `BF Carbonfly Manikin`。`Construct Point` 坐标 `2.0`、`2.2`、`0.2` 接入 `_base_pt_`。其余输入依次为 `occupant_1`、肩宽 `0.34`、高度 `1.08`、头顶至嘴距 `0.17`、活动等级 `heavy`、通气量 `7.2`、放大倍率 `10.0`、方位角 `180.0`、体表温度 `34.7`、呼气温度 `36.0`、呼气浓度 `46000`、`Sinusoidal Breath = False` 与体重 `60.0`。
+底部泳道调用 `BF Carbonfly Manikin`。`Construct Point` 坐标 `2.0`、`2.2`、`0.2` 接入 `_base_pt_`。其余输入依次为 `occupant_1`、肩宽 `0.34`、高度 `1.08`、头顶至嘴距 `0.17`、活动等级 `heavy`、通气量 `7.2`、放大倍率 `10.0`、方位角 `180.0`、体表温度 `34.7`、呼气温度 `36.0`、呼气浓度 `46000`、`Sinusoidal Breath = False` 与体重 `60.0`。其中 `heavy` 等级提供较大的基准口腔面积 $2.5 \times 10^{-4}\text{ m}^2$（放大十倍后达 $25.0\text{ cm}^2$，便于网格稳定捕捉口腔射流），通气量则显式覆写为静息值 `7.2 L/min` 并据此折算呼气流速，下游热舒适另按办公静坐 `met = 1.2` 评估。需要说明的是，虽然画布上 `Sinusoidal Breath` 设为 `False`，但 `BF Carbonfly Manikin` 默认写入了呼吸频率元数据 `breathing_freq_bpm = 15.0`；在下游 `transient` 瞬态模式下，求解写出器依据该频率元数据自动启用正弦呼吸边界（原生 `flowRateInletVelocity` 正弦体积流量入口，频率 $0.25\text{ Hz}$、周期 $4.0\text{ s}$、振幅 $\pi \dot{V}_E$，并在 `T` 与 `CO2` 上施加 `inletOutlet` 边界）。
 
 九片体表恒温壁面加密层级为 `2` 至 `3`，一片嘴部呼吸面加密层级为 `4` 至 `5`。按 Du Bois (1916) 公式参考体表面积为 $1.220\text{ m}^2$，几何体表面积 $1.2147\text{ m}^2$，放大后嘴部面积 $25.0\text{ cm}^2$。三条泳道经 `Merge` 汇集为 `All Faces`。
 
@@ -86,7 +86,7 @@ $$Q_{\text{theory}} = \frac{1}{3} C_d A_w \sqrt{\frac{g H_w \Delta T}{T_{\text{a
 
 ### 3.1 背景网格与瞬态属性
 
-`BF Auto Mesh` 接收 `Mesh Envelope`、`cell_size_ = 0.28` 及 `Inside Point` 坐标 `(0.6, 2.1, 1.5)`。六向各扩展两层单元，生成覆盖 $[-0.56, 4.06] \times [-0.56, 4.06] \times [-0.56, 3.56]\text{ m}^3$ 的 `17` 乘 `17` 乘 `15` 背景网格域。`BF SnappyHexMesh Settings` 设 `_n_procs_ = 4`。
+`BF Auto Mesh` 接收 `Mesh Envelope`、`cell_size_ = 0.28` 及 `Inside Point` 坐标 `(0.6, 2.1, 1.5)`（位于西侧开阔自由流体域内部，远离人体与全部围护壁面，供 `snappyHexMesh` 保留室内空气域）。六向各扩展两层单元，生成覆盖 $[-0.56, 4.06] \times [-0.56, 4.06] \times [-0.56, 3.56]\text{ m}^3$ 的 `17` 乘 `17` 乘 `15` 背景网格域。`BF SnappyHexMesh Settings` 设 `_n_procs_ = 4`。
 
 `BF Model` 接收展平的 `All Faces` 与 `mesh_settings`，`_study_type_` 设为 `indoor`，`_name_` 设为 `03a_simple_nat_vent_human_lod0_transient`，规范化标识为 `bf_03a_simple_nat_vent_human_lod0_transient`。
 
@@ -138,7 +138,7 @@ ParaView 无头渲染的 $X = 2.0\text{ m}$ 剖面图中，核心区保持 $0.28
 
 ### 4.1 求解过程与时序演进
 
-`BF Validate Model` 默认开启以核验补丁与物理参数。计算时将 `BF Run Carbonfly` 的 `Write Case` 与 `Run Solver` 设为 `True`，或向 `run_` 传 `2`，保持 `Run Mesh` 与 `Stage ext4` 开启，依次完成建网、四核分解、瞬态求解与结果重构。
+`BF Validate Model` 默认开启以核验补丁与物理参数。`BF Run Carbonfly` 的 `run_` 端口采用三态控制，`0` 或 `False` 仅待机写盘，`1` 或 `True` 启动带实时残差监控的交互式 TUI 窗口，`2` 执行无窗口静默后台求解。计算时将 `Write Case` 与 `Run Solver` 设为 `True`，或向 `run_` 传 `2`，保持 `Run Mesh` 与 `Stage ext4` 开启，依次完成建网、四核分解、瞬态求解与结果重构。
 
 求解推进 `8,109` 个自适应时间步至 $t = 299.983\text{ s}$，求解器耗时 `1,425.26 s`，全流程耗时 `1,468.87 s`。步长在 `0.0267 s` 至 `0.0891 s` 之间调节，末步 `0.0368 s`。全程最大 Courant 数 `1.350`，末步平均 `0.0177`、最大 `0.9994`。末步各方程初始与终残差如下。
 
@@ -217,7 +217,7 @@ ParaView 无头渲染的 $X = 2.0\text{ m}$ 剖面图中，核心区保持 $0.28
 
 `solution` 与 `probe_cloud` 共同接入 `BF Probe Series`，开启 `Run Post` 执行多时刻采样。`List Item` 配合 `Frame Index` 滑块 `0` 至 `60` 回放各时刻帧。落入人体内部的 `8` 个采样点位于 $y = 2.260\text{ m}$、 $z \in [0.312, 1.188]\text{ m}$，原位保留置空，其余 `568` 个流体点返回有效值。
 
-下方两条支路共享 `LB Color Range` 索引 `0` 与 `LB Legend Parameters`。`BF Load Probe Result` 通过 `CFD Field` 切换 `CO2 (mass frac)`、`Air Temp (C)` 与 `Velocity (U)`，`color_mode_` 设为 `1`。
+下方两条支路共享 `LB Color Range` 索引 `0`（Ladybug 默认 `Original` 蓝绿黄红渐变色带）与 `LB Legend Parameters`。`BF Load Probe Result` 通过 `CFD Field` 切换 `CO2 (mass frac)`、`Air Temp (C)` 与 `Velocity (U)`，`color_mode_` 设为 `1`（该端口枚举为 `0` 单元常色、`1` 连续平滑插值、`2` 格心点保留、`3` 邻域平滑显示）。
 
 `BF Carbonfly IAQ Comfort` 设 `co2_unit_ = mass_fraction`，经 `IAQ Standard` 切换七套国际标准，基于室外 `400 ppm`、相对湿度 `50.0%`、代谢率 `1.2 met`、服装热阻 `0.5 clo` 与 `sitting` 参数计算 Gagge 双节点 `SET`、`PMV`、`T_skin` 与 `T_core`。最右侧 `Stream Filter` 与 `LB Preview VisualizationSet` 切换显示图层。
 
@@ -254,7 +254,7 @@ ParaView 无头渲染的 $X = 2.0\text{ m}$ 剖面图中，核心区保持 $0.28
 | IAQ 标准体系 | 最优等级占比 | 次优等级占比 | 超标或警示占比 |
 | :--- | :---: | :---: | :---: |
 | `EN 16798-1 (EU)` | `Category I 91.02%` | `Category II 8.27%` | `Category III 0.70%` |
-| `LEHB (DE)` | `Acceptable 96.48%` | 无分级 | `Unacceptable 3.52%` |
+| `LEHB (JP)` | `Acceptable 96.48%` | 无分级 | `Unacceptable 3.52%` |
 | `SS 554 (SG)` | `Acceptable 98.94%` | 无分级 | `Unacceptable 1.06%` |
 | `HK EPD` | `Excellent 42.96%` | `Good 53.52%` | `Unacceptable 3.52%` |
 | `UBA (DE)` | `Safe 96.48%` | `Conspicuous 3.52%` | `Unacceptable 0.00%` |

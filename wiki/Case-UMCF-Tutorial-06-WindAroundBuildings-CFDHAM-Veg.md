@@ -20,15 +20,15 @@ Butterfly-Next 允许在同一 Grasshopper 画布中并行汇入 `BF HAM Set` �
 
 单株冠宽约 `4.0 m`，底高 `3.0 m`，顶高 `11.0 m`，整体占据 $x \in [94.90, 110.23]\text{ m}$、 $y \in [86.15, 112.66]\text{ m}$、 $z \in [3.00, 11.00]\text{ m}$。
 
-计算系统含四个求解区域。`air` 求解可压缩浮力稳态 RANS、显焓、比湿、标准 $k\text{-}\varepsilon$ 与植被源项，在 $z > 90\text{ m}$ 设 `60 m` 瑞利阻尼层，`alphaCoeffU = 0.3`、`alphaCoeffT = 0.1`。
+计算系统含四个求解区域。`air` 求解可压缩浮力稳态 RANS、显焓、比湿、标准 $k\text{-}\varepsilon$ 与植被源项，在 $z > 90\text{ m}$ 设 `60 m` 瑞利阻尼层，`alphaCoeffU = 0.3`、`alphaCoeffT = 0.1`。该阻尼混合参数沿用上游官方教程设定，用于在域顶下方 `60 m` 区间将速度与温度平滑松弛至远场环境廓线，抑制紧致街区计算域顶边界的回流、重力内波与温度反射。
 
 辐射域 `vegetation` 额外贴合 `trees.stl` 外包络形成 `air_to_vegetation` 交互面，承担长短波辐射。固体域 `buildings` 与 `ground` 分别挤出 `0.18 m` 与 `2.00 m`，求解毛细压力 $p_c$ 与温度 $T_s$ 方程。
 
 ### 1.2 多孔材料与冠层源项
 
-建筑外墙通过 `BF HAM Set` 选用 `UrbanDistrict` 预设装配双层砖墙保温构造，室内侧经 $h _ {\text{in}} = 8.0\text{ W/(m}^2\cdot\text{K)}$ 连接恒温 `22.0 °C` 室内空气，对应 `295.15 K`。地面通过 `BF HAM Region` 显式覆写为双层混凝土与土壤构造，底面 $z = -2.0\text{ m}$ 保持深层地温 `10.0 °C`，对应 `283.15 K`。
+建筑外墙通过 `BF HAM Set` 选用 `UrbanDistrict` 预设装配双层砖墙保温构造，室内侧经 $h _ {\text{in}} = 8.0\text{ W/(m}^2\cdot\text{K)}$ 连接恒温 `22.0 °C` 室内空气，对应 `295.15 K`。与街谷单层砖墙算例（教程 02 至 04）中将未显式建出的保温层热阻折合进 `h_in = 0.405 W/(m² K)` 不同，本算例 `0.18 m` 双层复合墙体已显式包含 `0.08 m` `Hamstad5Insulation` 保温层，因此 `h_in = 8.0 W/(m² K)` 直接采用常规室内表面综合对流辐射换热系数。地面通过 `BF HAM Region` 显式覆写为双层混凝土与土壤构造，底面 $z = -2.0\text{ m}$ 保持深层地温 `10.0 °C`，对应 `283.15 K`。
 
-两块固体初始均匀温度设为 $T _ {s,0} = 300.0\text{ K}$ 合 `26.85 °C`，初始毛细压力 $p _ {c,0} = -1.0 \times 10^7\text{ Pa}$。表面短波反照率为 `0.3`，长波发射率为 `0.9`。四层材料干态热物性及 `Fine Grid = False` 下的挤出层数列于下表。
+两块固体初始均匀温度设为 $T _ {s,0} = 300.0\text{ K}$ 合 `26.85 °C`，初始毛细压力 $p _ {c,0} = -1.0 \times 10^7\text{ Pa}$（即 $-10\text{ MPa}$）。由 Kelvin 方程 $\text{RH} = \exp\left(\frac{p_c}{\rho_l R_v T}\right)$ 在 $T = 300.0\text{ K}$ 下换算（$\rho_l = 1000\text{ kg/m}^3$、$R_v = 461.5\text{ J/(kg}\cdot\text{K)}$），该毛细压力对应约 `93%` 的孔隙初始相对湿度（温和潮湿初态）。表面短波反照率为 `0.3`，长波发射率为 `0.9`。四层材料干态热物性及 `Fine Grid = False` 下的挤出层数列于下表。
 
 | 多孔区域与材料层 | 材料模型 | 厚度 | 干密度 $\rho$ | 比热容 $c_p$ | 干导热系数 $\lambda_1$ | 默认挤出层数 |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -45,7 +45,7 @@ $$S_k = \rho C_d\thinspace\text{LAD}\left(\beta_p |\mathbf{U}|^3 - \beta_d |\mat
 
 $$R_{n,l} = Q_{\text{sens},l} + Q_{\text{lat},l} = \frac{2\rho c_p}{r_a}\left(T_l - T\right) + \frac{\rho L_v}{r_a + r_s}\left(w_{\text{sat}}(T_l) - w\right)$$
 
-式中阻力系数 $C_d = 0.2$、 $\beta_p = 1.0$、 $\beta_d = 5.1$，最小气孔阻力 $r _ {s,\min} = 150\text{ s/m}$。 $r_a$ 与 $r_s$ 随风速、辐照度与水汽压差更新。
+式中阻力系数 $C_d = 0.2$、 $\beta_p = 1.0$、 $\beta_d = 5.1$，最小气孔阻力 $r _ {s,\min} = 150\text{ s/m}$。在冠层湍动能修正源项 $S_k$ 中，$\beta_p = 1.0$ 为尾流湍动能产生系数（衡量平均流克服冠层形阻耗散的动能转化为湍动能的比例），$\beta_d = 5.1$ 为冠层小尺度涡旋加速耗散系数，二者源自经典植被冠层 $k\text{-}\varepsilon$ 湍流封闭模型（Sanz，2003；Krayenhoff 等，2015；Manickathan 等，2018）。乔木最小气孔阻力 $r _ {s,\min} = 150\text{ s/m}$ 低于草地常用的 `200 s/m`，反映水分充足与强日照下阔叶乔木具备更高的叶片最大气孔导度。 $r_a$ 与 $r_s$ 随风速、辐照度与水汽压差更新。
 
 净辐射 $R _ {n,l}$ 结合 `calcLAI` 输出的短波散度与长波通量迭代求解叶温 $T_l$，并以 $\dot{m} _ v = \text{LAD}\cdot Q _ {\text{lat},l} / L_v$ 注入蒸腾水汽。
 
@@ -102,11 +102,11 @@ $$R_{n,l} = Q_{\text{sens},l} + Q_{\text{lat},l} = \frac{2\rho c_p}{r_a}\left(T_
 
 ![五路属性总装、求解启动与空气域网格质检 Grasshopper 局部画布](assets/umcf-tutorial-06-windaroundbuildings-cfdham-veg/gh_snippet_03_umcf_props_and_run.png)
 
-左侧 `BF UMCF Properties` 依次接收 `_model`、迭代滑块 `Air Iterations = 30` 接入 `_end_time_`、树群 `features_`、气象 `weather_`、地面覆写 `ham_regions_` 与构造集 `ham_set_`。
+左侧 `BF UMCF Properties` 依次接收 `_model`、迭代滑块 `Air Iterations = 30` 接入 `_end_time_`、树群 `features_`、气象 `weather_`、地面覆写 `ham_regions_` 与构造集 `ham_set_`。画布默认将 `Air Iterations` 设为 `30` 系面向四区域大网格教程的快速演示迭代上限，可在数分钟内跑通完整耦合链路；由于第 `30` 步时空气域 $p _ {\text{rgh}}$ 与 $w$ 初始残差仍停留在 `1e-2` 量级，正式工程计算应调大该迭代上限直至残差充分收敛。
 
 下方设 `_solver_ = bfUrbanHAM`、`_hours_ = 1`、`_max_step_ = 100`、`damping_ = 60` 与 `Fine Grid = False`。
 
-右侧 `BF Run UMCF` 接收总装 `model`，由 `Write Case` 与 `Run UMCF` 控制写出与运行，向 `run_` 传入 `2` 时在静默后台执行。`case_dir` 接入 `BF Check Mesh`，设 `region_ = air` 核查贴体空气网格。
+右侧 `BF Run UMCF` 接收总装 `model`，由 `Write Case` 与 `Run UMCF` 控制写出与运行。其中 `run_` 需配合 `_write = True` 使用并支持三态控制，传入 `0` 或 `False` 仅写盘不求解，传入 `1` 或 `True` 写盘并启动带实时残差监控窗口的求解进程，传入 `2` 则写盘并在静默后台执行。`case_dir` 接入 `BF Check Mesh`，设 `region_ = air` 核查贴体空气网格。
 
 ### 4.1 四区域非结构网格与树群单元
 
@@ -150,7 +150,7 @@ $$R_{n,l} = Q_{\text{sens},l} + Q_{\text{lat},l} = \frac{2\rho c_p}{r_a}\left(T_
 
 端到端总耗时 `168.39 s`，其中 `bfUrbanHAM` CPU 时间 `72.88 s`，墙钟时间 `78 s`。前 `10.60 s` 完成 `air` 稳态流场、叶温与辐射更新，后 `62.27 s` 完成两块超 `35` 万单元固体域的非稳态推进。
 
-在 `30` 步 SIMPLE 迭代中，每步调用 `simplifiedVegetation` 子迭代 `6` 至 `8` 次，将叶温 `Tl` 相对残差压至 $7.0 \times 10^{-5}$ 至 $9.6 \times 10^{-5}$。第 `30` 步末各方程最终残差达 $10^{-4}$ 至 $10^{-6}$ 量级，局部连续性误差 `3.58e-06`，全局瞬时误差 `1.40e-06`。空气域残差见下表。
+在 `30` 步 SIMPLE 迭代中，每步调用 `simplifiedVegetation` 子迭代 `6` 至 `8` 次，将叶温 `Tl` 相对残差压至 $7.0 \times 10^{-5}$ 至 $9.6 \times 10^{-5}$。第 `30` 步末各方程最终残差达 $10^{-4}$ 至 $10^{-6}$ 量级，局部连续性误差 `3.58e-06`，全局瞬时误差 `1.40e-06`，但 $p _ {\text{rgh}}$（`4.84e-02`）与 $w$（`8.93e-02`）初始残差仍位于 `1e-2` 量级，属默认 `30` 步快速演示上限下的未完全收敛状态，正式工程分析应显著提高 `Air Iterations` 上限。空气域残差见下表。
 
 | 空气域变量 | 第 1 步初始残差 | 第 16 步初始残差 | 第 30 步初始残差 | 第 30 步最终残差 |
 | :--- | :---: | :---: | :---: | :---: |
@@ -179,7 +179,7 @@ $$R_{n,l} = Q_{\text{sens},l} + Q_{\text{lat},l} = \frac{2\rho c_p}{r_a}\left(T_
 
 `7,200` 个探针中心点中，落入 `25` 栋建筑内部的 `1,535` 个点按原索引留白，其余 `5,665` 个有效点写入帧文件。
 
-`List Item` 与 `Hour Index` 选第 `0` 帧 `t = 3600 s` 送入 `BF Load Probe Result`。配合 `Field`、`color_mode_ = 1`、`LB Color Range` 索引 `0` 与 `LB Legend Parameters`，经 `LB Preview VisualizationSet` 预览。
+`List Item` 与 `Hour Index` 选第 `0` 帧 `t = 3600 s` 送入 `BF Load Probe Result`。配合 `Field`、`color_mode_ = 1`（`color_mode_` 共支持 `0` 单元常色、`1` 连续平滑、`2` 格心点与 `3` 邻域平滑四种模式）、`LB Color Range` 索引 `0` 与 `LB Legend Parameters`，经 `LB Preview VisualizationSet` 预览。
 
 ## 6. 微气候效应与双层固体剖面解析
 

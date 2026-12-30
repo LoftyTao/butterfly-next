@@ -12,13 +12,13 @@
 
 机械通风采用符合常规办公吊顶尺度的局部散流器与回风口，从顶棚 $z = 3.0\text{ m}$ 平面挖除两处边长 `0.4 m` 的正方形开孔，面积均为 $0.16\text{ m}^2$。冷风送风口 `hvac_supply` 布置于靠近南窗区域的 $x \in [1.8, 2.2]\text{ m}$、 $y \in [0.6, 1.0]\text{ m}$，以垂直向下风速 $U_z = -0.35\text{ m/s}$ 送入温度 $19.0\thinspace^\circ\text{C}$、二氧化碳浓度 `400 ppm` 的空调新风，送风体积流量为 $Q _ {\text{sup}} = 0.16 \times 0.35 = 0.056\text{ m}^3/\text{s}$ 即 `56.0 L/s`，对应房间换气次数 `4.2 ACH`。回风口 `hvac_return` 位于北侧 $x \in [1.8, 2.2]\text{ m}$、 $y \in [3.0, 3.4]\text{ m}$，施加零参考表压与防回流出口边界 `PressureOutletBC`。
 
-室内人员热源与二氧化碳源由 `BF Carbonfly Manikin` 生成的坐姿 LOD0 水密人体 `occupant_1` 承担，脚底中心位于 $(2.0, 2.0, 0.0)\text{ m}$ 并面向南侧外窗即 `-Y` 方向。人体肩宽 `0.40 m`、坐姿总高 `1.35 m`、体重 `70.0 kg`，Du Bois 体表面积为 `1.5312 m²`，躯干九个外表面维持 `34.0 °C` 恒温壁面边界以激发自然对流热羽流。口鼻局部补丁 `occupant_1_mouth` 中心位于呼吸高度 $z = 1.18\text{ m}$，肺通气量取轻度办公活动水平 $\dot{V} _ E = 7.2\text{ L/min}$，在保持呼气体积流量守恒的前提下按 `mouth_scale = 8.0` 放大口部几何截面积至 $A_m = 9.6 \times 10^{-4}\text{ m}^2$ 以保证贴体网格完整分辨，对应质量守恒呼气速度由下式决定，呼气温度取 `36.0 °C`，呼出二氧化碳浓度取 `38,000 ppm`。
+室内人员热源与二氧化碳源由 `BF Carbonfly Manikin` 生成的坐姿 LOD0 水密人体 `occupant_1` 承担，脚底中心位于 $(2.0, 2.0, 0.0)\text{ m}$ 并面向南侧外窗即 `-Y` 方向。人体肩宽 `0.40 m`、坐姿总高 `1.35 m`、体重 `70.0 kg`，Du Bois 体表面积为 `1.5312 m²`，躯干九个外表面维持 `34.0 °C` 恒温壁面边界以激发自然对流热羽流，该温度对应夏季薄衣轻办公状态下人体的常规平均皮肤与衣表等效温度。口鼻局部补丁 `occupant_1_mouth` 中心位于呼吸高度 $z = 1.18\text{ m}$，活动等级采用 `light` 轻度办公水平，其未缩放基准口部截面积为 $1.2 \times 10^{-4}\text{ m}^2$（区别于 Carbonfly 独立案例中常选用的 `heavy` 等级基准面积 $2.5 \times 10^{-4}\text{ m}^2$），肺通气量取 $\dot{V} _ E = 7.2\text{ L/min}$。在保持呼气体积流量守恒的前提下，按 `mouth_scale = 8.0` 将口部几何截面积放大 `8` 倍至 $A_m = 9.6 \times 10^{-4}\text{ m}^2$ 以保证贴体网格完整分辨，对应质量守恒呼气速度由下式决定，呼气温度取 `36.0 °C`，呼出二氧化碳浓度取 `38,000 ppm`（约 `3.8%` 体积分数，为成人轻办公呼出气体的常规生理参考值）。
 
 $$U_m = \frac{\dot{V}_E}{60000\thinspace A_m} = \frac{7.2}{60000 \times 9.6 \times 10^{-4}} = 0.125\text{ m/s}$$
 
 ### 围护热耦合与多组分浮力辐射控制方程
 
-上游 Honeybee Energy 按北京 TMYx 气象文件与 ASHRAE `2019::MediumOffice::ClosedOffice` 办公作息，在 IdealAir 空调维持室内空气 `24.0 °C` 制冷设定点的条件下，模拟 7 月 15 日至 7 月 21 日夏季设计周，并提取 7 月 21 日 15 时即 `HOY = 4839` 的逐面内表面温度写入 CFD 壁面边界。
+上游 Honeybee Energy 按北京 TMYx 气象文件与 ASHRAE `2019::MediumOffice::ClosedOffice` 办公作息，在 IdealAir 空调维持室内空气 `24.0 °C` 制冷设定点的条件下，模拟 7 月 15 日至 7 月 21 日夏季设计周，并提取 7 月 21 日 15 时即 `HOY = 4839` 的逐面内表面温度写入 CFD 壁面边界。按平年日历核算，1 月至 6 月及 7 月前 20 日合计 `201` 个整天共 $201 \times 24 = 4{,}824$ 小时，叠加 7 月 21 日第 `15` 时恰好等于 `4839`。
 
 流体求解采用 OpenFOAM Foundation v13 原生多组分可压缩浮力求解器 `foamRun -solver multicomponentFluid`，联立求解空气与二氧化碳两组分质量分数 $Y _ {\text{CO} _ 2}$、动量、显焓 $h$、`RNGkEpsilon` 湍流模型以及 P1 热辐射输运方程。其中 $\rho$ 为由理想气体状态方程决定的混合气体密度， $\mathbf{g}$ 为重力加速度， $G$ 为入射辐射通量， $a$ 为吸收系数。
 
@@ -72,9 +72,9 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 ![贴体网格组装、EnergyPlus SQL 耦合与 Carbonfly 多组分配置局部画布](assets/workflow-02-indoor-carbonfly-hb-energy/gh_snippet_03_model_sql_carbonfly.png)
 
-左侧由 `BF BlockMesh Settings` 构建覆盖 $[-0.25, 4.25] \times [-0.25, 4.25] \times [-0.25, 3.25]\text{ m}$、背景单元尺寸 `0.25 m` 的外扩背景盒，连入 `BF SnappyHexMesh Settings` 并以房间内部点 `(0.5, 2.0, 1.5) m` 作为保留域定位点，启用 4 核并行建网。`BF Model` 汇总 `All Faces` 与贴体网格设置，输出研究类型为 `indoor` 的 `indoor_carbonfly_hb_energy` 模型。
+左侧由 `BF BlockMesh Settings` 构建覆盖 $[-0.25, 4.25] \times [-0.25, 4.25] \times [-0.25, 3.25]\text{ m}$、背景单元尺寸 `0.25 m` 的外扩背景盒，连入 `BF SnappyHexMesh Settings` 并以房间内部点 `(0.5, 2.0, 1.5) m` 作为保留域定位点，启用 4 核并行建网。加密尺度分工上，表面加密面向吊顶送回风口与人体躯干外包络，将贴壁尺度控制在约 `0.1 m` 量级（`(2, 3)` 级对应约 `0.0625` 至 `0.125 m`）以分辨风口射流剪切层与人体热羽流外形；针对人体呼吸带与口部紧邻区的体加密及高阶局部细化进一步压缩至 `0.05 m` 及以下尺度（口部 `(4, 5)` 级），从而在控制总单元规模的同时准确捕捉剧烈的二氧化碳浓度梯度。`BF Model` 汇总 `All Faces` 与贴体网格设置，输出研究类型为 `indoor` 的 `indoor_carbonfly_hb_energy` 模型。
 
-模型随后直接流经 `BF Apply HB Energy SQL`，其 `_sql_file` 端口直连阶段 1 `HB Model to OSM` 的 `sql` 输出。参数 `_hoy_` 设为 `4839` 对应 7 月 21 日 15 时夏季高峰工况，`_side_` 设为 `inside` 读取室内侧壁面温度，`_apply_airflow_` 设为 `False` 以保留吊顶局部散流器的精确送风速度。开关 `Apply SQL` 待机时无损透传模型供几何预览，开启后组件自动匹配全部七张围护表面并更新 `WallBC.temperature_k` 与流体参考温度。下表列出 EnergyPlus 在 `HOY = 4839` 耦合写入的各表面真实内表面温度，室内热区平均气温为 `24.00 °C`，受太阳透射与吸热影响的南向玻璃窗达到最高温度 `30.28 °C`，屋顶内表面受太阳辐射传热升至 `28.35 °C`。
+模型随后直接流经 `BF Apply HB Energy SQL`，其 `_sql_file` 端口直连阶段 1 `HB Model to OSM` 的 `sql` 输出。参数 `_hoy_` 设为 `4839` 对应 7 月 21 日 15 时夏季高峰工况（前 `201` 整天合 $201 \times 24 = 4{,}824$ 小时再加 `15` 时），`_side_` 设为 `inside` 读取室内侧壁面温度，`_apply_airflow_` 设为 `False` 以保留吊顶局部散流器的精确送风速度。开关 `Apply SQL` 待机时无损透传模型供几何预览，开启后组件自动匹配全部七张围护表面并更新 `WallBC.temperature_k` 与流体参考温度。下表列出 EnergyPlus 在 `HOY = 4839` 耦合写入的各表面真实内表面温度，室内热区平均气温为 `24.00 °C`，受太阳透射与吸热影响的南向玻璃窗达到最高温度 `30.28 °C`，屋顶内表面受太阳辐射传热升至 `28.35 °C`。
 
 | 围护补丁标识符 | 表面语义类型 | EnergyPlus 内表面温度 |
 | :--- | :--- | :---: |
@@ -86,13 +86,13 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 | `office_room_Bottom` | `Floor` | `27.61 °C` |
 | `office_room_Back` | `Wall` | `27.60 °C` |
 
-耦合完成的模型直接送入 `BF Carbonfly Properties`。组件设定 `_sim_mode_ = steady`、`_solver_mode_ = multicomponent`、室内初始背景二氧化碳 `400 ppm`、初始气温 `24.0 °C`，开启 P1 辐射 `_radiation_ = True` 与 `RNGkEpsilon` 湍流模型，最大迭代步数 `_end_time_ = 800`，写出间隔 `200`。
+耦合完成的模型直接送入 `BF Carbonfly Properties`。组件设定 `_sim_mode_ = steady`、`_solver_mode_ = multicomponent`、室内初始背景二氧化碳 `400 ppm`、初始气温 `24.0 °C`，开启 P1 辐射 `_radiation_ = True` 与 `RNGkEpsilon` 湍流模型，最大迭代步数 `_end_time_ = 800`，写出间隔 `200`。稳态多组分浮力与辐射强耦合迭代收敛较慢，选用 `800` 步可在较短运行时间内使速度、二氧化碳组分与辐射场平稳衰减至 $10^{-3}$ 量级，而每 `200` 步写出一次共保留 `4` 个时间目录，既便于中途抽检收敛趋势又避免写出冗余磁盘文件。
 
 ## 5. 模型检核、网格质量与多组分稳态求解
 
 ![模型校验、Carbonfly 求解执行、网格检查与解耦采样局部画布](assets/workflow-02-indoor-carbonfly-hb-energy/gh_snippet_04_validate_solve_probe.png)
 
-画布第三阶段将配置完成的 `Carbonfly Model` 并行接入 `BF Validate Model` 与 `BF Run Carbonfly`。默认开启的 `BF Validate Model` 在不启动 WSL2 的情况下即可返回校验通过状态。确认环境就绪后，开启 `BF Run Carbonfly` 的 `Write Case` 与 `Run Solver`，组件自动在 WSL2 OpenFOAM Foundation v13 中经原生 `ext4` 暂存目录执行 4 核并行 `snappyHexMesh` 与 `foamRun -solver multicomponentFluid`，完成后将 `case_dir` 传给 `BF Check Mesh` 核验网格，并将 `solution` 传给 `BF Run PostProcess`。
+画布第三阶段将配置完成的 `Carbonfly Model` 并行接入 `BF Validate Model` 与 `BF Run Carbonfly`。默认开启的 `BF Validate Model` 在不启动 WSL2 的情况下即可返回校验通过状态。确认环境就绪后，开启 `BF Run Carbonfly` 的 `Write Case` 与 `Run Solver`（对应 `_write` 与 `run_` 端口，其中 `run_` 取 `0` 或 `False` 仅写出算例目录，取 `1` 或 `True` 启动带实时残差与按键控制的交互式终端监控窗口，取 `2` 则在后台静默运行），组件自动在 WSL2 OpenFOAM Foundation v13 中经原生 `ext4` 暂存目录执行 4 核并行 `snappyHexMesh` 与 `foamRun -solver multicomponentFluid`，完成后将 `case_dir` 传给 `BF Check Mesh` 核验网格，并将 `solution` 传给 `BF Run PostProcess`。
 
 ### 贴体计算网格质量
 
@@ -155,7 +155,7 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 后处理阶段通过 `BF Post Probe Grid` 与 `BF Run PostProcess` 独立提取 `U`、`T` 与 `CO2` 组分场，无需将大量探针写入求解期控制字典。画布内置两张可经 `Stream Filter` 自由切换的采样网格，分别为贯穿南窗、送回风口与坐姿人体口部的竖向中心剖面 $x = 2.0\text{ m}$（`40 × 30` 共 `1,200` 点，扣除人体内部遮挡后有效点 `1,174` 个）以及坐姿呼吸带水平切面 $z = 1.18\text{ m}$（`32 × 32` 共 `1,024` 点，扣除人体截断后有效点 `1,016` 个）。
 
-下游 `BF Load Probe Result` 支持在速度矢量、摄氏气温与二氧化碳质量分数间切换，`BF Carbonfly IAQ Comfort` 读取同一 `result_json` 并按 `co2_unit_ = mass_fraction`、`EN` 标准与静坐姿态计算逐点 `CO2_ppm`、`SET`、`PMV_Gagge`、`T_skin_C` 与 `T_core_C`。两侧共享 `LB Color Range` 索引 `1` 的 `Nuanced` 色标，经 `Stream Filter` 与 `LB Preview VisualizationSet` 在边界预览、流场切片与空气品质舒适度图层间切换。两张采样切面的关键物理量统计见下表。
+下游 `BF Load Probe Result` 支持在速度矢量、摄氏气温与二氧化碳质量分数间切换，其 `color_mode_` 端口提供 `0` 单元常色、`1` 连续平滑、`2` 格心点连续插值与 `3` 邻域平滑滤波四种显示模式（本算例采用 `1` 以平滑展示室内羽流梯度）。`BF Carbonfly IAQ Comfort` 读取同一 `result_json` 并按 `co2_unit_ = mass_fraction`、`EN` 标准与静坐姿态计算逐点 `CO2_ppm`、`SET`、`PMV_Gagge`、`T_skin_C` 与 `T_core_C`。两侧共享 `LB Color Range` 索引 `1` 对应的 `Nuanced` 连续色带（区别于索引 `0` 的 `Original` 色带），经 `Stream Filter` 与 `LB Preview VisualizationSet` 在边界预览、流场切片与空气品质舒适度图层间切换。两张采样切面的关键物理量统计见下表。
 
 | 采样切片与物理量 | 最小值 | 平均值 | 95 分位或最大值 |
 | :--- | :---: | :---: | :---: |

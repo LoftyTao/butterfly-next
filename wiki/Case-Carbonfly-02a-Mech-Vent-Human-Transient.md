@@ -22,7 +22,7 @@
 
 ### 1.2 多组分控制方程与单区箱式基准
 
-OpenFOAM v13 `multicomponentFluid` 求解器将空气建模为干空气与二氧化碳的理想气体二元混合物，摩尔质量分别为 $M _ {\text{air}} = 28.9647\text{ g/mol}$ 与 $M _ {\text{CO2}} = 44.01\text{ g/mol}$。求解器联立 RNG $k\text{-}\varepsilon$ 湍流模型与 P1 辐射模型求解质量、动量、显焓、组分质量分数 $Y _ {\text{CO2}}$ 及入射辐射强度 $G$ 的耦合瞬态方程。
+OpenFOAM v13 `multicomponentFluid` 求解器将空气建模为干空气与二氧化碳的理想气体二元混合物，摩尔质量分别为 $M _ {\text{air}} = 28.9647\text{ g/mol}$ 与 $M _ {\text{CO2}} = 44.01\text{ g/mol}$，热物性参考绝对压力采用 Carbonfly 默认值 $p _ {\text{ref}} = 100{,}000\text{ Pa}$（以 $1\text{ bar}$ 为工程基准，区别于海平面标准大气压 $101{,}325\text{ Pa}$）。求解器联立 RNG $k\text{-}\varepsilon$ 湍流模型与 P1 辐射模型求解质量、动量、显焓、组分质量分数 $Y _ {\text{CO2}}$ 及入射辐射强度 $G$ 的耦合瞬态方程。其中 P1 辐射默认将表面发射率与介质吸收率均设为 $0.98$，属于 Carbonfly 为灰体壁面热辐射耦合设定的简化参数，并不代表干燥洁净空气的真实红外吸收系数。
 
 $$\frac{\partial \rho}{\partial t} + \nabla \cdot (\rho \mathbf{u}) = 0$$
 
@@ -34,7 +34,7 @@ $$\frac{\partial (\rho Y_{\text{CO2}})}{\partial t} + \nabla \cdot (\rho \mathbf
 
 $$Y_{\text{CO2}} = \frac{x_{\text{CO2}} M_{\text{CO2}}}{x_{\text{CO2}} M_{\text{CO2}} + (1 - x_{\text{CO2}}) M_{\text{air}}}$$
 
-单区充分混合箱式模型用于提供全局稀释基准。送风体积流量为 $\dot{V} _ {\text{sup}} = 0.49 \times 0.2 = 0.098\text{ m}^3/\text{s}$，换气次数 $\text{ACH} = 3600\dot{V} _ {\text{sup}}/V \approx 9.60\text{ h}^{-1}$，名义时间常数 $\tau = V / \dot{V} _ {\text{sup}} \approx 375.0\text{ s}$。将呼吸视为净排放率 $\dot{V} _ {\text{CO2}} = \dot{V} _ E x _ {\text{exh}}$ 的持续源项，稳态平衡浓度 $C _ \infty$ 与瞬态稀释曲线 $C(t)$ 如下。
+单区充分混合箱式模型用于提供全局稀释基准。送风体积流量为 $\dot{V} _ {\text{sup}} = 0.49 \times 0.2 = 0.098\text{ m}^3/\text{s}$，换气次数 $\text{ACH} = 3600\dot{V} _ {\text{sup}}/V \approx 9.62\text{ h}^{-1}$，按净流体体积计算的名义时间常数为 $\tau = V / \dot{V} _ {\text{sup}} = 36.6876 / 0.098 \approx 374.4\text{ s}$（若按未扣除人体的房间毛容积 $36.75\text{ m}^3$ 估算则为 $375.0\text{ s}$，两者在 $300\text{ s}$ 处的箱式预测差值不足 $0.4\text{ ppm}$）。将呼吸视为净排放率 $\dot{V} _ {\text{CO2}} = \dot{V} _ E x _ {\text{exh}}$ 的持续源项，稳态平衡浓度 $C _ \infty$ 与瞬态稀释曲线 $C(t)$ 如下。
 
 $$C_\infty = C_{\text{sup}} + \frac{\dot{V}_{\text{CO2}}}{\dot{V}_{\text{sup}}} = 400 + \frac{1.2 \times 10^{-4} \times 46{,}000}{0.098} \approx 456.33\text{ ppm}$$
 
@@ -54,7 +54,7 @@ $$C(t) = C_\infty + (C_0 - C_\infty)\exp\left(-\frac{t}{\tau}\right)$$
 
 下方三条边界泳道分别构建六面围护壁面、送风口与回风口。天花板在 $z = 3.0\text{ m}$ 处经原生 `Boundary Surfaces` 从外框矩形扣出两处风口内孔，避免共面重叠。第一条泳道将 `Room Walls (6)` 接入 `BF Face`，`_name_` 设为 `wall`，恒温 `22.0` 的 `BF Wall` 连入 `_bc_`，加密范围 `_refine_min_` 与 `_refine_max_` 设为 `1` 和 `2`。
 
-第二条泳道将滑块 `U_in (m/s)` 取值 `-0.2`，范围 `-1.5` 至 `-0.05`，经原生 `Unit Z` 输出矢量 `(0, 0, -0.2)` 接入 `BF HVAC Inlet` 的 `_velocity_` 端口。`_role_` 设为 `supply`，`_supply_temp_c_` 设为 `20.0`，`co2_ppm_` 设为 `400`。
+第二条泳道将滑块 `U_in (m/s)` 取值 `-0.2`，范围 `-1.5` 至 `-0.05`，经原生 `Unit Z` 输出矢量 `(0, 0, -0.2)` 接入 `BF HVAC Inlet` 的 `_velocity_` 端口。`_role_` 设为 `supply`，`_supply_temp_c_` 设为 `20.0`，`co2_ppm_` 设为 `400`，入口湍流强度 $I$ 与混合长度 $l$ 保留默认 `0.08` 与 `0.05 m`，底层按 $k = 1.5(UI)^2$ 与 $\varepsilon = C_\mu^{3/4} k^{3/2} / l$（$C_\mu = 0.09$）换算入口湍流参数。
 
 输出连入 `Inlet Patch` 的 `BF Face`，`_name_` 设为 `inlet`，`_type_` 设为 `Inlet`，加密等级 `2` 至 `3`。第三条泳道将 `_role_` 为 `return` 的 `BF HVAC Inlet` 绑定至 `Outlet Patch` 的 `BF Face`，`_name_` 设为 `outlet`，`_type_` 设为 `Outlet`，加密等级 `2` 至 `3`。
 
@@ -68,7 +68,7 @@ $$C(t) = C_\infty + (C_0 - C_\infty)\exp\left(-\frac{t}{\tau}\right)$$
 
 `_angle_` 设为 `180.0`，使面部朝向由默认 $+Y$ 转向 $-Y$。热学与呼吸输入包括 `_body_temp_c_ = 34.7`、`_exhale_temp_c_ = 36.0`、`_exhale_co2_ = 46000`、`_breath_rate_ = 7.2` 与 `_weight_kg_ = 60.0`。
 
-重体力活动基准口腔面积仅 $2.5 \times 10^{-4}\text{ m}^2$，在室内粗网格下易被切割吞并。画布将 `_activity_` 设为 `heavy`，`_mouth_scale_` 设为 `10.0`。组件保持呼气体积流量 $\dot{V} _ E = 7.2\text{ L/min}$ 守恒，按宽高比 $1.5$ 将嘴部放大至 $0.0025\text{ m}^2$，宽 $0.0612\text{ m}$、高 $0.0408\text{ m}$，自动换算平均呼气风速 $U _ {\text{mouth}} = \dot{V} _ E / A _ {\text{mouth}} = 0.048\text{ m/s}$。Du Bois 体表面积经验式与几何躯干表面积对照如下。
+在 `BF Carbonfly Manikin` 中，`heavy` 活动等级对应较大的未缩放基准口腔面积 $2.5 \times 10^{-4}\text{ m}^2$（高于 `light` 的 $1.2 \times 10^{-4}\text{ m}^2$ 与 `medium` 的 $1.8 \times 10^{-4}\text{ m}^2$），但在室内粗网格下直接离散仍易被切割吞并。因此画布将 `_activity_` 设为 `heavy` 并配合 `_mouth_scale_ = 10.0` 将嘴部放大至 $0.0025\text{ m}^2$（宽 $0.0612\text{ m}$、高 $0.0408\text{ m}$），以便体网格稳定解析口腔射流。同时，呼吸通气量显式覆写为静息典型值 $\dot{V} _ E = 7.2\text{ L/min}$ 而非重体力通气量，组件保持该流量守恒并按缩放面积自动折算平均呼气风速 $U _ {\text{mouth}} = \dot{V} _ E / A _ {\text{mouth}} = 0.048\text{ m/s}$；下游 `BF Carbonfly IAQ Comfort` 的热舒适评估则另按办公静坐代谢率 `_met_ = 1.2` 独立设定。Du Bois 体表面积经验式与几何躯干表面积对照如下。
 
 $$\text{BSA} = 0.007184 \times H_{\text{cm}}^{0.725} \times W_{\text{kg}}^{0.425} = 0.007184 \times 108^{0.725} \times 60^{0.425} = 1.2199\text{ m}^2$$
 
@@ -102,11 +102,11 @@ $$\text{BSA} = 0.007184 \times H_{\text{cm}}^{0.725} \times W_{\text{kg}}^{0.425
 
 ### 3.1 背景网格与瞬态属性
 
-`BF Auto Mesh` 接收上游 `Mesh Envelope` 至 `_domain`，`cell_size_` 面板设为 `0.28`，`Construct Point` 坐标 `0.597`、`1.5`、`1.5` 接入 `loc_in_mesh_` 指定室内流体域种子点。组件在房间外围预留两层缓冲网格，生成 `17 × 17 × 15` 六面体背景拓扑并连入 `BF SnappyHexMesh Settings`。`_n_procs_` 设为 `4` 开启四核并行，`castellated`、`snap` 与特征角保持默认。
+`BF Auto Mesh` 接收上游 `Mesh Envelope` 至 `_domain`，`cell_size_` 面板设为 `0.28`，`Construct Point` 坐标 `0.597`、`1.5`、`1.5` 接入 `loc_in_mesh_` 指定室内流体域种子点。该坐标沿用上游 `RWTH-E3D/carbonfly` 示例室内的自由流体域内部定位点，确保远离人体与全部围护壁面以供 `snappyHexMesh` 保留空气域。组件在房间外围预留两层缓冲网格，生成 `17 × 17 × 15` 六面体背景拓扑并连入 `BF SnappyHexMesh Settings`。`_n_procs_` 设为 `4` 开启四核并行，`castellated`、`snap` 与特征角保持默认。
 
 `BF Model` 接收拍平后的 `All Faces` 与 `mesh_settings_`，`_study_type_` 设为 `indoor`，`_name_` 设为 `02a_simple_mech_vent_human_lod0_transient`。模型输出连入 `BF Carbonfly Properties` 与 `BF Visualize by BC`。
 
-瞬态属性中 `_sim_mode_` 设为 `transient`，`_amb_co2_ppm_` 设为 `1000.0`，`_amb_temp_c_` 设为 `26.85`，`P1 Radiation` 设为 `True`，`_turbulence_` 设为 `RNGkEpsilon`。时间控制滑块 `End Time` 设为 `300 s`，初始步长 `_delta_t_` 设为 `0.05 s`，写盘间隔 `_write_int_` 设为 `5`。
+瞬态属性中 `_sim_mode_` 设为 `transient`，`_amb_co2_ppm_` 设为 `1000.0`，`_amb_temp_c_` 设为 `26.85`，`P1 Radiation` 设为 `True`，`_turbulence_` 设为 `RNGkEpsilon`。时间控制滑块 `End Time` 设为 `300 s`，初始步长 `_delta_t_` 设为 `0.05 s`，写盘间隔 `_write_int_` 设为 `5`。选择 `5 s` 间隔在 `300 s` 长时程瞬态算例中输出 `60` 帧三维场，用于平衡磁盘存储体量、后处理采样耗时与宏观浓度演化分辨率，该间隔对 `4.0 s` 呼吸周期的相位混叠影响见第 6.2 节局限性说明。
 
 ### 3.2 网格形态与质量统计
 
@@ -154,7 +154,7 @@ ParaView 无头渲染的 `Surface With Edges` 平行投影模式切取过人体�
 
 `BF Carbonfly Properties` 输出连入 `BF Validate Model` 与 `BF Run Carbonfly`。打开文件时 `Validate` 默认开启以核对边界完备性与扩展属性。
 
-启动计算时将 `Write Case` 与 `Run Solver` 设为 `True`，`Run Mesh` 与 `Stage ext4` 保持开启，自动执行建网、四核分区与 `0–300 s` 瞬态求解。右侧 `BF Check Mesh` 与 `BF Load Mesh` 从 `case_dir` 读取网格质量并载入 18 个补丁检查 `occupant_1_mouth` 完整性。
+启动计算时将 `Write Case` 与 `Run Solver` 设为 `True`，`Run Mesh` 与 `Stage ext4` 保持开启，自动执行建网、四核分区与 `0–300 s` 瞬态求解。`BF Run Carbonfly` 的 `run_` 端口支持三态控制，`0` 或 `False` 仅待机写盘，`1` 或 `True` 启动带实时残差监控的交互式 TUI 窗口，`2` 执行无窗口静默后台求解。右侧 `BF Check Mesh` 与 `BF Load Mesh` 从 `case_dir` 读取网格质量并载入 18 个补丁检查 `occupant_1_mouth` 完整性。
 
 四核计算启用 `maxCo = 1.0` 自适应时间步，完成 `10,241` 个时间步抵达 $t = 300.009\text{ s}$，总耗时 `1,457.3 s`。步长在 `0.0215 s` 至 `0.1659 s` 之间调节，末步为 `0.0391 s`。全程最大库朗数 `1.381`，末步平均库朗数 `0.0336`、最大库朗数 `0.9907`。
 
@@ -162,7 +162,7 @@ ParaView 无头渲染的 `Surface With Edges` 平行投影模式切取过人体�
 
 ### 4.2 全室稀释演化与单区箱式对照
 
-下表对比 `0` 至 `300 s` 期间单区箱式解析解 $C _ \infty = 456.33\text{ ppm}$、 $\tau = 375.0\text{ s}$ 与三维瞬态全室体积均值及中轴切片统计值。
+下表对比 `0` 至 `300 s` 期间单区箱式解析解（平衡浓度 $C _ \infty = 456.33\text{ ppm}$，净容积名义时间常数 $\tau = 374.4\text{ s}$，表中参照列按毛容积近似 $\tau = 375.0\text{ s}$ 计算，两者差值小于 $0.4\text{ ppm}$）与三维瞬态全室体积均值及中轴切片统计值。
 
 | 时刻 / s | 单区箱式 CO₂ / ppm | 全室体平均 CO₂ / ppm | 切片平均 CO₂ / ppm | 切片峰值 CO₂ / ppm | 全室体平均气温 / °C |
 | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -186,7 +186,7 @@ ParaView 无头渲染的 `Surface With Edges` 平行投影模式切取过人体�
 
 网格接入 `BF Post Probe Grid`，`_name_` 设为 `cf_slice`，`_fields_` 设为 `CO2`、`T` 与 `U`。连同上游 `solution` 接入 `BF Probe Series`，开启 `Run Post` 后输出全部瞬态帧，并经 `List Item` 与 `Frame Index` 滑块切换时刻。落入人体躯干内部的 `8` 个面心自动置空并保留原有网格索引。
 
-下方泳道共享 `LB Color Range` 索引 `0` 与 `LB Legend Parameters`。上支路 `BF Load Probe Result` 配合 `CFD Field` 列表切换 `CO2`、`T_C` 与 `U`，`Arrow Scale` 控制矢量箭头，`color_mode_` 设为 `1`。
+下方泳道共享 `LB Color Range` 索引 `0`（Ladybug 默认 `Original` 蓝绿黄红渐变色带）与 `LB Legend Parameters`。上支路 `BF Load Probe Result` 配合 `CFD Field` 列表切换 `CO2`、`T_C` 与 `U`，`Arrow Scale` 控制矢量箭头，`color_mode_` 设为 `1`（枚举涵盖 `0` 单元常色、`1` 连续平滑插值、`2` 格心点保留、`3` 邻域平滑显示）。
 
 下支路 `BF Carbonfly IAQ Comfort` 设 `co2_unit_ = mass_fraction`，`_outdoor_co2_ = 400`，按 `IAQ Standard` 默认 `EN 16798-1` 评估七套国际标准。
 

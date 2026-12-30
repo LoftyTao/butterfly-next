@@ -20,13 +20,13 @@
 
 $$\text{BSA} = 0.007184 \cdot H_{\text{cm}}^{0.725} \cdot m_b^{0.425} = 1.2199\text{ m}^2$$
 
-口部中心距头顶垂直距离 `stv_height` 为 $0.17\text{ m}$，坐标为 $(2.0, 2.115, 1.11)\text{ m}$。按 `heavy` 活动水平基准口面积 $A _ {m,0} = 2.5 \times 10^{-4}\text{ m}^2$ 并取缩放系数 `mouth_scale = 10.0`，缩放后口面积 $A_m = 2.50 \times 10^{-3}\text{ m}^2$，宽 $61.2\text{ mm}$、高 $40.8\text{ mm}$。
+口部中心距头顶垂直距离 `stv_height` 为 $0.17\text{ m}$，坐标为 $(2.0, 2.115, 1.11)\text{ m}$。模型选取 `heavy` 活动等级以获得较大的基准未缩放口面积 $A _ {m,0} = 2.5 \times 10^{-4}\text{ m}^2$（高于 `light` 的 $1.2 \times 10^{-4}\text{ m}^2$ 与 `medium` 的 $1.8 \times 10^{-4}\text{ m}^2$），再取缩放系数 `mouth_scale = 10.0` 将口面积放大至 $A_m = 2.50 \times 10^{-3}\text{ m}^2$（宽 $61.2\text{ mm}$、高 $40.8\text{ mm}$），以便体网格稳定解析口腔射流。
 
-保持分钟通气量 $\dot{V} _ {\text{exh}} = 7.2\text{ L/min} = 1.20 \times 10^{-4}\text{ m}^3/\text{s}$ 守恒，导出平均呼气风速 $U _ {\text{mouth}} = \dot{V} _ {\text{exh}} / A_m = 0.0480\text{ m/s}$。口部沿 $(0, -1, 0)$ 呼出 $36.0\text{ °C}$、即 $309.15\text{ K}$ 及浓度 $C _ {\text{exh}} = 46,000\text{ ppm}$ 的气流。九面体表维持 $34.7\text{ °C}$、即 $307.85\text{ K}$ 恒温无滑移条件。
+分钟通气量显式覆写为静息典型值 $\dot{V} _ {\text{exh}} = 7.2\text{ L/min} = 1.20 \times 10^{-4}\text{ m}^3/\text{s}$ 并保持流量守恒，据此折算平均呼气风速 $U _ {\text{mouth}} = \dot{V} _ {\text{exh}} / A_m = 0.0480\text{ m/s}$；下游热舒适评估则另按办公静坐代谢率 `met = 1.2` 独立设定。口部沿 $(0, -1, 0)$ 呼出 $36.0\text{ °C}$、即 $309.15\text{ K}$ 及浓度 $C _ {\text{exh}} = 46,000\text{ ppm}$ 的气流。九面体表维持 $34.7\text{ °C}$、即 $307.85\text{ K}$ 恒温无滑移条件。
 
 ### 1.2 控制方程与单区箱式平衡
 
-室内空气由干空气 $M _ {\text{air}} = 28.9647\text{ g/mol}$ 与二氧化碳 $M _ {\text{CO} _ 2} = 44.01\text{ g/mol}$ 组成，参考压力 $p _ {\text{ref}} = 100,000\text{ Pa}$。OpenFOAM Foundation v13 `multicomponentFluid` 在稳态 RANS 框架下联立 RNG $k\text{-}\varepsilon$ 湍流与 P1 辐射模型，表面发射率与吸收率均为 $0.98$。
+室内空气由干空气 $M _ {\text{air}} = 28.9647\text{ g/mol}$ 与二氧化碳 $M _ {\text{CO} _ 2} = 44.01\text{ g/mol}$ 组成，参考绝对压力取 Carbonfly 默认值 $p _ {\text{ref}} = 100,000\text{ Pa}$（以 $1\text{ bar}$ 为工程基准，区别于海平面标准大气压 $101,325\text{ Pa}$）。OpenFOAM Foundation v13 `multicomponentFluid` 在稳态 RANS 框架下联立 RNG $k\text{-}\varepsilon$ 湍流与 P1 辐射模型，表面发射率与介质吸收率均取 Carbonfly 默认简化参数 $0.98$（用于灰体表面辐射换热耦合近似，不代表干燥洁净空气的真实红外吸收系数）。
 
 $$\nabla \cdot (\rho \mathbf{u}) = 0$$
 
@@ -58,7 +58,7 @@ $$C_{\infty,\text{vol}} = C_{\text{sup}} + \frac{\dot{V}_{\text{exh}} C_{\text{e
 
 第二条泳道将 `Room Walls (6)` 接入 `BF Face`，`_name_` 设为 `wall`，自动展开为 `wall_0` 至 `wall_5`。面板 `22.0` 接入 `BF Wall` 并连入 `_bc_`，加密范围 `_refine_min_` 与 `_refine_max_` 设为 `1` 与 `2`。
 
-第三条泳道配置顶送风口。滑块 `U_in (m/s)` 取值 `-0.20`，范围 `-1.50` 至 `-0.05`，经 `Unit Z` 输出矢量 `(0, 0, -0.2)` 连入 `BF HVAC Inlet`。`_role_` 设为 `supply`，`_supply_temp_c_` 设为 `20.0`，`co2_ppm_` 设为 `400`，湍流强度与混合长度保留默认 `0.08` 与 `0.05 m`。
+第三条泳道配置顶送风口。滑块 `U_in (m/s)` 取值 `-0.20`，范围 `-1.50` 至 `-0.05`，经 `Unit Z` 输出矢量 `(0, 0, -0.2)` 连入 `BF HVAC Inlet`。`_role_` 设为 `supply`，`_supply_temp_c_` 设为 `20.0`，`co2_ppm_` 设为 `400`，入口湍流强度 $I$ 与混合长度 $l$ 保留默认 `0.08` 与 `0.05 m`（室内送风小风口特征尺度），底层按 $k = 1.5(UI)^2$ 与 $\varepsilon = C_\mu^{3/4} k^{3/2} / l$（$C_\mu = 0.09$）换算入口湍流边界。
 
 生成边界与 `Inlet Patch`、`_name_ = inlet`、`_type_ = Inlet` 及 `2` 至 `3` 级加密接入 `BF Face`。第四条泳道设 `_role_ = return`，构建零表压防回流 `PressureOutletBC` 并绑定至 `outlet`，加密等级 `2` 至 `3`。
 
@@ -88,7 +88,7 @@ $$C_{\infty,\text{vol}} = C_{\text{sup}} + \frac{\dot{V}_{\text{exh}} C_{\text{e
 
 ### 3.1 背景网格与稳态属性
 
-`BF Auto Mesh` 接收 `Mesh Envelope` 与背景单元尺寸 `0.28`，六向各外扩两层缓冲单元，生成覆盖 $[-0.56, 4.06] \times [-0.56, 4.06] \times [-0.56, 3.56]\text{ m}^3$ 的 `17` 乘 `17` 乘 `15` 六面体背景域。`Construct Point` 坐标 `0.597`、`1.5`、`1.5` 作为 `Inside Point` 接入 `loc_in_mesh_`。
+`BF Auto Mesh` 接收 `Mesh Envelope` 与背景单元尺寸 `0.28`，六向各外扩两层缓冲单元，生成覆盖 $[-0.56, 4.06] \times [-0.56, 4.06] \times [-0.56, 3.56]\text{ m}^3$ 的 `17` 乘 `17` 乘 `15` 六面体背景域。`Construct Point` 坐标 `0.597`、`1.5`、`1.5` 沿用上游 `RWTH-E3D/carbonfly` 示例室内的自由流体域内部定位点，避开人体与全部围护壁面，作为 `Inside Point` 接入 `loc_in_mesh_` 以指示 `snappyHexMesh` 保留空气域。
 
 `BF SnappyHexMesh Settings` 的 `_n_procs_` 设为 `4`，开启阶梯切割与表面吸附，关闭棱柱层，相邻加密缓冲 `3` 格，特征角 `150°`。
 
@@ -148,9 +148,9 @@ $$C_{\infty,\text{vol}} = C_{\text{sup}} + \frac{\dot{V}_{\text{exh}} C_{\text{e
 
 ### 4.1 求解过程与残差变化
 
-`CF Model` 分别驱动 `BF Validate Model` 与 `BF Run Carbonfly`。打开文件时 `Validate` 默认开启以检查几何闭合性、补丁命名与 Schema 约束。计算时将 `Write Case` 与 `Run Solver` 切换为 `True`，保持 `Run Mesh` 与 `Stage ext4` 开启。`case_dir` 同时输出至 `BF Check Mesh` 与 `BF Load Mesh`。
+`CF Model` 分别驱动 `BF Validate Model` 与 `BF Run Carbonfly`。打开文件时 `Validate` 默认开启以检查几何闭合性、补丁命名与 Schema 约束。`BF Run Carbonfly` 的 `run_` 端口支持三态控制，`0` 或 `False` 仅待机写盘，`1` 或 `True` 启动带实时残差监控的交互式 TUI 窗口，`2` 为无窗口静默后台求解。计算时将 `Write Case` 与 `Run Solver` 切换为 `True` 或向 `run_` 传入 `2`，保持 `Run Mesh` 与 `Stage ext4` 开启。`case_dir` 同时输出至 `BF Check Mesh` 与 `BF Load Mesh`。
 
-四核并行求解执行 `2,000` 步 SIMPLE 迭代，纯计算耗时 `86.8 s`，挂钟耗时 `86.0 s`。松弛因子设为 `p_rgh` 与 `rho` 取 `0.2`，速度、焓、 $\text{CO} _ 2$、湍流及辐射取 `0.3`。各方程残差下降两个至三个数量级后在第 `2,000` 步写盘结束，始末残差见下表。
+四核并行求解执行 `2,000` 步 SIMPLE 迭代，纯计算耗时 `86.8 s`，挂钟耗时 `86.0 s`。鉴于稳态浮力多组分求解中可压缩密度、热浮力、 $\text{CO} _ 2$ 组分与 P1 辐射之间存在强非线性耦合，松弛因子采取较强欠松弛策略，将场松弛 `p_rgh` 与 `rho` 压低至 `0.2`，将速度、焓、 $\text{CO} _ 2$、湍流及辐射方程松弛压低至 `0.3`，以抑制迭代发散。各方程残差下降两个至三个数量级后在第 `2,000` 步写盘结束，始末残差见下表。
 
 | 物理场方程 | 初始步残差 | 第 2,000 步残差 |
 | :--- | :---: | :---: |
@@ -194,7 +194,7 @@ $$C_{\infty,\text{vol}} = C_{\text{sup}} + \frac{\dot{V}_{\text{exh}} C_{\text{e
 
 不同于 [机械通风与 LOD0 人体瞬态求解](Case-Carbonfly-02a-Mech-Vent-Human-Transient.md) 采用 `BF Probe Series` 按帧回放，本算例将 `solution` 与 `probe_cloud` 直接接入 `BF Run PostProcess`，开启 `Run Post` 提取第 `2,000` 步终态结果。落入人体内部的 `8` 个面心位于 $Y = 2.260\text{ m}$、 $Z = 0.313$ 至 $1.188\text{ m}$，保持原索引置空，其余 `568` 个流体点返回有效值。
 
-下方两条支路共享左侧 `LB Color Range` 索引 `0` 与 `LB Legend Parameters`。上方 `BF Load Probe Result` 配合 `CFD Field` 切换 `CO2 (mass frac)`、`Air Temp (C)` 与 `Velocity (U)`，`color_mode_` 设为 `1`。
+下方两条支路共享左侧 `LB Color Range` 索引 `0`（Ladybug 默认 `Original` 蓝绿黄红渐变色带）与 `LB Legend Parameters`。上方 `BF Load Probe Result` 配合 `CFD Field` 切换 `CO2 (mass frac)`、`Air Temp (C)` 与 `Velocity (U)`，`color_mode_` 设为 `1`（该端口支持 `0` 单元常色、`1` 连续平滑插值、`2` 格心点保留与 `3` 邻域平滑显示四种模式）。
 
 下方 `BF Carbonfly IAQ Comfort` 设 `co2_unit_ = mass_fraction`，结合 `IAQ Standard` 切换七套国际标准，并在 `_outdoor_co2_ = 400`、相对湿度 `50.0%`、代谢率 `1.2 met`、服装热阻 `0.5 clo` 与 `sitting` 条件下计算 Gagge 双节点指标。右侧 `Stream Filter` 与 `LB Preview VisualizationSet` 切换边界着色、物理切片与派生指标。
 
@@ -202,7 +202,7 @@ $$C_{\infty,\text{vol}} = C_{\text{sup}} + \frac{\dot{V}_{\text{exh}} C_{\text{e
 
 ### 6.1 呼气羽流、呼吸带分层与舒适统计
 
-以下四张 $X = 2.0\text{ m}$ 处的 `YZ` 垂直切片图按 `LB Color Range` 索引 `0` 与连续着色模式无头导出。横轴 $Y \in [0, 3.5]\text{ m}$，纵轴 $Z \in [0, 3.0]\text{ m}$。顶部左蓝右红分别为送风口与回风口，中下部黑框为人体轮廓，左侧紫段为嘴部，框内白色竖条为置空的 `8` 个固体探针单元。为兼顾宏观梯度与近口极值，切片峰值分别达 `19,311.1 ppm` 与 `34.46 °C`， $\text{CO} _ 2$、气温与 `SET` 色标上限设为 `1,200 ppm`、`25.0 °C` 与 `24.0 °C`，风速区间保持完整 `0.00` 至 `0.32 m/s`。
+以下四张 $X = 2.0\text{ m}$ 处的 `YZ` 垂直切片图按 `LB Color Range` 索引 `0` 与连续着色模式无头导出。横轴 $Y \in [0, 3.5]\text{ m}$，纵轴 $Z \in [0, 3.0]\text{ m}$。顶部左蓝右红分别为送风口与回风口，中下部黑框为人体轮廓，左侧紫段为嘴部，框内白色竖条为置空的 `8` 个固体探针单元。由于紧贴口部的极少数近场单元峰值高达 `19,311.1 ppm` 与 `34.46 °C`，而全切片 `P95` 仅为 `716.0 ppm`、`22.50 °C` 与 `21.82 °C`，故将 $\text{CO} _ 2$、气温与 `SET` 色标上限分别截断在 `1,200 ppm`、`25.0 °C` 与 `24.0 °C`。该组上限既完整覆盖人员活动区的主体空间梯度与 `EN 16798-1` 第二类 `1,200 ppm` 门槛，又避免口部高浓高温极值压缩全场背景色阶，风速区间则保持完整 `0.00` 至 `0.32 m/s`。
 
 ![X 等于 2.0 米 YZ 切片稳态二氧化碳浓度场 Ladybug Tools 可视化图](assets/carbonfly-02b-mech-vent-human-steady/field_CO2.svg)
 
