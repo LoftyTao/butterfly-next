@@ -3,11 +3,21 @@
 
 Based on the verified local Rhino 8 + Ladybug Tools layout:
     - Rhino 8 IronPython 2.7 SearchPaths include:
+        ``%APPDATA%\\McNeel\\Rhinoceros\\8.0\\scripts`` (user-writable, native)
         ``C:\\Program Files\\ladybug_tools\\python\\Lib\\site-packages`` (system)
-        ``~\\ladybug_tools\\python\\Lib\\site-packages`` (user-writable)
+        ``~\\ladybug_tools\\python\\Lib\\site-packages`` (user-writable LBT install)
+    - **Critical Ladybug Tools fallback rule**: ``ladybug.config`` checks
+      ``~\\ladybug_tools`` first and only falls back to ``%PROGRAMFILES%\\ladybug_tools``
+      when ``~\\ladybug_tools`` does not exist or is empty. Creating dev links
+      under ``~\\ladybug_tools`` when LBT is actually installed under
+      ``%PROGRAMFILES%\\ladybug_tools`` hijacks ``ladybug_tools_folder`` and makes
+      ``python_exe_path`` resolve to ``None`` (breaking ``HB Model to OSM`` and
+      ``HB Annual Irradiance``). Therefore, on Windows we default to
+      ``%APPDATA%\\McNeel\\Rhinoceros\\8.0\\scripts`` whenever a system LBT
+      runtime exists under ``%PROGRAMFILES%\\ladybug_tools`` and no full runtime
+      exists under ``~\\ladybug_tools``.
     - **Critical IronPython 2.7 behavior**: Rhino 8's embedded IronPython 2.7 adds
-      ``~\\ladybug_tools\\python\\Lib\\site-packages`` directly to ``sys.path``
-      **without processing ``.pth`` files**.
+      these SearchPaths directly to ``sys.path`` **without processing ``.pth`` files**.
     - Therefore, on Windows ``install_user_dev(dry_run=False)`` creates zero-admin,
       live-synced NTFS directory junctions for the IronPython-safe
       packages ONLY (``butterfly`` and ``butterfly_grasshopper``) while skipping
@@ -35,6 +45,36 @@ DEFAULT_USER_LBT_SITE_PACKAGES = os.path.join(
     'Lib',
     'site-packages',
 )
+
+DEFAULT_RHINO8_SCRIPTS_DIR = os.path.join(
+    os.environ.get('APPDATA', os.path.expanduser('~')),
+    'McNeel',
+    'Rhinoceros',
+    '8.0',
+    'scripts',
+)
+
+
+def _default_user_site_packages(
+    home_dir=None,
+    program_files=None,
+    appdata=None,
+    is_windows=None,
+):
+    """Choose a user-writable IronPython SearchPath without hijacking system LBT."""
+    win = (os.name == 'nt') if is_windows is None else bool(is_windows)
+    home = home_dir or os.path.expanduser('~')
+    user_lbt_root = os.path.join(home, 'ladybug_tools')
+    user_lbt_site = os.path.join(user_lbt_root, 'python', 'Lib', 'site-packages')
+    if not win:
+        return user_lbt_site
+    user_lbt_python = os.path.join(user_lbt_root, 'python', 'python.exe')
+    prog = program_files or os.environ.get('PROGRAMFILES', r'C:\Program Files')
+    sys_lbt_python = os.path.join(prog, 'ladybug_tools', 'python', 'python.exe')
+    if os.path.isfile(sys_lbt_python) and not os.path.isfile(user_lbt_python):
+        app = appdata or os.environ.get('APPDATA', home)
+        return os.path.join(app, 'McNeel', 'Rhinoceros', '8.0', 'scripts')
+    return user_lbt_site
 
 DEFAULT_GH_USER_OBJECTS_DIR = os.path.join(
     os.environ.get('APPDATA', os.path.expanduser('~')),
@@ -215,7 +255,7 @@ def install_user_dev(
         ``user_objects_dir``, ``rhino_export_script``, and ``actions``.
     """
     root = _resolve_repo_root(repo_root)
-    site_dir = os.path.abspath(user_site_packages or DEFAULT_USER_LBT_SITE_PACKAGES)
+    site_dir = os.path.abspath(user_site_packages or _default_user_site_packages())
     uo_dir = os.path.abspath(user_objects_dir or DEFAULT_GH_USER_OBJECTS_DIR)
     pkg_paths = discover_monorepo_package_paths(root)
     junction_targets = discover_ironpython_junction_targets(root)

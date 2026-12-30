@@ -291,3 +291,32 @@ def test_redirected_tab_is_never_written_or_cleaned(host, tmp_path):
         assert list(outside.iterdir()) == [personal] and personal.read_bytes() == b"keep"
     finally:
         host.tab.rmdir()
+
+
+def test_default_site_packages_avoids_hijacking_program_files_lbt(tmp_path):
+    home = tmp_path / "home"
+    prog = tmp_path / "Program Files"
+    appdata = tmp_path / "AppData" / "Roaming"
+    sys_py = prog / "ladybug_tools" / "python" / "python.exe"
+    sys_py.parent.mkdir(parents=True)
+    sys_py.write_bytes(b"")
+
+    chosen = install._default_user_site_packages(
+        home_dir=str(home),
+        program_files=str(prog),
+        appdata=str(appdata),
+        is_windows=True,
+    )
+    assert Path(chosen) == appdata / "McNeel" / "Rhinoceros" / "8.0" / "scripts"
+
+    # If the user actually has a full user-space LBT Python runtime, keep using it.
+    user_py = home / "ladybug_tools" / "python" / "python.exe"
+    user_py.parent.mkdir(parents=True)
+    user_py.write_bytes(b"")
+    chosen_user = install._default_user_site_packages(
+        home_dir=str(home),
+        program_files=str(prog),
+        appdata=str(appdata),
+        is_windows=True,
+    )
+    assert Path(chosen_user) == home / "ladybug_tools" / "python" / "Lib" / "site-packages"

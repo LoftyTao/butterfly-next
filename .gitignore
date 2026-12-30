@@ -33,3 +33,4 @@ Thumbs.db
 # Local-only agent instructions and internal docs (excluded from public repo)
 AGENTS.md
 /docs/
+.obsidian/
