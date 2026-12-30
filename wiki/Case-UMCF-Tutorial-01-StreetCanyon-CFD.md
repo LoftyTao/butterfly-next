@@ -1,0 +1,269 @@
+# 街谷纯空气域 CFD 模拟
+
+在城市微气候多物理场研究中，先建立纯空气域定常流场基线，再逐步叠加多孔建材传热传湿、地表草地蒸散与树冠阻滞，可以分步检验耦合模型的物理响应。对于展向长高比较大的矩形街谷，垂直吹越屋顶的大气边界层与受热壁面相互作用。屋顶剪切层、街谷内部与下游尾流区由此形成差异明显的风速、温度与水汽分布。
+
+依托 Butterfly-Next 的 UMCF 与 HAM 统一工作流，Grasshopper 画布可直接使用原生几何构建双栋街谷建筑，自动生成全正交贴体多块结构化空气域网格。逐时气象强迫驱动 OpenFOAM Foundation 13 的 `bfUrbanHAM` 求解器完成纯空气域步进计算，再经解耦采样管线提取中轴纵剖面的速度、气温与比湿分布。
+
+本文对应仓库中的 Grasshopper 案例 [`examples/grasshopper/umcf_tutorials/01_streetCanyon_CFD.gh`](../examples/grasshopper/umcf_tutorials/01_streetCanyon_CFD.gh)，其算例配置复刻自 `urbanMicroclimateFoam-tutorials` 中的 `streetCanyon_CFD`。
+
+全文按画布执行顺序依次阐述物理构型、28 块贴体网格装配、气象强迫与求解配置、网格质量与收敛特征、解耦采样管线以及热湿流场解读。该纯空气算例也可作为[街谷多孔固体 HAM](Case-UMCF-Tutorial-02-StreetCanyon-CFDHAM.md) 与[街谷草地微气候](Case-UMCF-01-StreetCanyon-Grass.md) 的基准对照。
+
+## 1. 街谷构型与控制方程
+
+### 1.1 几何尺度与阻塞率
+
+算例模拟置于开阔大气边界层中的双栋平行矩形街谷。西侧上游建筑 `bldg_west` 占据 $x \in [50, 60]\text{ m}$、$y \in [100, 150]\text{ m}$、$z \in [0, 10]\text{ m}$。东侧下游建筑 `bldg_east` 占据 $x \in [70, 80]\text{ m}$、$y \in [100, 150]\text{ m}$、$z \in [0, 10]\text{ m}$。
+
+两栋建筑高度均为 $H = 10.0\text{ m}$，顺风向厚度 `10.0 m`，沿街谷轴向展长 $L = 50.0\text{ m}$。中间围合净宽 $W = 10.0\text{ m}$ 的对称街谷，高宽比 $H/W = 1.0$，长高比 $L/H = 5.0$。较大的展向长高比削弱了两端绕流对中轴面 $y = 125.0\text{ m}$ 的三维端壁干扰。
+
+空气计算域覆盖 $x \in [0, 230]\text{ m}$、$y \in [0, 250]\text{ m}$、$z \in [0, 60]\text{ m}$。上游发展段为 $5H = 50.0\text{ m}$，下游尾流段为 $15H = 150.0\text{ m}$。
+
+展向两侧净空各为 $10H = 100.0\text{ m}$，域顶高度为 $6H = 60.0\text{ m}$。建筑迎风投影面积为 `500.0 m²`，横截面积为 `15,000.0 m²`，截面阻塞率为 `3.33%`。
+
+### 1.2 边界条件与逐时气象强迫
+
+入口补丁 `inlet` 位于 $x = 0\text{ m}$ 处，气象风向取 `270°`，即正西风沿 $+X$ 方向垂直吹向街谷。
+
+入口施加对数律大气边界层速度与湍流剖面。屋顶高度 $Z_{\text{ref}} = 10.0\text{ m}$ 处风速 $U_{\text{ref}} = 5.0\text{ m/s}$，粗糙长度 $z_0 = 0.03\text{ m}$，地面高程 $z_{\text{ground}} = 0.0\text{ m}$。
+
+$$u(z) = \frac{u_*}{\kappa}\ln\!\left(\frac{z + z_0}{z_0}\right), \qquad u_* = \frac{\kappa U_{\text{ref}}}{\ln\!\left((Z_{\text{ref}} + z_0)/z_0\right)}, \qquad k = \frac{u_*^2}{\sqrt{C_\mu}}, \qquad \varepsilon(z) = \frac{u_*^3}{\kappa(z + z_0)}$$
+
+式中冯卡门常数 $\kappa = 0.41$，湍流常数 $C_\mu = 0.09$。顶部 `top` 与两侧 `side1`、`side2` 施加自由滑移 `slip` 边界。
+
+出口 `outlet` 位于 $x = 230\text{ m}$，施加参考静压 $p_{\text{rgh}} = 1.0 \times 10^5\text{ Pa}$ 与 `inletOutlet` 条件。地面 `ground` 施加粗糙壁面函数 `nutkAtmRoughWallFunction` 与零梯度温湿条件。
+
+在未挂载多孔固体域时，`bfUrbanHAM` 仍沿用逐时气象表驱动机制，内置苏黎世夏季晴日 `24` 小时强迫序列。入口气温 `Tambient` 与比湿 `wambient` 通过 `uniformFixedValue` 查表更新。
+
+在初始时刻 $t = 0\text{ s}$，入口环境气温为 `286.56 K`，合 `13.41 °C`，比湿为 `0.007612 kg/kg`。推进至第 `1` 小时末 $t = 3600\text{ s}$ 时，夜间环境气温降至 `285.77 K`，合 `12.62 °C`，比湿降至 `0.007448 kg/kg`。
+
+街谷路面 `air_to_street`、西建筑背风面 `air_to_leeward`、东建筑迎风面 `air_to_windward` 以及建筑其余外墙与屋顶 `buildings` 施加恒定壁面条件。壁温固定为 $T_w = 300.0\text{ K}$，合 `26.85 °C`，比湿固定为 $w_w = 0.00800\text{ kg/kg}$。暖壁面与冷凉夜间来流之间形成 `14.23 K` 温差，在街谷及近壁区激发热浮力混合对流。
+
+> [!NOTE]
+> 纯空气域模式使用固定 `300.0 K` 壁面温度与 `0.00800 kg/kg` 壁面比湿，用于单独检验空气动力与热湿输运管线。若需由昼夜辐射收支和墙体蓄放热动态决定表面温湿，可对比[街谷多孔固体 HAM](Case-UMCF-Tutorial-02-StreetCanyon-CFDHAM.md) 中的四区域耦合边界设置。
+
+### 1.3 纯空气域控制方程
+
+在单小时推进步内，`bfUrbanHAM` 采用稳态 SIMPLE 迭代联立求解质量、动量、显焓 $h$、比湿 $w$ 与标准 $k$-$\varepsilon$ 方程。
+
+热物性采用不可压理想气体模型 `incompressiblePerfectGas`。参考压力 $p_{\text{ref}} = 10^5\text{ Pa}$，定压比热 $c_p = 1000\text{ J/(kg}\cdot\text{K)}$，动力黏度 $\mu = 1.8 \times 10^{-5}\text{ Pa}\cdot\text{s}$，普朗特数 $\text{Pr} = 0.7$。
+
+$$\nabla \cdot (\rho \mathbf{u}) = 0$$
+
+$$\nabla \cdot (\rho \mathbf{u}\mathbf{u}) = -\nabla p_{\text{rgh}} - (\mathbf{g} \cdot \mathbf{x})\nabla \rho + \nabla \cdot \left[\mu_{\text{eff}}\left(\nabla \mathbf{u} + (\nabla \mathbf{u})^T - \frac{2}{3}(\nabla \cdot \mathbf{u})\mathbf{I}\right)\right]$$
+
+$$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h), \qquad \nabla \cdot (\rho \mathbf{u} w) = \nabla \cdot \left[\left(\rho D_m + \frac{\rho \nu_t}{\text{Sc}_t}\right)\nabla w\right]$$
+
+重力加速度矢量取 $\mathbf{g} = (0,\, 0,\, -9.81)\text{ m/s}^2$。在第 `1` 小时求解前，准备流程执行静水压力初始化命令 `hydrostatic air 100000 1.2 -9.81`。该步使初始压强场与垂向密度重力柱保持平衡，避免启动初期出现虚假垂直浮力震荡。
+
+## 2. 参数化街谷建筑与标准模型装配
+
+在米制单位 Rhino 8 文档中打开 [`01_streetCanyon_CFD.gh`](../examples/grasshopper/umcf_tutorials/01_streetCanyon_CFD.gh) 后，全部写盘与求解开关默认设为 `False`。第一阶段采用原生 Grasshopper 组件构建两栋联动建筑，经 `BF Room` 与 `BF BlockMesh Settings` 组装为标准 `BF Model`。
+
+![联动屋顶高度滑块、街谷 BF Room 与空气域模型装配 Grasshopper 局部画布](assets/umcf-tutorial-01-streetcanyon-cfd/gh_snippet_01_canyon_rooms_and_model.png)
+
+如上图左侧所示，全局联动滑块 `Roof (m)` 默认设为 `10.0`，取值范围 `6.0` 至 `20.0`。该滑块同时接入上下两个 `Construct Domain` 组件 `Z Dom W` 与 `Z Dom E` 的终点端口，起点端口均由面板输入 `0`，生成垂向区间 `0 To 10`。
+
+上方支路将区间面板 `50 To 60`、`100 To 150` 与 `Z Dom W` 连入名为 `Building West` 的 `Domain Box`。闭合建筑盒送入 `BF Room` 的 `_geo` 端口并命名为 `bldg_west`。
+
+下方支路将 `70 To 80`、`100 To 150` 与 `Z Dom E` 连入名为 `Building East` 的 `Domain Box`，经第二枚 `BF Room` 命名为 `bldg_east`。调整 `Roof (m)` 可同步改变高宽比 $H/W$，并更新 28 块网格分割面与参考高度 $Z_{\text{ref}}$。
+
+两枚 `BF Room` 的 `room` 输出经 `Merge` 组件 `Canyon Rooms` 合并，接入 `BF Model` 开启 `Flatten` 的 `rooms_` 端口。
+
+下方支路用两枚 `Construct Point` 定义角点 `(0, 0, 0)` 与 `(230, 250, 60)`。连同步长面板 `5.0`，三者接入名为 `Air Domain Mesh` 的 `BF BlockMesh Settings`。输出 `block_mesh` 连至 `BF Model.mesh_settings_`，同时设置 `_study_type_ = umcf` 与 `_name_ = 01_streetCanyon_CFD`。
+
+### 2.1 三维构型与 28 块贴体共形拓扑
+
+当 `BF Model` 选用 `blockMesh` 后端且包含两栋平行街谷建筑时，`bfUrbanHAM` 写出器读取计算域与两栋 `BF Room` 的轴对齐包围盒坐标。写出器将 `230 m` 乘 `250 m` 乘 `60 m` 空间切分为 `5` 乘 `3` 乘 `2` 共 `30` 个正交笛卡尔子块。剔除西、东两栋建筑占据的 `2` 个实体子块后，形成 `28` 块贴体共形结构化六面体网格。
+
+![街谷纯空气域计算域边界、双栋建筑与中轴纵剖采样框三维轴测图](assets/umcf-tutorial-01-streetcanyon-cfd/geom_bc_iso.svg)
+
+![过街谷中轴面的 28 块结构化分区拓扑与采样切片范围示意图](assets/umcf-tutorial-01-streetcanyon-cfd/geom_section_xz.svg)
+
+在纵剖分区拓扑图中，$X$ 方向由 `0`、`50`、`60`、`70`、`80` 与 `230 m` 划分为 `5` 段。$Y$ 方向由 `0`、`100`、`150` 与 `250 m` 划分为 `3` 段，$Z$ 方向由 `0`、`10` 与 `60 m` 划分为 `2` 段。默认教学网格模式下，三向每段单元数分别为 `nx = [10, 14, 14, 14, 12]`、`ny = [12, 22, 12]` 与 `nz = [14, 10]`。
+
+网格在近壁面与屋顶高度 `Z = 10 m` 两侧施加双向几何加密渐变率。两处建筑灰块不生成流体单元，暴露壁面经 `createPatch` 汇总为 `buildings`。
+
+街谷底面与两侧立面保留独立的 `air_to_street`、`air_to_leeward` 与 `air_to_windward` 补丁命名，与[街谷多孔固体 HAM](Case-UMCF-Tutorial-02-StreetCanyon-CFDHAM.md) 界面保持一致。
+
+## 3. 逐时气象强迫与求解属性总装
+
+完成标准模型定义后，画布进入气象强迫与求解器路由总装阶段，将上游模型升级为可直接驱动 OpenFOAM 13 `bfUrbanHAM` 的微气候算例配置。
+
+![逐时气象强迫与 BF UMCF Properties 参数总装 Grasshopper 局部画布](assets/umcf-tutorial-01-streetcanyon-cfd/gh_snippet_02_weather_and_umcf_props.png)
+
+左侧 `BF UMCF Weather` 集中配置风速、风向与气象偏置。参考风速 `_wind_speed_` 滑块默认设为 `5.0`，范围 `1.0` 至 `12.0 m/s`。气象风向 `_wind_dir_` 设为 `270`，环境气温偏置 `temp_offset_` 默认 `0.0`，范围 `-5.0` 至 `+5.0 K`。当 `epw_file_` 端口悬空时，组件默认采用苏黎世夏季晴日 `24` 小时气象强迫序列。
+
+右侧 `BF UMCF Properties` 汇总上游 `BF Model` 与 `BF UMCF Weather` 输出的 `weather` 对象。五项核心控件配置 `bfUrbanHAM` 的离散与推进参数，包括每小时内部稳态迭代上限 `Air Iterations`、求解后端 `_solver_`、总推进小时数 `Hours (1-24)`、最大固体时间步 `Solid Step (s)` 与网格档位开关 `Fine Grid`。
+
+其中 `_end_time_` 设为 `120`，范围 `10` 至 `1000`。`_solver_` 指定为 `bfUrbanHAM`，`_hours_` 默认 `1` 小时对应 `3600 s`。`_max_step_` 设为 `30` s，在纯空气域中保留记录以对齐耦合算例。
+
+`fine_grid_` 默认设为 `False`，对应 `62,032` 单元快速网格。切换为 `True` 后启用 `nx = [30, 34, 34, 34, 29]`、`ny = [37, 52, 37]`、`nz = [34, 30]` 的百万级高密网格。
+
+> [!NOTE]
+> 本案例未向 `ham_set_` 或 `ham_regions_` 接入多孔固体构造。写出器据此自动识别为纯空气单区域模式，并跳过视角因子计算与固体网格生成步骤。
+
+## 4. 求解执行、网格质量与收敛特征
+
+求解阶段通过 `BF Run UMCF` 编排建网、静水压初始化与主求解，并在下游串联 `BF Check Mesh` 对 `air` 区域执行网格质量审计。
+
+![BF Run UMCF 一键求解与 BF Check Mesh 空气域核查 Grasshopper 局部画布](assets/umcf-tutorial-01-streetcanyon-cfd/gh_snippet_03_run_umcf_and_checkmesh.png)
+
+上游 `UMCF Model` 接入 `BF Run UMCF` 的 `_model` 端口。布尔开关 `Write Case` 与 `Run UMCF` 分别控制 `_write` 与 `run_`，向 `run_` 传入整型 `2` 时可在静默后台模式运行。
+
+两者置为 `True` 后，组件依次执行 `blockMesh -region air`、`createPatch -region air -overwrite`、`hydrostatic air 100000 1.2 -9.81` 与 `bfUrbanHAM`。输出的 `case_dir` 接入右侧 `BF Check Mesh` 的 `_case_dir` 端口，配合 `region_ = air` 与 `Check Mesh` 开关单独核查空气域网格质量。
+
+### 4.1 贴体结构化网格质量核查
+
+以下两张图为 ParaView 无头管线在街谷中轴面 $y = 125.0\text{ m}$ 导出的全计算域 `XZ` 纵剖网格，以及覆盖 $x \in [30, 100]\text{ m}$、$z \in [0, 25]\text{ m}$ 的近建筑局部放大视图。
+
+![过街谷中轴面的全计算域 28 块结构化 XZ 纵剖网格 ParaView 无头渲染图](assets/umcf-tutorial-01-streetcanyon-cfd/mesh_full.png)
+
+![街谷内部与两栋建筑屋檐墙角双向加密渐变 XZ 纵剖放大网格 ParaView 无头渲染图](assets/umcf-tutorial-01-streetcanyon-cfd/mesh_zoom.png)
+
+28 块贴体共形六面体网格在全计算域内保持正交对齐。水平方向上，上游来流区以渐变比 `0.12` 向西建筑迎风面加密，下游尾流区以渐变比 `8.0` 向出口拉伸。两栋建筑屋顶与街谷内部覆盖 `x` 从 `50` 至 `80 m` 区间，采用对称双向渐变以分辨近壁边界层梯度。
+
+垂向分布上，`z` 处于 `0` 至 `10 m` 区间采用对称双向渐变，加密近地面与屋檐高度 $z = 10\text{ m}$ 处的剪切层。`z` 处于 `10` 至 `60 m` 区间以渐变比 `8.0` 向上拉伸至域顶。
+
+执行 `checkMesh -region air` 后，全部拓扑与几何指标均零告警通过 `Mesh OK`。详细统计及有效边界补丁面数汇总如下两表。
+
+| 检查指标 | 数值结果 |
+| :--- | :---: |
+| 总单元数（纯六面体） | `62,032`（`100%`） |
+| 总面数（内部面） | `192,688`（`179,504`） |
+| 总顶点数 | `68,731` |
+| 最大非正交角 | `0.000°` |
+| 平均非正交角 | `0.000°` |
+| 最大扭曲度 | `1.649e-13` |
+| 最大单元开放度 | `1.611e-16` |
+| 最大长宽比 | `66.810` |
+| 最小单元体积 | `0.1924 m³` |
+| 最大单元体积 | `6,783.0 m³` |
+| 总流体体积 | `3.440e+06 m³` |
+| 失败检查数 | `0` |
+
+| 补丁名称 | 补丁类型 | 面数 |
+| :--- | :---: | :---: |
+| `inlet` | `patch` | `1,104` |
+| `outlet` | `patch` | `1,104` |
+| `top` | `patch` | `2,944` |
+| `ground` | `wall` | `2,020` |
+| `air_to_street` | `wall` | `308` |
+| `air_to_windward` | `wall` | `308` |
+| `air_to_leeward` | `wall` | `308` |
+| `side1` | `patch` | `1,536` |
+| `side2` | `patch` | `1,536` |
+| `buildings` | `wall` | `2,016` |
+
+最大非正交角严格等于 `0°`，最大扭曲度处于双精度浮点误差量级 `1.649e-13`，扩散项与压力梯度离散无需额外非正交修正。总流体体积 `3,440,000 m³` 与理论值 $230 \times 250 \times 60 - 2 \times 10 \times 50 \times 10 = 3,440,000\text{ m}^3$ 一致。最大长宽比 `66.81` 仅出现在近地且靠出口的远场拉伸角区。
+
+### 4.2 迭代残差与质量守恒
+
+在默认 `Hours = 1`、`Air Iterations = 120` 设置下，全流程耗时 `46.05 s`，其中求解器核心 CPU 时间 `21.41 s`，墙钟时间 `26 s`。算例正常写出第 `1` 小时末 `3600` 时间目录的完整三维场数据。主要控制方程在第 `1`、`30`、`60` 与 `120` 次内部迭代的初始残差列于下表。
+
+| 求解变量 | 第 1 步残差 | 第 30 步残差 | 第 60 步残差 | 第 120 步残差 |
+| :--- | :---: | :---: | :---: | :---: |
+| $U_x$ | `1.00e+00` | `3.05e-03` | `1.87e-03` | `1.26e-03` |
+| $U_y$ | `1.00e+00` | `1.63e-02` | `1.02e-02` | `7.64e-03` |
+| $U_z$ | `1.00e+00` | `2.21e-02` | `1.39e-02` | `1.11e-02` |
+| $p_{\text{rgh}}$ | `9.27e-01` | `4.14e-02` | `2.89e-02` | `1.49e-02` |
+| $h$ | `2.57e-02` | `1.15e-02` | `8.48e-03` | `3.89e-03` |
+| $w$ | `1.00e+00` | `3.71e-03` | `1.19e-03` | `4.68e-04` |
+| $k$ | `1.00e+00` | `1.48e-02` | `1.39e-02` | `1.97e-03` |
+| $\varepsilon$ | `9.65e-01` | `2.90e-03` | `1.73e-03` | `6.59e-04` |
+
+第 `120` 步时，动量分量 $U_x$、显焓 $h$、比湿 $w$ 与湍流耗散率 $\varepsilon$ 初始残差已降至 `4.68e-04` 至 `3.89e-03`。垂向速度 $U_z$ 与压强 $p_{\text{rgh}}$ 残差仍处于 `1.11e-02` 至 `1.49e-02` 量级。
+
+全计算域进出口质量通量 `phi` 积分校核显示，入口 `inlet` 净流入为 `-103,720.68 kg/s`，出口 `outlet` 净流出为 `+103,720.74 kg/s`。其余 `8` 个滑移面与无滑移壁面通量总和为 `10⁻¹⁵ kg/s` 机器零量级。进出口净质量守恒相对偏差仅 `5.21e-07`，即 `0.000052%`，瞬时全局连续性误差收敛至 `1.58e-08`。
+
+## 5. 解耦中轴纵剖面采样管线
+
+第四阶段将探针采样从求解期字典中解耦，支持在求解完成后独立平移切片位置或切换小时步。
+
+![参数化 XZ 纵剖切片生成、BF Probe Series 多时步采样与 Ladybug Tools 预览 Grasshopper 局部画布](assets/umcf-tutorial-01-streetcanyon-cfd/gh_snippet_04_post_probe_and_preview.png)
+
+上图上排为原生参数化采样平面构造链。名为 `Slice Origin` 的 `Construct Point` 以面板 `30` 为 `X`、滑块 `Slice Y (m)` 为 `Y`、面板 `0` 为 `Z` 生成原点。`Slice Y (m)` 默认 `125.0`，范围 `100.0` 至 `150.0`。原点接入 `XZ Plane` 建立过街谷中轴的铅垂平面。
+
+`Rectangle` 接受 `0 To 70` 与 `0 To 25` 区间，围成 $x \in [30, 100]\text{ m}$、$z \in [0, 25]\text{ m}$ 矩形。经 `Boundary Surfaces` 转面后接入名为 `Probe Mesh` 的 `Mesh Surface`，按 `U = 70` 与 `V = 25` 细分为 `1,750` 个 `1.0 m` 四边形单元。
+
+上图下排将 `Probe Mesh` 连入 `BF Post Probe Grid` 的 `_geo` 端口，设 `_name_ = section` 与 `_fields_` 为 `U`、`T`、`w`。
+
+输出的 `probe_cloud` 与 `case_dir` 接入 `BF Probe Series`，`region_` 设为 `air`。开启 `Run Probe` 后对全部已写出小时执行后置 `foamPostProcess -region air` 采样，输出列表 `results`。
+
+原生 `List Item` 配合滑块 `Hour Index` 选帧，范围 `0` 至 `23`，单小时默认取 `0` 对应 `3600 s`。结果接入 `BF Load Probe Result`，下拉列表 `Field` 切换 `Velocity (U)`、`Air Temp (T)` 与 `Humidity (w)`。
+
+面板 `color_mode_ = 1` 开启连续插值着色。下方 `LB Color Range` 索引 `0` 与 `LB Legend Parameters` 接入 `legend_par_`，经 `LB Preview VisualizationSet` 在 Rhino 视口预览。
+
+## 6. 街谷浮力混合对流流场与热湿分布
+
+以下四张过街谷中轴面 $y = 125.0\text{ m}$ 的 `XZ` 纵剖云图覆盖 $x \in [30, 100]\text{ m}$、$z \in [0, 25]\text{ m}$。图件均对齐画布中的 Ladybug 原生色带索引 `0` 与连续着色模式 `color_mode = 1`，经无头管线正立投影导出。
+
+切片网格共含 `1,750` 个单元中心探针。后置解析器将落入 `bldg_west` 与 `bldg_east` 实体内部的各 `100` 个点位按原始索引置空，在云图中形成白色建筑矩形空腔。其余 `1,550` 个有效流体点对应第 `1` 小时末 $t = 3600\text{ s}$ 的风热湿分布。
+
+![过街谷中轴面的速度幅值与二维面内矢量分布切片图](assets/umcf-tutorial-01-streetcanyon-cfd/field_U.svg)
+
+![过街谷中轴面的流向速度分量 Ux 分布切片图](assets/umcf-tutorial-01-streetcanyon-cfd/field_Ux.svg)
+
+![过街谷中轴面的空气温度 T 分布切片图](assets/umcf-tutorial-01-streetcanyon-cfd/field_T.svg)
+
+![过街谷中轴面的水汽比湿 w 分布切片图](assets/umcf-tutorial-01-streetcanyon-cfd/field_w.svg)
+
+将切片内 `1,550` 个有效流体点划分为上游迎风前区 $x < 50\text{ m},\, z < 10\text{ m}$、街谷内部 $x \in (60, 70)\text{ m},\, z < 10\text{ m}$、下游东建筑尾流区 $x > 80\text{ m},\, z < 10\text{ m}$ 与屋顶上方区 $z > 10\text{ m}$。全切片极值及各分区均值统计如下两表。
+
+| 中轴纵剖面物理量 | 最小值 | 平均值 | 最大值 |
+| :--- | :---: | :---: | :---: |
+| 三维风速大小 $\|\mathbf{U}\|$ | `0.055 m/s` | `3.413 m/s` | `6.261 m/s` |
+| 流向速度 $U_x$ | `-2.172 m/s` | `2.895 m/s` | `6.218 m/s` |
+| 展向速度 $U_y$ | `-0.169 m/s` | `-0.0001 m/s` | `0.045 m/s` |
+| 垂向速度 $U_z$ | `-0.652 m/s` | `0.727 m/s` | `2.790 m/s` |
+| 空气温度 $T$ | `12.60 °C` | `13.54 °C` | `25.03 °C` |
+| 水汽比湿 $w$ | `0.007448 kg/kg` | `0.007476 kg/kg` | `0.007926 kg/kg` |
+
+| 空间分区（有效点数） | 平均 $\|\mathbf{U}\|$ | 平均 $U_x$ | 平均 $U_z$ | 平均 $T$ | 平均 $w$ |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| 上游迎风区（`200`） | `2.346 m/s` | `+2.185 m/s` | `+0.491 m/s` | `13.14 °C` | `0.007468 kg/kg` |
+| 街谷内部（`100`） | `1.844 m/s` | `+0.554 m/s` | `+1.716 m/s` | `14.49 °C` | `0.007509 kg/kg` |
+| 街谷底部 $z < 3\text{ m}$（`30`） | `0.925 m/s` | `+0.196 m/s` | `+0.879 m/s` | `14.86 °C` | `0.007519 kg/kg` |
+| 下游尾流区（`200`） | `1.164 m/s` | `-0.951 m/s` | `+0.214 m/s` | `14.77 °C` | `0.007512 kg/kg` |
+| 屋顶上方区（`1,050`） | `4.194 m/s` | `+3.987 m/s` | `+0.774 m/s` | `13.29 °C` | `0.007467 kg/kg` |
+
+### 6.1 强浮力混合对流对街谷环流的重塑
+
+在等温高宽比 $H/W = 1.0$ 街谷中，屋顶剪切层通常驱动单个封闭的顺时针主涡，表现为东建筑迎风壁下冲与西建筑背风壁上升。本算例第 `1` 小时末环境来流为 `12.62 °C`，固定壁面与路面维持 `26.85 °C`，温差 $\Delta T = 14.23\text{ K}$。
+
+街谷两侧立面与底面同步加热低速空气，产生向上的浮力加速度。`field_U.svg` 中的面内矢量箭头呈现贯穿街谷高度的斜向上升羽流。街谷平均垂向速度为 `+1.716 m/s`，峰值达 `+2.651 m/s`。
+
+原本位于东建筑迎风侧的下冲分支反转为上升流，在 $x \in (67, 70)\text{ m}$ 区域平均 $U_z = +1.657\text{ m/s}$。受热羽流向外排出并抬升屋顶上方剪切层，高速主流区速度加速至 `6.261 m/s`。
+
+西建筑背风底角 $z < 3\text{ m}$ 仅保留小范围逆向回流，`4` 个单元满足 $U_x < 0$，最低 `-0.078 m/s`，最低垂向速度 `-0.091 m/s`。展向速度 $U_y$ 均值为 `-0.0001 m/s`，说明 $L/H = 5.0$ 长街谷在中轴面保持了对称二维流态。
+
+### 6.2 迎风驻点、屋顶分离与下游尾涡
+
+在 `field_Ux.svg` 与 `field_U.svg` 中，西风逼近 `bldg_west` 迎风立面底部时受阻，形成驻点低速区与前缘逆流。上游迎风区最低流向速度为 `-0.931 m/s`。气流越过西建筑前檐后，分离剪切层在两栋建筑屋顶上方形成局部回流泡，屋顶上方最低 $U_x = -0.868\text{ m/s}$。
+
+大尺度逆流结构出现在 `bldg_east` 背风侧下游尾流区 $x \in (80, 100]\text{ m},\, z < 10\text{ m}$。该区 `200` 个流体点中有 `172` 个点为负向流向速度，平均 $U_x$ 为 `-0.951 m/s`。底部回流核心极值为 `-2.172 m/s`，与上方高速剪切层围合成跨度超过 `20 m` 的顺时针尾涡。
+
+### 6.3 气温与比湿羽流的同源分布
+
+空气域内的显焓方程与水汽比湿方程具有相同对流扩散形式，入口与壁面边界也同向施加。入口冷干条件为 `12.62 °C` 与 `0.007448 kg/kg`，壁面暖湿条件为 `26.85 °C` 与 `0.008000 kg/kg`。因此 `field_T.svg` 与 `field_w.svg` 呈现相近的羽流分布形态。
+
+在高速自由流区，气温与比湿基本保持入口环境值。紧贴 `bldg_west` 与 `bldg_east` 屋顶及立面的 `1` 至 `2 m` 边界层内，气温升至 `19 °C` 至 `25 °C`。
+
+街谷内部受热浮力抽吸换气作用，均温为 `14.49 °C`，平均比湿为 `0.007509 kg/kg`。街谷底部均温为 `14.86 °C`，局部最高 `16.10 °C`。风速最低的 `bldg_east` 背风滞止壁面附近发生暖湿空气积聚，形成全切片最高的 `25.03 °C` 高温带与 `0.007926 kg/kg` 高湿核心。
+
+> [!NOTE]
+> 当 `Hours (1-24)` 设为 `24` 时，求解器按整点读取苏黎世夏季气象表推进昼夜循环，环境气温在凌晨 `11.5 °C` 至午后 `19.2 °C` 间变化，并可通过 `Hour Index` 滑块逐帧切换已写出的时间步。
+
+## 参考文献
+
+- Kubilay, A., Derome, D., & Carmeliet, J. (2018). *Coupling of physical phenomena in urban microclimate: A model integrating air flow, wind-driven rain, radiation and transport in building materials*. Urban Climate, 24, 398–418. DOI: [`10.1016/j.uclim.2017.04.012`](https://doi.org/10.1016/j.uclim.2017.04.012).
+- Kubilay, A., Allegrini, J., Strebel, D., Zhao, Y., Derome, D., & Carmeliet, J. (2020). *Advancement in urban climate modelling at local scale: Urban heat island mitigation and building cooling demand*. Atmosphere, 11(12), 1313. DOI: [`10.3390/atmos11121313`](https://doi.org/10.3390/atmos11121313).
+- Oke, T. R. (1988). *Street design and urban canopy layer climate*. Energy and Buildings, 11(1–3), 103–113. DOI: [`10.1016/0378-7788(88)90026-6`](https://doi.org/10.1016/0378-7788(88)90026-6).
+- Franke, J., Hellsten, A., Schlünzen, H., & Carissimo, B. (2007). *Best Practice Guideline for the CFD Simulation of Flows in the Urban Environment*. COST Action 732, Quality Assurance and Improvement of Microscale Meteorological Models.
+
+## 相关页面
+
+- [街谷多孔固体 HAM](Case-UMCF-Tutorial-02-StreetCanyon-CFDHAM.md)
+- [建筑群 SnappyHexMesh 与 HAM](Case-UMCF-Tutorial-05-WindAroundBuildings-CFDHAM.md)
+- [街谷草地微气候](Case-UMCF-01-StreetCanyon-Grass.md)
+- [建模与核验方法](Guide-Methodology.md)
+- [案例总览](Case-Index.md)

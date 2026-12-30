@@ -1,0 +1,456 @@
+{
+  "schema_version": 1,
+  "language": "zh-CN",
+  "groups": [
+    {
+      "id": "benchmarks",
+      "title": "通道与绕流基准",
+      "description": "二维结构化挤出网格与解析解/文献基准定量验证"
+    },
+    {
+      "id": "classics",
+      "title": "经典 CFD 流场",
+      "description": "分离再附、贴附射流、二次流、自然对流、高层街区行人风与中庭混合对流"
+    },
+    {
+      "id": "workflows",
+      "title": "综合端到端工作流",
+      "description": "室外风环境、Honeybee 建筑能耗/光热耦合、多风向风玫瑰与空间舒适度"
+    },
+    {
+      "id": "carbonfly",
+      "title": "Carbonfly 室内 CO2 与热舒适",
+      "description": "OpenFOAM v13 multicomponentFluid 室内通风、LOD0 人体、回流与双节点热舒适"
+    },
+    {
+      "id": "umcf",
+      "title": "UMCF 室外微气候与多区域 CHT",
+      "description": "单域 urbanMicroclimate 地表/植被/蓝绿庭院与 foamMultiRun 共轭传热"
+    },
+    {
+      "id": "umcf_tutorials",
+      "title": "UMCF 官方教程热湿耦合",
+      "description": "bfUrbanHAM 多孔材料传热传湿与 24 小时气象强迫阶梯案例"
+    }
+  ],
+  "cases": [
+    {
+      "id": "benchmark-01",
+      "group": "benchmarks",
+      "title": "稳态圆柱绕流 Re = 20",
+      "gh_path": "examples/grasshopper/benchmarks/01_cylinder_steady.gh",
+      "wiki_page": "Case-Benchmark-01-Cylinder-Steady.md",
+      "assets_dir": "wiki/assets/benchmark-01-cylinder-steady",
+      "solver": "incompressibleFluid",
+      "mode": "2D 稳态",
+      "status": "verified"
+    },
+    {
+      "id": "benchmark-02",
+      "group": "benchmarks",
+      "title": "非稳态圆柱脱涡 Re = 100",
+      "gh_path": "examples/grasshopper/benchmarks/02_cylinder_shedding.gh",
+      "wiki_page": "Case-Benchmark-02-Cylinder-Shedding.md",
+      "assets_dir": "wiki/assets/benchmark-02-cylinder-shedding",
+      "solver": "incompressibleFluid",
+      "mode": "2D 瞬态",
+      "status": "verified"
+    },
+    {
+      "id": "benchmark-03",
+      "group": "benchmarks",
+      "title": "稳态方柱绕流 Re = 20",
+      "gh_path": "examples/grasshopper/benchmarks/03_square_post.gh",
+      "wiki_page": "Case-Benchmark-03-Square-Post.md",
+      "assets_dir": "wiki/assets/benchmark-03-square-post",
+      "solver": "incompressibleFluid",
+      "mode": "2D 稳态",
+      "status": "verified"
+    },
+    {
+      "id": "benchmark-04",
+      "group": "benchmarks",
+      "title": "平行板层流 Poiseuille 流动",
+      "gh_path": "examples/grasshopper/benchmarks/04_plane_poiseuille.gh",
+      "wiki_page": "Case-Benchmark-04-Plane-Poiseuille.md",
+      "assets_dir": "wiki/assets/benchmark-04-plane-poiseuille",
+      "solver": "incompressibleFluid",
+      "mode": "2D 稳态",
+      "status": "verified"
+    },
+    {
+      "id": "benchmark-05",
+      "group": "benchmarks",
+      "title": "弧壁收缩通道",
+      "gh_path": "examples/grasshopper/benchmarks/05_constricted_duct.gh",
+      "wiki_page": "Case-Benchmark-05-Constricted-Duct.md",
+      "assets_dir": "wiki/assets/benchmark-05-constricted-duct",
+      "solver": "incompressibleFluid",
+      "mode": "2D 稳态",
+      "status": "verified"
+    },
+    {
+      "id": "classic-01",
+      "group": "classics",
+      "title": "二维后向台阶流动",
+      "gh_path": "examples/grasshopper/classics/01_backward_step.gh",
+      "wiki_page": "Case-Classic-01-Backward-Step.md",
+      "assets_dir": "wiki/assets/classic-01-backward-step",
+      "solver": "incompressibleFluid",
+      "mode": "2D 稳态",
+      "status": "verified"
+    },
+    {
+      "id": "classic-02",
+      "group": "classics",
+      "title": "IEA Annex 20 槽口送风",
+      "gh_path": "examples/grasshopper/classics/02_annex20_slot.gh",
+      "wiki_page": "Case-Classic-02-Annex20-Slot.md",
+      "assets_dir": "wiki/assets/classic-02-annex20-slot",
+      "solver": "incompressibleFluid",
+      "mode": "2D/3D 稳态",
+      "status": "verified"
+    },
+    {
+      "id": "classic-03",
+      "group": "classics",
+      "title": "三维 90 度方弯管二次流",
+      "gh_path": "examples/grasshopper/classics/03_square_elbow.gh",
+      "wiki_page": "Case-Classic-03-Square-Elbow.md",
+      "assets_dir": "wiki/assets/classic-03-square-elbow",
+      "solver": "incompressibleFluid",
+      "mode": "3D 稳态",
+      "status": "verified"
+    },
+    {
+      "id": "classic-04",
+      "group": "classics",
+      "title": "封闭热方腔自然对流",
+      "gh_path": "examples/grasshopper/classics/04_heated_cavity.gh",
+      "wiki_page": "Case-Classic-04-Heated-Cavity.md",
+      "assets_dir": "wiki/assets/classic-04-heated-cavity",
+      "solver": "fluid",
+      "mode": "2D 稳态浮力",
+      "status": "verified"
+    },
+    {
+      "id": "classic-05",
+      "group": "classics",
+      "title": "高层街区行人风 AIJ Case D",
+      "gh_path": "examples/grasshopper/classics/05_tower_district.gh",
+      "wiki_page": "Case-Classic-05-Tower-District.md",
+      "assets_dir": "wiki/assets/classic-05-tower-district",
+      "solver": "incompressibleFluid",
+      "mode": "3D 稳态 RANS",
+      "status": "verified"
+    },
+    {
+      "id": "classic-06",
+      "group": "classics",
+      "title": "天窗中庭混合对流",
+      "gh_path": "examples/grasshopper/classics/06_roof_lantern.gh",
+      "wiki_page": "Case-Classic-06-Roof-Lantern.md",
+      "assets_dir": "wiki/assets/classic-06-roof-lantern",
+      "solver": "fluid",
+      "mode": "3D 稳态浮力",
+      "status": "verified"
+    },
+    {
+      "id": "workflow-01",
+      "group": "workflows",
+      "title": "室外风洞与 Lawson 行人风舒适度",
+      "gh_path": "examples/grasshopper/01_outdoor_wind_tunnel_and_lawson.gh",
+      "wiki_page": "Case-Workflow-01-Outdoor-Wind-Tunnel-Lawson.md",
+      "assets_dir": "wiki/assets/workflow-01-outdoor-wind-tunnel-lawson",
+      "solver": "incompressibleFluid",
+      "mode": "3D 稳态 RANS",
+      "status": "verified"
+    },
+    {
+      "id": "workflow-02",
+      "group": "workflows",
+      "title": "室内 Carbonfly CO2 与 HB-Energy 耦合",
+      "gh_path": "examples/grasshopper/02_indoor_carbonfly_co2_and_hb_energy.gh",
+      "wiki_page": "Case-Workflow-02-Indoor-Carbonfly-HB-Energy.md",
+      "assets_dir": "wiki/assets/workflow-02-indoor-carbonfly-hb-energy",
+      "solver": "multicomponentFluid",
+      "mode": "3D 稳态/瞬态",
+      "status": "verified"
+    },
+    {
+      "id": "workflow-03",
+      "group": "workflows",
+      "title": "室外 UMCF 微气候与 HB-Radiance 耦合",
+      "gh_path": "examples/grasshopper/03_outdoor_umcf_microclimate_and_radiance.gh",
+      "wiki_page": "Case-Workflow-03-Outdoor-UMCF-HB-Radiance.md",
+      "assets_dir": "wiki/assets/workflow-03-outdoor-umcf-hb-radiance",
+      "solver": "urbanMicroclimate",
+      "mode": "3D 稳态",
+      "status": "verified"
+    },
+    {
+      "id": "workflow-04",
+      "group": "workflows",
+      "title": "多风向风玫瑰与年度行人风舒适度",
+      "gh_path": "examples/grasshopper/04_wind_rose_pedestrian_comfort.gh",
+      "wiki_page": "Case-Workflow-04-Wind-Rose-Pedestrian-Comfort.md",
+      "assets_dir": "wiki/assets/workflow-04-wind-rose-pedestrian-comfort",
+      "solver": "incompressibleFluid",
+      "mode": "3D 多风向稳态",
+      "status": "verified"
+    },
+    {
+      "id": "carbonfly-01a",
+      "group": "carbonfly",
+      "title": "机械通风混合室瞬态求解",
+      "gh_path": "examples/grasshopper/carbonfly/01a_simple_mech_vent_transient.gh",
+      "wiki_page": "Case-Carbonfly-01a-Mech-Vent-Transient.md",
+      "assets_dir": "wiki/assets/carbonfly-01a-mech-vent-transient",
+      "solver": "multicomponentFluid",
+      "mode": "3D 瞬态 0-300 s",
+      "status": "verified"
+    },
+    {
+      "id": "carbonfly-01b",
+      "group": "carbonfly",
+      "title": "机械通风混合室稳态求解",
+      "gh_path": "examples/grasshopper/carbonfly/01b_simple_mech_vent_steadystate.gh",
+      "wiki_page": "Case-Carbonfly-01b-Mech-Vent-Steady.md",
+      "assets_dir": "wiki/assets/carbonfly-01b-mech-vent-steady",
+      "solver": "multicomponentFluid",
+      "mode": "3D 稳态 2000 步",
+      "status": "verified"
+    },
+    {
+      "id": "carbonfly-02a",
+      "group": "carbonfly",
+      "title": "机械通风与 LOD0 人体瞬态求解",
+      "gh_path": "examples/grasshopper/carbonfly/02a_simple_mech_vent_human_lod0_transient.gh",
+      "wiki_page": "Case-Carbonfly-02a-Mech-Vent-Human-Transient.md",
+      "assets_dir": "wiki/assets/carbonfly-02a-mech-vent-human-transient",
+      "solver": "multicomponentFluid",
+      "mode": "3D 瞬态 0-300 s",
+      "status": "verified"
+    },
+    {
+      "id": "carbonfly-02b",
+      "group": "carbonfly",
+      "title": "机械通风与 LOD0 人体稳态求解",
+      "gh_path": "examples/grasshopper/carbonfly/02b_simple_mech_vent_human_lod0_steadystate.gh",
+      "wiki_page": "Case-Carbonfly-02b-Mech-Vent-Human-Steady.md",
+      "assets_dir": "wiki/assets/carbonfly-02b-mech-vent-human-steady",
+      "solver": "multicomponentFluid",
+      "mode": "3D 稳态 2000 步",
+      "status": "verified"
+    },
+    {
+      "id": "carbonfly-03a",
+      "group": "carbonfly",
+      "title": "自然通风动态开窗与 LOD0 人体瞬态求解",
+      "gh_path": "examples/grasshopper/carbonfly/03a_simple_nat_vent_human_lod0_transient.gh",
+      "wiki_page": "Case-Carbonfly-03a-Nat-Vent-Human-Transient.md",
+      "assets_dir": "wiki/assets/carbonfly-03a-nat-vent-human-transient",
+      "solver": "multicomponentFluid",
+      "mode": "3D 瞬态 0-300 s",
+      "status": "verified"
+    },
+    {
+      "id": "carbonfly-03b",
+      "group": "carbonfly",
+      "title": "自然通风双分区窗与 LOD0 人体稳态求解",
+      "gh_path": "examples/grasshopper/carbonfly/03b_simple_nat_vent_human_lod0_steadystate.gh",
+      "wiki_page": "Case-Carbonfly-03b-Nat-Vent-Human-Steady.md",
+      "assets_dir": "wiki/assets/carbonfly-03b-nat-vent-human-steady",
+      "solver": "multicomponentFluid",
+      "mode": "3D 稳态 5000 步",
+      "status": "verified"
+    },
+    {
+      "id": "carbonfly-03c",
+      "group": "carbonfly",
+      "title": "单侧 36 度平开窗与室外包围盒瞬态求解",
+      "gh_path": "examples/grasshopper/carbonfly/03c_simple_nat_vent_human_lod0_boundingbox.gh",
+      "wiki_page": "Case-Carbonfly-03c-Nat-Vent-BoundingBox.md",
+      "assets_dir": "wiki/assets/carbonfly-03c-nat-vent-boundingbox",
+      "solver": "multicomponentFluid",
+      "mode": "3D 瞬态 0-600 s",
+      "status": "verified"
+    },
+    {
+      "id": "carbonfly-04",
+      "group": "carbonfly",
+      "title": "双人体 Gagge 清醒与 Yan 2022 睡眠双节点热舒适",
+      "gh_path": "examples/grasshopper/carbonfly/04_thermal_comfort_Gagge_two_node_model.gh",
+      "wiki_page": "Case-Carbonfly-04-Gagge-Two-Node-Comfort.md",
+      "assets_dir": "wiki/assets/carbonfly-04-gagge-two-node-comfort",
+      "solver": "multicomponentFluid",
+      "mode": "3D 瞬态 0-600 s",
+      "status": "verified"
+    },
+    {
+      "id": "carbonfly-05",
+      "group": "carbonfly",
+      "title": "12 bpm 正弦周期动态呼吸",
+      "gh_path": "examples/grasshopper/carbonfly/05_dynamic_respiration.gh",
+      "wiki_page": "Case-Carbonfly-05-Dynamic-Respiration.md",
+      "assets_dir": "wiki/assets/carbonfly-05-dynamic-respiration",
+      "solver": "multicomponentFluid",
+      "mode": "3D 瞬态 0-120 s",
+      "status": "verified"
+    },
+    {
+      "id": "carbonfly-06",
+      "group": "carbonfly",
+      "title": "分体空调回流映射与动态呼吸",
+      "gh_path": "examples/grasshopper/carbonfly/06_split_ac_recirc_transient.gh",
+      "wiki_page": "Case-Carbonfly-06-Split-AC-Recirc-Transient.md",
+      "assets_dir": "wiki/assets/carbonfly-06-split-ac-recirc-transient",
+      "solver": "multicomponentFluid",
+      "mode": "3D 瞬态 0-180 s",
+      "status": "verified"
+    },
+    {
+      "id": "carbonfly-07",
+      "group": "carbonfly",
+      "title": "多监测点时序后处理与 7 套 IAQ 评估",
+      "gh_path": "examples/grasshopper/carbonfly/07_postprocessing_points.gh",
+      "wiki_page": "Case-Carbonfly-07-Postprocessing-Points.md",
+      "assets_dir": "wiki/assets/carbonfly-07-postprocessing-points",
+      "solver": "foamPostProcess",
+      "mode": "后处理（对接 03a）",
+      "status": "verified"
+    },
+    {
+      "id": "carbonfly-08",
+      "group": "carbonfly",
+      "title": "垂直切片热力图与 EN 16798-1 分级后处理",
+      "gh_path": "examples/grasshopper/carbonfly/08_postprocessing_heatmap.gh",
+      "wiki_page": "Case-Carbonfly-08-Postprocessing-Heatmap.md",
+      "assets_dir": "wiki/assets/carbonfly-08-postprocessing-heatmap",
+      "solver": "foamPostProcess",
+      "mode": "后处理（对接 01a）",
+      "status": "verified"
+    },
+    {
+      "id": "carbonfly-09",
+      "group": "carbonfly",
+      "title": "落地扇等温等浓度回流与动态呼吸",
+      "gh_path": "examples/grasshopper/carbonfly/09_fan_recirc_transient.gh",
+      "wiki_page": "Case-Carbonfly-09-Fan-Recirc-Transient.md",
+      "assets_dir": "wiki/assets/carbonfly-09-fan-recirc-transient",
+      "solver": "multicomponentFluid",
+      "mode": "3D 瞬态 0-180 s",
+      "status": "verified"
+    },
+    {
+      "id": "umcf-01",
+      "group": "umcf",
+      "title": "街谷草地微气候与太阳辐射热源",
+      "gh_path": "examples/grasshopper/umcf/UMCF_01_streetCanyon_CFD_grass.gh",
+      "wiki_page": "Case-UMCF-01-StreetCanyon-Grass.md",
+      "assets_dir": "wiki/assets/umcf-01-streetcanyon-grass",
+      "solver": "urbanMicroclimate",
+      "mode": "3D 稳态",
+      "status": "verified"
+    },
+    {
+      "id": "umcf-02",
+      "group": "umcf",
+      "title": "街谷树冠阻力与蒸散微气候",
+      "gh_path": "examples/grasshopper/umcf/UMCF_02_streetCanyon_vegetation.gh",
+      "wiki_page": "Case-UMCF-02-StreetCanyon-Vegetation.md",
+      "assets_dir": "wiki/assets/umcf-02-streetcanyon-vegetation",
+      "solver": "urbanMicroclimate",
+      "mode": "3D 稳态",
+      "status": "verified"
+    },
+    {
+      "id": "umcf-03",
+      "group": "umcf",
+      "title": "蓝绿庭院与室外空间 UTCI",
+      "gh_path": "examples/grasshopper/umcf/UMCF_03_urbanCourtyard_blueGreen_UTCI.gh",
+      "wiki_page": "Case-UMCF-03-UrbanCourtyard-BlueGreen-UTCI.md",
+      "assets_dir": "wiki/assets/umcf-03-urbancourtyard-bluegreen-utci",
+      "solver": "urbanMicroclimate",
+      "mode": "3D 稳态",
+      "status": "verified"
+    },
+    {
+      "id": "umcf-04",
+      "group": "umcf",
+      "title": "foamMultiRun 空气与土壤双区域共轭传热",
+      "gh_path": "examples/grasshopper/umcf/UMCF_04_multiRegion_foamMultiRun_CHT.gh",
+      "wiki_page": "Case-UMCF-04-MultiRegion-CHT.md",
+      "assets_dir": "wiki/assets/umcf-04-multiregion-cht",
+      "solver": "foamMultiRun",
+      "mode": "3D 多区域 CHT",
+      "status": "verified"
+    },
+    {
+      "id": "umcf-tut-01",
+      "group": "umcf_tutorials",
+      "title": "官方教程 01 街谷纯空气域 CFD",
+      "gh_path": "examples/grasshopper/umcf_tutorials/01_streetCanyon_CFD.gh",
+      "wiki_page": "Case-UMCF-Tutorial-01-StreetCanyon-CFD.md",
+      "assets_dir": "wiki/assets/umcf-tutorial-01-streetcanyon-cfd",
+      "solver": "bfUrbanHAM",
+      "mode": "3D 非稳态 24h",
+      "status": "verified"
+    },
+    {
+      "id": "umcf-tut-02",
+      "group": "umcf_tutorials",
+      "title": "官方教程 02 街谷与多孔固体 HAM 耦合",
+      "gh_path": "examples/grasshopper/umcf_tutorials/02_streetCanyon_CFDHAM.gh",
+      "wiki_page": "Case-UMCF-Tutorial-02-StreetCanyon-CFDHAM.md",
+      "assets_dir": "wiki/assets/umcf-tutorial-02-streetcanyon-cfdham",
+      "solver": "bfUrbanHAM",
+      "mode": "3D 多区域 HAM",
+      "status": "verified"
+    },
+    {
+      "id": "umcf-tut-03",
+      "group": "umcf_tutorials",
+      "title": "官方教程 03 街谷土壤 HAM 与草地蒸散",
+      "gh_path": "examples/grasshopper/umcf_tutorials/03_streetCanyon_CFDHAM_grass.gh",
+      "wiki_page": "Case-UMCF-Tutorial-03-StreetCanyon-CFDHAM-Grass.md",
+      "assets_dir": "wiki/assets/umcf-tutorial-03-streetcanyon-cfdham-grass",
+      "solver": "bfUrbanHAM",
+      "mode": "3D 多区域 HAM",
+      "status": "verified"
+    },
+    {
+      "id": "umcf-tut-04",
+      "group": "umcf_tutorials",
+      "title": "官方教程 04 街谷 Room 级 HAM 与树冠植被",
+      "gh_path": "examples/grasshopper/umcf_tutorials/04_streetCanyon_CFDHAM_veg.gh",
+      "wiki_page": "Case-UMCF-Tutorial-04-StreetCanyon-CFDHAM-Veg.md",
+      "assets_dir": "wiki/assets/umcf-tutorial-04-streetcanyon-cfdham-veg",
+      "solver": "bfUrbanHAM",
+      "mode": "3D 多区域 HAM",
+      "status": "verified"
+    },
+    {
+      "id": "umcf-tut-05",
+      "group": "umcf_tutorials",
+      "title": "官方教程 05 建筑群 SnappyHexMesh 与 HAM 耦合",
+      "gh_path": "examples/grasshopper/umcf_tutorials/05_windAroundBuildings_CFDHAM.gh",
+      "wiki_page": "Case-UMCF-Tutorial-05-WindAroundBuildings-CFDHAM.md",
+      "assets_dir": "wiki/assets/umcf-tutorial-05-windaroundbuildings-cfdham",
+      "solver": "bfUrbanHAM",
+      "mode": "3D 多区域 HAM",
+      "status": "verified"
+    },
+    {
+      "id": "umcf-tut-06",
+      "group": "umcf_tutorials",
+      "title": "官方教程 06 建筑群局部 HAM 覆盖与树群植被",
+      "gh_path": "examples/grasshopper/umcf_tutorials/06_windAroundBuildings_CFDHAM_veg.gh",
+      "wiki_page": "Case-UMCF-Tutorial-06-WindAroundBuildings-CFDHAM-Veg.md",
+      "assets_dir": "wiki/assets/umcf-tutorial-06-windaroundbuildings-cfdham-veg",
+      "solver": "bfUrbanHAM",
+      "mode": "3D 多区域 HAM",
+      "status": "verified"
+    }
+  ]
+}

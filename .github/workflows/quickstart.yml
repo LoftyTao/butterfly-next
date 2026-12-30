@@ -23,10 +23,11 @@ jobs:
       - run: python -m venv .venv
       - run: .\.venv\Scripts\python.exe -m pip install -r requirements.txt
       - run: .\.venv\Scripts\python.exe -m pip check
-      - name: Run README, installer and compatibility checks
+      - name: Run README, wiki, installer and compatibility checks
         run: >-
           .\.venv\Scripts\python.exe -m pytest -q -m "not wsl_live"
-          tests/test_readme_examples.py tests/test_workspace_install.py tests/test_ironpython_compat.py
+          tests/test_readme_examples.py tests/test_wiki_verification.py
+          tests/test_workspace_install.py tests/test_ironpython_compat.py
           packages/butterfly-grasshopper/tests/test_bridge_manifest_install.py
           packages/butterfly-grasshopper/tests/test_install_safety.py
           packages/butterfly-grasshopper/tests/test_components_ast_and_conventions.py

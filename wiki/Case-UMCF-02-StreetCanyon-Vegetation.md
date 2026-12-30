@@ -1,0 +1,287 @@
+# 街谷树冠阻力与蒸散微气候
+
+在夏季高密度城市街谷中，成行种植的行道树通过树冠遮荫削减行人承受的辐射热负荷，同时以空气动力学阻滞与叶片蒸散两种机理改变街谷微气候。枝叶构成的架空冠层对穿过街谷的气流施加拖曳阻力并重塑主旋涡结构，在树冠与地面之间形成冠下通风廊道。
+
+冠层吸收短波太阳辐射后通过气孔蒸腾释放水汽并吸收汽化潜热。由此形成的低温高湿羽流随街谷三维环流扩散，最终输运至行人呼吸带高度。
+
+本文围绕 Grasshopper 案例 [`examples/grasshopper/umcf/UMCF_02_streetCanyon_vegetation.gh`](../examples/grasshopper/umcf/UMCF_02_streetCanyon_vegetation.gh) 展开。与地面铺设草地垫层的 [街谷草地微气候](Case-UMCF-01-StreetCanyon-Grass.md) 相比，本算例在高宽比 $H/W = 1.0$ 的对称街谷中引入悬空行道树冠带。全文按画布分组记录控制方程、几何边界与风洞配置、植被与建筑辐射装配、网格与收敛统计，以及行人层与中心纵剖面的热湿输运特征。
+
+## 1. 物理问题与架空树冠控制方程
+
+### 几何构型与风洞边界
+
+本算例构建了一条沿 $Y$ 轴延伸 `30.0 m` 的对称城市街谷。上游建筑 `bldg_upwind` 占据 $x \in [0.0, 10.0]\text{ m}$、$y \in [0.0, 30.0]\text{ m}$ 与 $z \in [0.0, 10.0]\text{ m}$。下游建筑 `bldg_downwind` 占据 $x \in [20.0, 30.0]\text{ m}$、$y \in [0.0, 30.0]\text{ m}$ 与 $z \in [0.0, 10.0]\text{ m}$。两栋建筑高度均为 $H = 10.0\text{ m}$，间距 $W = 10.0\text{ m}$，高宽比 $H/W = 1.0$。
+
+街谷中轴线上方布置一条架空行道树冠带 `tree_canopy`，覆盖 $x \in [13.5, 16.5]\text{ m}$、$y \in [5.0, 25.0]\text{ m}$ 与 $z \in [3.0, 7.5]\text{ m}$。冠层宽 `3.0 m`、长 `20.0 m`、厚度 $H_{\text{canopy}} = 4.5\text{ m}$。冠层底面距地保留 `3.0 m` 净空，使 $z = 1.5\text{ m}$ 行人活动层完整位于冠下通风廊道之中。
+
+依据 COST 732 准则 Franke 等（2007），街谷组合体最大高度 $H = 10.0\text{ m}$，迎风投影宽 `30.0 m`，迎风投影面积为 `300.0 m²`。下游建筑与悬空树冠均位于上游建筑迎风投影内。自动建洞组件将计算域扩展至 $x \in [-68.33, 180.00]\text{ m}$、$y \in [-68.33, 98.33]\text{ m}$ 与 $z \in [0.0, 60.00]\text{ m}$。风洞长 `248.33 m`、宽 `166.67 m`、高 `60.00 m`，横截面积 `10,000.0 m²`，阻塞率为 `3.00%`。
+
+入口 `inlet_xmin` 施加正西风对数律大气边界层剖面，风向 `270°`，沿 $+X$ 方向垂直吹入街谷。参考高度 $Z_{\text{ref}} = 10.0\text{ m}$ 处参考风速 $U_{\text{ref}} = 5.0\text{ m/s}$，粗糙长度 $z_0 = 0.03\text{ m}$。来流气温为 $T_{\text{in}} = 303.15\text{ K}$，即 `30.0 °C`，初始比湿 $w_0 = 0.0085\text{ kg}_v/\text{kg}_a$。
+
+两栋建筑设为无滑移壁面。树冠 `tree_canopy` 设为滑移壁面，即 `No Slip = False`，以削弱刚性壁面黏性边界层对冠层外缘绕流的阻尼，气动阻力与蒸散源项集中由 `simplifiedVegetation` 控制。
+
+### 流动与热湿输运方程
+
+单区域求解器 `urbanMicroclimate` 采用 `heRhoThermo` 与 `incompressiblePerfectGas` 浮力理想气体热物性，湍流模型采用带大气粗糙壁面函数的标准 $k$-$\varepsilon$ 模型。稳态工况下联立求解连续性、动量、显焓 $h$ 与空气水汽比湿 $w$ 输运方程。
+
+$$\nabla \cdot (\rho \mathbf{u}) = 0$$
+
+$$\nabla \cdot (\rho \mathbf{u}\mathbf{u}) = -\nabla p_{\text{rgh}} - (\mathbf{g} \cdot \mathbf{x})\nabla \rho + \nabla \cdot \left[\mu_{\text{eff}}\left(\nabla \mathbf{u} + (\nabla \mathbf{u})^T - \frac{2}{3}(\nabla \cdot \mathbf{u})\mathbf{I}\right)\right] + \mathbf{S}_U$$
+
+$$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h) + S_{h,\text{solar}} + S_{h,\text{veg}}, \qquad \nabla \cdot (\rho \mathbf{u} w) = \nabla \cdot \left[\left(\rho D_m + \frac{\rho \nu_t}{\text{Sc}_t}\right) \nabla w\right] + S_{w,\text{veg}}$$
+
+式中水汽分子扩散系数 $D_m = 2.5 \times 10^{-5}\text{ m}^2/\text{s}$，湍流施密特数 $\text{Sc}_t = 0.7$。
+
+### 冠层拖曳阻力与蒸散源项
+
+在贴邻 `tree_canopy` 补丁的近壁流体单元中，`simplifiedVegetation` 模型通过半隐式动量源项施加冠层空气动力学拖曳阻力。
+
+$$\mathbf{S}_U = -C_d \,\text{LAD}\, \rho |\mathbf{u}| \mathbf{u}, \qquad \text{LAD} = \frac{\text{LAI}}{H_{\text{canopy}}} = \frac{3.6}{4.5} = 0.8\text{ m}^2/\text{m}^3$$
+
+式中默认拖曳系数 $C_d = 0.2$。当 `tree_canopy` 施加正值短波辐射通量 $I_{\text{canopy}} = 700.0\text{ W/m}^2$ 时，求解器按局地风速 $|\mathbf{u}|$ 计算空气动力学阻力 $r_a$ 与传质系数 $h_{cm}$。蒸散质量流率 $\dot{m}_v$ 由水汽压差驱动，显热与潜热能量源项按比尔-朗伯短波吸收分数 $f_{\text{abs}} = 1 - e^{-0.6\,\text{LAI}} \approx 0.8847$ 分配。
+
+$$r_a = 131.035\sqrt{\frac{H_{\text{canopy}}}{|\mathbf{u}|}}, \qquad h_{cm} = \frac{\rho_a R_a}{p R_v (r_a + r_s)}, \qquad \dot{m}_v = 0.5\,\theta_m\, h_{cm} \max(p_{v,\text{sat}}(T) - p_v,\, 0)\,\text{LAI}\,A_f$$
+
+$$Q_{\text{veg}} = (1 - \theta_m)\left(1 - e^{-0.6\,\text{LAI}}\right) I_{\text{canopy}} A_f - \lambda \dot{m}_v$$
+
+式中叶片气孔阻力 $r_s = 200\text{ s/m}$，水分可用率 $\theta_m = 0.8$，水汽化潜热 $\lambda = 2.5 \times 10^6\text{ J/kg}$，$A_f$ 为补丁面元面积。两栋建筑外墙各施加 $500.0\text{ W/m}^2$ 短波太阳热负荷，通过 `solarLoadModel` 注入近壁能量源项 $S_{h,\text{solar}}$。
+
+### 行人层 UTCI 计算模型
+
+解耦后处理采用 Bröde 等（2012）的 UTCI 六阶多项式模型评估 $z = 1.5\text{ m}$ 空间热舒适。相对湿度 $\text{RH}$ 由比湿 $w$ 与空气温度 $T_a$ 经 WMO 饱和水汽压公式换算。局地三维风速大小 $|\mathbf{u}|$ 按系数 `1.5` 折算至 `10 m` 参考高度，即 $v_{10} = \max(0.5,\, 1.5\,|\mathbf{u}|)$。计及树荫遮蔽效应后，背景平均辐射温度取 $\text{MRT} = 43.0\text{ °C}$。
+
+$$e = \frac{p\,w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}{e_s(T_a)}, \qquad \text{UTCI} = f(T_a,\, \text{MRT},\, v_{10},\, \text{RH})$$
+
+## 2. 建筑、树冠与风洞拓扑构建
+
+### 建筑与滑移树冠边界
+
+在米制 Rhino 8 文档中加载 [`UMCF_02_streetCanyon_vegetation.gh`](../examples/grasshopper/umcf/UMCF_02_streetCanyon_vegetation.gh) 后，全部网格检查、求解与后处理开关默认处于关闭状态。画布第一组与第二组将建筑群、架空树冠与大气边界层入口组装为风洞模型。
+
+![街谷建筑、架空树冠滑移边界与大气边界层入口 Grasshopper 局部画布](assets/umcf-02-streetcanyon-vegetation/gh_snippet_01_canyon_canopy_and_abl.png)
+
+左侧采用两条并行泳道构建实体边界。上方泳道将包含两个封闭六面体网格的 `bldg_boxes` 接入第一个 `BF Face` 的 `_geo` 端口。
+
+多行面板赋予补丁名 `bldg_upwind` 与 `bldg_downwind`，`_type_` 设为 `Building`，`_bc_` 接入默认无滑移 `BF Boundary Condition` 对象。表面加密范围 `_refine_min_` 与 `_refine_max_` 分别设为 `1` 和 `2`，开关 `As mesh` 置为 `True` 接入 `_as_mesh_` 端口以保持单一封闭补丁。
+
+下方泳道将覆盖 $z \in [3.0, 7.5]\text{ m}$ 的架空网格体 `tree_canopy` 接入第二个 `BF Face`。补丁名 `_name_` 设为 `tree_canopy`，语义类型 `_type_` 设为 `Context`，加密级别同样设为 `1` 至 `2` 并开启 `As mesh = True`。
+
+该泳道单独连接一枚类型为 `WallBC` 的 `BF Boundary Condition`，将 `No Slip = False` 开关连入 `no_slip_` 端口以赋予冠层滑移速度边界。
+
+画布右侧 `BF ABL Inlet` 接收五个紧凑面板，分别设定参考风速 `5.0 m/s`、气象风向 `270.0 deg`、地表粗糙长度 `0.03 m`、参考气温 `30.0 °C` 与初始比湿 `0.0085 kg/kg`。组件输出的 `ABLInletBC` 对象向下游统一传递气象与热湿初值。
+
+### 自动风洞与过渡加密
+
+第二张局部画布汇总几何边界并构建背景风洞网格与 `snappyHexMesh` 加密策略。
+
+![自动风洞、SnappyHexMesh 过渡加密与模型装配 Grasshopper 局部画布](assets/umcf-02-streetcanyon-vegetation/gh_snippet_02_wind_tunnel_and_model.png)
+
+两栋建筑与架空树冠组成的面列表接入 `BF Wind Tunnel` 的 `_faces` 端口，背景网格尺度 `_cell_size_` 设为 `4.0 m`，上游 `BF ABL Inlet` 对象连入 `wind_` 端口。组件自动生成 `248.33 m` 乘 `166.67 m` 乘 `60.00 m` 的计算域与六个外围补丁，流体保留点定位在 `loc_in_mesh = (15.0, 15.0, 35.0) m`。
+
+`BF SnappyHexMesh Settings` 接收 `block_mesh` 与 `loc_in_mesh`，并将 `_cells_between_` 设为 `2`。该设定在一级 `2.0 m` 与二级 `1.0 m` 加密层间保留缓冲单元，使冠下 `3.0 m` 净空廊道获得平稳过渡。
+
+右端 `BF Model` 汇集九个边界补丁与网格设置，指定 `_study_type_ = umcf` 与 `_name_ = umcf_street_canyon_vegetation`。
+
+### 三维构型与双联剖面拓扑
+
+以下两图由 Ladybug Tools 无头管线导出，呈现核心区三维轴测图以及总平面与中心纵剖双联拓扑图，用于对照冠层悬挑高度与 `Z = 1.5 m` 采样层位置。
+
+![街谷建筑、悬空树冠与行人采样平面三维轴测图](assets/umcf-02-streetcanyon-vegetation/geom_bc_iso.svg)
+
+![街谷总平面投影与中心纵剖面净空高度双联拓扑图](assets/umcf-02-streetcanyon-vegetation/geom_site_plan.svg)
+
+图中两栋建筑沿 $X$ 轴夹出 `10.0 m` 宽街谷通道。翠绿色 `tree_canopy` 悬挑于 $z \in [3.0, 7.5]\text{ m}$，距两侧建筑立面各留出 `3.5 m` 侧隙，在街谷两端 $y < 5.0\text{ m}$ 与 $y > 25.0\text{ m}$ 处各保留 `5.0 m` 开敞街口。琥珀色行人采样网 `probe_z1.5m` 位于 $z = 1.5\text{ m}$，穿过冠下 `3.0 m` 净空并延伸至 $x = 50.0\text{ m}$ 尾流区。
+
+## 3. 植被特性与建筑辐射装配
+
+### 架空树冠植被与短波加载
+
+画布第三组通过两条并行支路同时声明树冠植被属性与建筑短波负荷，并在 `BF UMCF Properties` 中完成求解器封装。
+
+![UMCF 植被冠层、建筑短波热源与求解属性装配 Grasshopper 局部画布](assets/umcf-02-streetcanyon-vegetation/gh_snippet_03_umcf_veg_and_solar.png)
+
+左上方 `BF UMCF Vegetation` 定义行道树冠的阻滞与蒸散参数。特征名 `_name_` 设为 `canyon_trees`，作用补丁 `_patches_` 指定 `tree_canopy`。
+
+冠层厚度 `_height_` 设为 `4.5 m`，叶面积指数 `_lai_` 设为 `3.6`，组件据此推算叶面积密度 $\text{LAD} = 3.6 / 4.5 = 0.8\text{ m}^2/\text{m}^3$。水分可用率 `_moisture_` 设为 `0.8`，冠层入射短波通量 `_solar_flux_` 设为 `700.0 W/m²`。
+
+> [!NOTE]
+> 当 `_solar_flux_` 为正值时，`BF UMCF Vegetation` 除在 `constant/vegetationProperties` 中写出 `simplifiedVegetation` 拖曳阻力模型外，还会自动在 `constant/solarLoadProperties` 下注册 `canyon_trees_solar` 辐射映射条目。求解器据此同步激活冠层气孔蒸散水汽释放与潜热冷却计算。
+
+### 建筑墙面热源与求解器封装
+
+左下方 `BF UMCF Surface Props` 将 `bldg_upwind` 与 `bldg_downwind` 接入 `_patches`，`_land_cover_` 设为 `solar_load`，`_solar_flux_` 设为 `500.0 W/m²`。该设置表征建筑外墙吸收短波辐射后向近壁空气释放的热负荷。
+
+两条支路输出的特征对象经 `Merge` 合并后接入 `BF UMCF Properties` 的 `features_` 端口。组件同时接收基础模型、初始比湿 `0.0085 kg/kg`、参考气温 `30.0 °C` 以及稳态迭代上限 `_end_time_ = 60`。
+
+输出模型配置为 `urbanMicroclimate` 单区域稳态求解器与粗糙壁面 $k$-$\varepsilon$ 湍流模型，欠松弛因子取 `p_rgh = 0.3`，`U`、`h`、`w`、`k` 与 `epsilon` 均取 `0.5`。
+
+## 4. 模型检核、网格质量与稳态求解
+
+### 检核流程与纵剖网格
+
+画布第四组布置边界着色预览、模型合规校验、建网求解执行以及网格质量与切片检查组件。
+
+![模型可视化检核、UMCF 求解启动与网格纵剖审计 Grasshopper 局部画布](assets/umcf-02-streetcanyon-vegetation/gh_snippet_04_validate_and_run_umcf.png)
+
+`UMCF Model` 分流至左侧三枚组件。`BF Visualize by BC` 按边界类型着色核对滑移树冠、无滑移建筑与风洞外框。`BF Validate Model` 在 `Validate = True` 下检查补丁闭合性、模型名称与 UMCF 特征映射。`BF Run UMCF` 由默认关闭的 `Run study` 开关统一控制 `_write` 与 `run_` 端口。
+
+右侧 `BF Check Mesh` 对 `case_dir` 执行拓扑与正交性检查。`BF Load Mesh` 接收过点 `(15.0, 15.0, 5.0)`、法向 `(0, 1, 0)` 的 `Slice XZ` 平面以显示内部加密单元。
+
+将 `Run study` 置为 `True` 后，流水线依次运行 `blockMesh`、`surfaceFeatures`、`snappyHexMesh -overwrite` 与 `urbanMicroclimate` 的 `60` 步稳态求解，总耗时约 `23.66 s`，其中求解器核心 CPU 时间 `14.39 s`。下方两图为 ParaView 无头渲染 `Surface With Edges` 平行投影模式导出的 $y = 15.0\text{ m}$ 纵剖网格。
+
+![过街谷中心 Y = 15.0 m 全风洞 XZ 纵剖计算网格 ParaView 无头渲染图](assets/umcf-02-streetcanyon-vegetation/mesh_full.png)
+
+![街谷内部与悬空树冠周边 XZ 纵剖局部加密网格 ParaView 无头渲染图](assets/umcf-02-streetcanyon-vegetation/mesh_zoom.png)
+
+### 网格质量与补丁统计
+
+局部放大网格表明，`4.0 m` 规则背景六面体在接近建筑与树冠时平滑过渡为一级 `2.0 m` 与二级 `1.0 m` 贴体单元。悬空树冠 `tree_canopy` 轮廓边界清晰，下方 `3.0 m` 净空廊道由三层 `1.0 m` 级六面体单元解析，两侧 `3.5 m` 间隙同样规则过渡。`checkMesh` 检查零失败通过，指标与九个补丁面数汇总如下两表。
+
+| 检查指标 | 数值结果 |
+| :--- | :---: |
+| 总单元数 | `47,611` |
+| 六面体单元数 | `46,242` |
+| 多面体过渡单元数 | `1,369` |
+| 总面数 | `150,363` |
+| 内部面数 | `138,921` |
+| 总顶点数 | `55,350` |
+| 最大非正交角 | `43.472°` |
+| 平均非正交角 | `5.094°` |
+| 最大扭曲度 | `0.5210` |
+| 最大长宽比 | `2.6080` |
+| 最小单元体积 | `0.4485 m³` |
+| 总流体体积 | `2,477,060 m³` |
+| 失败检查数 | `0` |
+
+| 补丁名称 | 补丁类型 | 面数 |
+| :--- | :---: | :---: |
+| `inlet_xmin` | `patch` | `630` |
+| `outlet_xmax` | `patch` | `630` |
+| `side_ymin` | `symmetryPlane` | `945` |
+| `side_ymax` | `symmetryPlane` | `945` |
+| `ground` | `wall` | `3,216` |
+| `top` | `symmetryPlane` | `2,646` |
+| `bldg_upwind` | `wall` | `1,058` |
+| `bldg_downwind` | `wall` | `1,022` |
+| `tree_canopy` | `wall` | `350` |
+
+### 物理子模型与收敛特征
+
+求解日志显示 `solarLoadModel` 挂接三个补丁，其中 `bldg_upwind` 与 `bldg_downwind` 各 `500 W/m²`，`tree_canopy` 为 `700 W/m²`，总短波辐射输入功率为 `1.32869 MW`。
+
+`vegetationModel` 挂接 `tree_canopy` 补丁，在 `327.0 m²` 冠层包络表面产生 `0.03049 kg/s` 蒸散水汽释放，折合 `109.8 kg/h`，对应潜热吸收约 `76.23 kW`。扣除约 `40.50 kW` 的 `20%` 显热吸收分配后，植被模型向近壁空气施加 `-35,727.4 W` 的净蒸散冷却热源。
+
+| 求解变量 | 第 1 步残差 | 第 30 步残差 | 第 60 步残差 |
+| :--- | :---: | :---: | :---: |
+| $U_x$ | `1.00e+00` | `7.93e-03` | `3.10e-03` |
+| $U_y$ | `1.00e+00` | `2.02e-02` | `9.55e-03` |
+| $U_z$ | `1.00e+00` | `1.01e-01` | `2.92e-02` |
+| $p_{\text{rgh}}$ | `8.35e-01` | `2.60e-01` | `1.22e-02` |
+| $h$ | `1.00e+00` | `1.57e-02` | `7.97e-03` |
+| $w$ | `1.00e+00` | `1.22e-03` | `5.67e-04` |
+| $k$ | `1.00e+00` | `1.31e-02` | `6.49e-03` |
+| $\varepsilon$ | `1.93e-01` | `2.73e-03` | `1.81e-03` |
+
+第 `60` 步质量通量场 `phi` 校验显示，入口 `inlet_xmin` 共 `630` 面，质量流量为 `-66,384.7063 kg/s`。出口 `outlet_xmax` 共 `630` 面，质量流量为 `+66,384.7107 kg/s`。全计算域净质量不平衡量为 `+0.0044 kg/s`，相对守恒误差为 `0.0000066%`。
+
+## 5. 解耦行人层采样与预览
+
+### 探针网格与结果加载
+
+画布第五组将探针采样、物理量切换、UTCI 评估与 Ladybug Tools 双图层渲染解耦于流体计算之外。
+
+![解耦行人层探针采样、空间 UTCI 计算与双图层预览 Grasshopper 局部画布](assets/umcf-02-streetcanyon-vegetation/gh_snippet_05_post_utci_preview.png)
+
+上排链路将位于 $z = 1.50\text{ m}$ 的平面网格 `probe_z1.5m` 接入 `BF Post Probe Grid` 的 `_geo` 端口。采样网覆盖 $x \in [-5.0, 50.0]\text{ m}$ 与 $y \in [2.0, 28.0]\text{ m}$，由 `55` 乘 `26` 共 `1,430` 个 `1.0 m` 见方单元组成，待采样场量设定为 `U`、`T`、`w` 与 `p_rgh`。由于平面位于树冠 `3.0 m` 底面以下，仅两栋建筑实体内的 `520` 个单元按原索引置空，其余 `910` 个流体点全部输出。
+
+生成的 `probe_cloud` 连入 `BF Run PostProcess` 的 `samplers_` 端口，由 `BF Run UMCF` 的 `solution` 与 `Run study` 触发运行并产出 `result_json`。
+
+结果传入 `BF Load Probe Result` 后，可经 `Field` 下拉列表在 `U`、`Uxy`、`T_C`、`T`、`w` 与 `p_rgh` 间切换。面板 `Arrows = 0.33` 控制彩图上的风速矢量箭头比例。
+
+### 共享色标与热舒适切换
+
+下排链路中，值列表 `Colors` 选中索引 `1` 的 `Nuanced` 色带，经 `LB Color Range` 与 `LB Legend Parameters` 生成统一色标。`BF Spatial UTCI` 接收采样结果 `ProbeResult` 与平均辐射温度 `_mrt_c_ = 43.0 °C`，逐点计算相对湿度与空间 UTCI。该辐射温度较无树荫遮蔽的 [街谷草地微气候](Case-UMCF-01-StreetCanyon-Grass.md) 算例低 `2 K`。
+
+原生 `Stream Filter` 标签为 `Layer`，在 `0` 号通道接入物理场可视化集，在 `1` 号通道接入热舒适可视化集。值列表 `Show` 切换 `Sampled field` 与 `UTCI / RH` 图层，再与建筑上下文几何、`LB Legend 2D Parameters` 及 `Metric` 列表一并汇入 `LB Preview VisualizationSet`。
+
+## 6. 行人层微气候与垂向传质机理
+
+### 水平切片与分区统计
+
+以下四张 $z = 1.5\text{ m}$ 切片图采用 `Nuanced` 色带、连续顶点插值模式 `color_mode = 1` 与俯视投影导出。两栋建筑内部对应的 `520` 个无效探针单元保持留白。
+
+![行人高度 Z = 1.5 m 水平风速 Uxy 分布切片图](assets/umcf-02-streetcanyon-vegetation/field_Uxy.svg)
+
+![行人高度 Z = 1.5 m 空气温度 T 分布切片图](assets/umcf-02-streetcanyon-vegetation/field_T.svg)
+
+![行人高度 Z = 1.5 m 水汽比湿 w 分布切片图](assets/umcf-02-streetcanyon-vegetation/field_w.svg)
+
+![行人高度 Z = 1.5 m 空间 UTCI 热舒适分布切片图](assets/umcf-02-streetcanyon-vegetation/field_UTCI.svg)
+
+除 `probe_z1.5m` 水平面外，本分析沿街谷对称中轴 $y = 15.0\text{ m}$ 增设高分辨率 `XZ` 纵剖采样网，覆盖 $x \in [-5.0, 45.0]\text{ m}$ 与 $z \in [0.25, 14.25]\text{ m}$，分辨率 `0.5 m`，含 `1,992` 个有效流体点。以下三表汇总全局统计、行人层七分区统计与中心纵剖面六分区统计。
+
+| 行人高度物理量 | 最小值 | 平均值 | 最大值 |
+| :--- | :---: | :---: | :---: |
+| 水平风速 $U_{xy}$ | `0.146 m/s` | `1.043 m/s` | `2.355 m/s` |
+| 三维风速大小 $\|\mathbf{U}\|$ | `0.209 m/s` | `1.107 m/s` | `2.797 m/s` |
+| 空气温度 $T$ | `30.45 °C` | `30.99 °C` | `35.71 °C` |
+| 水汽比湿 $w$ | `0.00850 kg/kg` | `0.00851 kg/kg` | `0.00858 kg/kg` |
+| 相对湿度 $\text{RH}$ | `23.37%` | `30.45%` | `31.35%` |
+| 空间 $\text{UTCI}$ | `30.79 °C` | `32.67 °C` | `36.62 °C` |
+
+| 行人层分区 | 点数 | 平均 $U_{xy}$ | 平均 $T$ | 平均 $w$ | 平均 $\text{RH}$ | 平均 $\text{UTCI}$ |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| 上游近建筑来流区 | `100` | `0.767 m/s` | `31.16 °C` | `0.00850 kg/kg` | `30.10%` | `32.94 °C` |
+| 街谷上游墙侧间隙 | `60` | `0.977 m/s` | `31.37 °C` | `0.00855 kg/kg` | `29.92%` | `32.98 °C` |
+| 树冠正下方廊道 | `80` | `1.638 m/s` | `31.32 °C` | `0.00855 kg/kg` | `30.01%` | `32.37 °C` |
+| 街谷下游墙侧间隙 | `60` | `1.392 m/s` | `32.11 °C` | `0.00852 kg/kg` | `28.66%` | `33.09 °C` |
+| 街谷两端开敞街口 | `60` | `1.476 m/s` | `30.76 °C` | `0.00851 kg/kg` | `30.83%` | `32.03 °C` |
+| 下游近尾流区 | `240` | `0.936 m/s` | `30.77 °C` | `0.00850 kg/kg` | `30.79%` | `32.66 °C` |
+| 下游远尾流区 | `160` | `0.649 m/s` | `30.60 °C` | `0.00850 kg/kg` | `31.09%` | `32.79 °C` |
+
+| 中心纵剖面分区 | 点数 | 平均 $U_x$ | 平均 $U_z$ | 平均 $T$ | 平均 $w$ |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| 树冠下方净空廊道 $Z < 3\text{ m}$ | `30` | `-0.909 m/s` | `+0.224 m/s` | `32.28 °C` | `0.00857 kg/kg` |
+| 树冠迎风侧间隙 $Z \in [3, 7.5]\text{ m}$ | `70` | `-0.179 m/s` | `+1.266 m/s` | `32.86 °C` | `0.00862 kg/kg` |
+| 树冠背风侧间隙 $Z \in [3, 7.5]\text{ m}$ | `70` | `-0.050 m/s` | `+0.862 m/s` | `33.88 °C` | `0.00858 kg/kg` |
+| 树冠顶部过渡层 $Z \in (7.5, 10]\text{ m}$ | `30` | `-0.143 m/s` | `+0.248 m/s` | `32.54 °C` | `0.00860 kg/kg` |
+| 屋顶上方剪切层 $Z \in (10, 13]\text{ m}$ | `120` | `+0.989 m/s` | `+0.506 m/s` | `32.00 °C` | `0.00855 kg/kg` |
+| 上游未扰动中层来流 | `100` | `+0.972 m/s` | `+0.094 m/s` | `30.35 °C` | `0.00850 kg/kg` |
+
+### 绕流结构与冠下回流
+
+高空西风越过上游屋顶后在 $z > 10\text{ m}$ 形成正向剪切层，平均 $U_x$ 为 `+0.989 m/s`。在中心纵剖面上，树冠下方 `3.0 m` 净空廊道呈现逆向回流，平均 $U_x$ 为 `-0.909 m/s`，最负达 `-1.368 m/s`。回流至树冠迎风侧间隙后受壁面阻挡与浮升力叠加转为上升流，平均 $U_z$ 达 `+1.266 m/s`，局部峰值 `+1.892 m/s`。
+
+在 $z = 1.5\text{ m}$ 水平切片上，两端开敞街口绕流汇入与冠下收缩加速共同抬升了局部风速。树冠正下方廊道平均水平风速为 `1.638 m/s`，局地峰值达 `2.022 m/s`，高于上游滞止区 `0.767 m/s` 与下游远尾流区 `0.649 m/s`。街谷中轴贴近下游建筑迎风面处出现局部滞止核，最低水平风速为 `0.146 m/s`。
+
+### 蒸散羽流与垂向传质
+
+`tree_canopy` 以 `0.03049 kg/s` 速率释放水汽，在 `field_w.svg` 中形成椭圆形增湿羽流。中心纵剖面贴近树冠迎风立面 $(x = 13.25\text{ m},\, z = 5.5\text{ m})$ 处比湿达最高值 `0.008686 kg/kg`，较来流 `0.008500 kg/kg` 增加 `+0.186 g/kg`。
+
+高湿空气随湍流扩散与回流环流向下输运至 `3.0 m` 净空廊道，纵剖均值 `0.008573 kg/kg`，峰值 `0.008623 kg/kg`。进一步抵达 $z = 1.5\text{ m}$ 行人层后，树冠正下方平均比湿为 `0.008550 kg/kg`，核心峰值 `0.008577 kg/kg`。下游近尾流与远尾流区受屋顶剪切层与两端街口稀释，比湿回落至 `0.008501 kg/kg` 附近。
+
+### 热量竞争与空间 UTCI 分布
+
+温度场反映了两栋建筑 `500 W/m²` 短波热源与树冠 `-35.73 kW` 净蒸散冷却之间的空间平衡。下游建筑迎风墙侧滞止区形成高温热羽流，$z = 1.5\text{ m}$ 行人层最高气温达 `35.71 °C`，下游墙侧间隙均值为 `32.11 °C`，纵剖中层均值达 `33.88 °C`。树冠正下方廊道行人层平均气温为 `31.32 °C`，较同高度下游墙侧间隙低 `0.78 °C`，较纵剖下游壁面间隙中层低 `2.56 °C`。
+
+在热舒适指标上，下游墙侧高温与低风速叠加，使 `UTCI` 达到全平面峰值 `36.62 °C`，区域均值 `33.09 °C`。树冠正下方廊道平均 `UTCI` 为 `32.37 °C`，最低 `31.32 °C`；开敞街口处最低降至 `30.79 °C`。
+
+全部 `910` 个有效行人点中，有 `128` 点处于 `26 °C` 至 `32 °C` 的 `Moderate Heat Stress` 区间，`782` 点处于 `32 °C` 至 `38 °C` 的 `Strong Heat Stress` 区间，无点位超过 `38 °C`。
+
+> [!NOTE]
+> 本算例稳态迭代上限为 `60` 步。第 `60` 步时 $U_z$ 与 $p_{\text{rgh}}$ 的初始残差仍位于 `1.22e-02` 至 `2.92e-02` 量级。模型使用悬空实体包络补丁结合滑移壁面与 `simplifiedVegetation` 近似表征树冠阻力与蒸散效应，未解析穿透多孔冠层的内部流场、逐面太阳阴影遮挡以及建筑材料昼夜蓄放热。与水体草坪协同的蓝绿组合见 [蓝绿庭院空间 UTCI](Case-UMCF-03-UrbanCourtyard-BlueGreen-UTCI.md)，多区域热湿耦合算例见 [街谷 Room 级 HAM 与树冠](Case-UMCF-Tutorial-04-StreetCanyon-CFDHAM-Veg.md)。
+
+## 参考文献
+
+- Franke, J., Hellsten, A., Schlünzen, H., & Carissimo, B. (2007). *Best Practice Guideline for the CFD Simulation of Flows in the Urban Environment*. COST Action 732, Quality Assurance and Improvement of Microscale Meteorological Models.
+- Gromke, C., Buccolieri, R., Di Sabatino, S., & Ruck, B. (2008). *Dispersion study in a street canyon with tree planting by means of wind tunnel and numerical investigations – Evaluation of CFD data with experimental data*. Atmospheric Environment, 42(37), 8640–8650. DOI: [`10.1016/j.atmosenv.2008.08.019`](https://doi.org/10.1016/j.atmosenv.2008.08.019).
+- Bröde, P., Fiala, D., Błażejczyk, K., Holmér, I., Jendritzky, G., Kampmann, B., Tinz, B., & Havenith, G. (2012). *Deriving the operational procedure for the Universal Thermal Climate Index (UTCI)*. International Journal of Biometeorology, 56(3), 481–494. DOI: [`10.1007/s00484-011-0454-1`](https://doi.org/10.1007/s00484-011-0454-1).
+- Kubilay, A., Derome, D., & Carmeliet, J. (2018). *Coupling of physical phenomena in urban microclimate: A model integrating air flow, wind-driven rain, radiation and transport in building materials*. Urban Climate, 24, 398–418. DOI: [`10.1016/j.uclim.2017.04.012`](https://doi.org/10.1016/j.uclim.2017.04.012).
+
+## 相关页面
+
+- [街谷草地微气候](Case-UMCF-01-StreetCanyon-Grass.md)
+- [蓝绿庭院空间 UTCI](Case-UMCF-03-UrbanCourtyard-BlueGreen-UTCI.md)
+- [街谷 Room 级 HAM 与树冠](Case-UMCF-Tutorial-04-StreetCanyon-CFDHAM-Veg.md)
+- [建模与核验方法](Guide-Methodology.md)
+- [案例总览](Case-Index.md)

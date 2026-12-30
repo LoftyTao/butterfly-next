@@ -2,7 +2,7 @@
 
 本项目面向 Ladybug Tools Core SDK、WSL2 OpenFOAM Foundation v13 与 Rhino 8 / Grasshopper，重构了 `ladybug-tools/butterfly`。我们以纯 Python `.bfjson` 领域模型与 Pydantic v2 Schema 为核心，支持 OpenFOAM Foundation v13 及常规单域算例的 ESI 方言、后置 `foamPostProcess` 采样、Carbonfly `multicomponentFluid` 室内多组分 CO₂ 与热舒适、urbanMicroclimateFoam（以下简称 UMCF）单域与多区域热湿耦合 `bfUrbanHAM` / `foamMultiRun`，以及 Honeybee-Energy / Honeybee-Radiance 数据耦合。
 
-[环境配置](#环境要求与安装) · [Grasshopper 案例](examples/grasshopper/README.md) · [Grasshopper 组件](packages/butterfly-grasshopper/README.md) · [UMCF 热湿耦合案例](examples/openfoam/umcf/README.md) · [求解器构建](packages/butterfly-solvers/README.md)
+[环境配置](#环境要求与安装) · [用户手册](https://github.com/LoftyTao/butterfly-next/wiki) · [Grasshopper 案例](examples/grasshopper/README.md) · [Grasshopper 组件](packages/butterfly-grasshopper/README.md) · [UMCF 热湿耦合案例](examples/openfoam/umcf/README.md) · [求解器构建](packages/butterfly-solvers/README.md)
 
 ## 架构
 
