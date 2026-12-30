@@ -1091,3 +1091,66 @@ def test_bf_ham_set_component_room_face_model_and_schema(monkeypatch):
     assert validated.zones[0].properties.umcf.ham_set.identifier == 'TimberDistrict'
     assert validated.surfaces[-1].properties.umcf.ham_construction.albedo == pytest.approx(0.2)
 
+
+def test_hb_radiance_multi_ill_and_energy_sql_idle_passthrough(monkeypatch, tmp_path):
+    """BF Apply HB Radiance handles HB Annual Irradiance .ill lists + headers; SQL passes through when idle."""
+    from ladybug_geometry.geometry3d.face import Face3D
+    from ladybug_geometry.geometry3d.pointvector import Point3D
+    from butterfly.boundarycondition import WallBC
+    from butterfly.face import Face
+    from butterfly.model import Model
+
+    f_gnd = Face(
+        'ground',
+        Face3D([Point3D(0, 0, 0), Point3D(4, 0, 0), Point3D(4, 4, 0), Point3D(0, 4, 0)]),
+        WallBC(no_slip=True, solar_absorptance=0.7),
+    )
+    f_roof = Face(
+        'pavilion_roof',
+        Face3D([Point3D(0, 0, 3), Point3D(4, 0, 3), Point3D(4, 4, 3), Point3D(0, 4, 3)]),
+        WallBC(no_slip=True, solar_absorptance=0.7),
+    )
+    mdl = Model('rad_multi_test', surfaces=[f_gnd, f_roof], study_type='umcf')
+
+    # 1. Empty list passes through model cleanly
+    ns_empty = _exec_gh_component(
+        os.path.join('bf_foam', 'src', 'BF_Apply_HB_Radiance.py'),
+        {'_model': mdl, '_res_file': [], '_patches_': [], '_hoy_': 1, '_apply_umcf_': True},
+        monkeypatch,
+    )
+    assert ns_empty['model'] is not None
+    assert ns_empty['model'] is not mdl
+
+    # 2. Multi-file HB Annual Irradiance output with #?RADIANCE header + sun-up-hours.txt
+    ill_gnd = tmp_path / 'ground_ExteriorFaces.ill'
+    ill_gnd.write_text('#?RADIANCE\nNROWS=2\nNCOLS=2\nFORMAT=ascii\n\n500.0 800.0\n600.0 900.0\n', encoding='utf-8')
+    ill_roof = tmp_path / 'pavilion_roof_ExteriorFaces.ill'
+    ill_roof.write_text('700.0 950.0\n720.0 970.0\n', encoding='utf-8')
+    sun_up = tmp_path / 'sun-up-hours.txt'
+    sun_up.write_text('12.5\n13.5\n', encoding='utf-8')
+
+    ns_multi = _exec_gh_component(
+        os.path.join('bf_foam', 'src', 'BF_Apply_HB_Radiance.py'),
+        {
+            '_model': mdl,
+            '_res_file': [str(ill_gnd), str(ill_roof), str(sun_up)],
+            '_patches_': ['ground', 'pavilion_roof'],
+            '_hoy_': 1,
+            '_apply_umcf_': True,
+        },
+        monkeypatch,
+    )
+    m_rad = ns_multi['model']
+    by_id = {s.identifier: s for s in m_rad.surfaces}
+    assert by_id['ground'].boundary_condition.heat_flux_w_m2 == pytest.approx(0.7 * 850.0, rel=1e-4)
+    assert by_id['pavilion_roof'].boundary_condition.heat_flux_w_m2 == pytest.approx(0.7 * 960.0, rel=1e-4)
+
+    # 3. BF Apply HB Energy SQL passes through duplicate model when _run = False
+    ns_sql_idle = _exec_gh_component(
+        os.path.join('bf_foam', 'src', 'BF_Apply_HB_Energy_SQL.py'),
+        {'_model': mdl, '_sql_file': None, '_hoy_': 4839, '_side_': 'inside', '_apply_airflow_': False, '_run': False},
+        monkeypatch,
+    )
+    assert ns_sql_idle['model'] is not None
+    assert ns_sql_idle['model'] is not mdl
+    assert ns_sql_idle['matched'] == 0

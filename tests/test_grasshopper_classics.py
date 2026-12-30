@@ -44,7 +44,9 @@ def test_example_inventory_count():
 @pytest.mark.parametrize('path', ALL_GH_FILES, ids=lambda p: str(p.relative_to(EXAMPLES)))
 def test_example_is_clean_native_and_free_of_saved_results(path):
     data = archive(path)
-    assert b'IconOverride' not in data, path.name
+    # Ladybug / Honeybee .ghuser components store their custom 24x24 icons in
+    # Grasshopper's IconOverride field; preserve them instead of stripping.
+    assert b'IconOverride' in data, f'{path.name} stripped Ladybug/Honeybee icons'
     # 1. No machine-specific absolute paths
     assert not re.search(rb'[A-Za-z]:\\Users\\|/mnt/[a-z]/|/home/[^/]+/OpenFOAM/', data)
     # 2. No embedded pre-computed saved sample blobs or legacy JSON dictionary dumps
@@ -81,7 +83,17 @@ def test_all_embedded_butterfly_components_match_their_sources():
         for name, count in names.items():
             assert data.count(sources[name]) == count, (path.name, name)
         seen.update(names)
-        if path.name.startswith(('02_indoor_', 'UMCF_04_')):
+        if path.name.startswith('02_indoor_'):
+            assert 'BF Run OpenFOAM' not in names
+            assert names['BF Run Carbonfly'] == 1
+            assert names['BF Carbonfly Properties'] == 1
+            assert names['BF Apply HB Energy SQL'] == 1
+            assert b'HB Model to OSM' in data
+        if path.name.startswith('03_outdoor_'):
+            assert names['BF Run UMCF'] == 1
+            assert names['BF Apply HB Radiance'] == 1
+            assert b'HB Annual Irradiance' in data
+        if path.name.startswith('UMCF_04_'):
             assert 'BF Run OpenFOAM' not in names
             assert any(name.endswith('Recipe') for name in names)
         if path.name.startswith(('01_outdoor_', '04_wind_')):

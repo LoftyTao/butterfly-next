@@ -83,18 +83,13 @@ except ImportError as e:
 model = None
 matched = 0
 
-if (_sql_file is None and not _run) or not all_required_inputs(ghenv.Component):
-    print(format_waiting_report(
-        'BF Apply HB Energy SQL',
-        ['_model', '_sql_file', '_run'],
-        'Connect a Butterfly Model (ideally from BF From HB Model), an EnergyPlus eplusout.sql file path, and a Boolean Toggle to _run.',
-    ))
-elif not _run:
+if _model is not None and not _run:
+    model = _model.duplicate()
     if not is_text(_sql_file) or not os.path.isfile(_sql_file):
         print(format_waiting_report(
             'BF Apply HB Energy SQL',
             'existing _sql_file on disk',
-            'Run your Honeybee-Energy / EnergyPlus simulation first to generate eplusout.sql, then set _run = True.',
+            'Run your Honeybee-Energy / EnergyPlus simulation first to generate eplusout.sql, then set _run = True. Passing through upstream model unchanged.',
         ))
     else:
         hoy_preview = int(_hoy_) if _hoy_ is not None else 4380
@@ -106,6 +101,12 @@ elif not _run:
             'Set _run = True to map EnergyPlus surface temperatures and ventilation airflows onto the Butterfly Model.',
             ready_summary='SQL: {} | HOY={} | side={}'.format(_sql_file, hoy_preview, side_preview),
         ))
+elif not all_required_inputs(ghenv.Component):
+    print(format_waiting_report(
+        'BF Apply HB Energy SQL',
+        ['_model', '_sql_file', '_run'],
+        'Connect a Butterfly Model (ideally from BF From HB Model), an EnergyPlus eplusout.sql file path, and a Boolean Toggle to _run.',
+    ))
 else:
     if not is_text(_sql_file) or not os.path.isfile(_sql_file):
         model = _model.duplicate()

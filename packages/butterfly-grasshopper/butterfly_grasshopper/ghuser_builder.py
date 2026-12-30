@@ -155,7 +155,7 @@ LIST_INPUTS = {
     'BF Load Mesh': ('patches_', 'exclude_patches_'),
     # --- Butterfly :: 9 :: Coupling & Comfort (6) ---
     'BF Apply HB Energy SQL': (),
-    'BF Apply HB Radiance': ('_patches_',),
+    'BF Apply HB Radiance': ('_res_file', '_patches_'),
     'BF Indoor Comfort': ('_mrt_c_', '_rh_'),
     'BF Lawson Wind Comfort': ('_probe_results', '_directions'),
     'BF Spatial UTCI': ('_mrt_c_',),

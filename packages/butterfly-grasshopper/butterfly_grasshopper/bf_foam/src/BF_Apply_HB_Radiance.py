@@ -74,26 +74,59 @@ def _read_radiance_file(path, hoy_idx=0):
     """Read Radiance ASCII/UTF-8 .res or .ill file (single-column or annual matrix)."""
     vals = []
     content = read_text_utf8(path)
-    for line in content.splitlines():
+    lines = content.splitlines()
+    start_idx = 0
+    if lines and lines[0].lstrip().startswith('#?RADIANCE'):
+        for idx, line in enumerate(lines):
+            if line.strip() == '':
+                start_idx = idx + 1
+                break
+    for line in lines[start_idx:]:
         s = line.strip()
         if not s or s.startswith('#'):
+            continue
+        if '=' in s and not s[0].isdigit() and s[0] not in '+-.':
             continue
         parts = s.split()
         if not parts:
             continue
-        if len(parts) == 1:
-            vals.append(float(parts[0]))
-        elif hoy_idx < len(parts):
-            vals.append(float(parts[hoy_idx]))
+        try:
+            row = [float(p) for p in parts]
+        except ValueError:
+            continue
+        if len(row) == 1:
+            vals.append(row[0])
+        elif 0 <= hoy_idx < len(row):
+            vals.append(row[hoy_idx])
         else:
-            vals.append(float(parts[0]))
+            vals.append(row[0])
     return vals
+
+
+def _is_radiance_result_path(path):
+    """Return True for Radiance irradiance/illuminance result files (skip metadata like sun-up-hours.txt)."""
+    if not is_text(path) or not os.path.isfile(path):
+        return False
+    ext = os.path.splitext(path)[1].lower()
+    return ext in ('.ill', '.res', '.da', '.cda')
+
+
+def _norm_key(text):
+    return str(text).strip().lower()
 
 
 model = None
 irradiance = []
 
-if _res_file is None and _model is not None:
+raw_sources = _res_file
+if isinstance(raw_sources, (list, tuple)):
+    raw_sources = [x for x in raw_sources if x is not None and (not is_text(x) or str(x).strip())]
+elif raw_sources is None or (is_text(raw_sources) and not str(raw_sources).strip()):
+    raw_sources = []
+else:
+    raw_sources = [raw_sources]
+
+if not raw_sources and _model is not None:
     model = _model.duplicate()
     print('No Radiance source connected. Passing through the original boundary conditions.')
 elif not all_required_inputs(ghenv.Component):
@@ -112,32 +145,73 @@ else:
         irradiance = []
         valid_source = True
 
-        if isinstance(_res_file, dict):
-            for k, v in _res_file.items():
-                surface_map[str(k)] = float(v)
-                irradiance.append(float(v))
-        elif is_text(_res_file) and os.path.isfile(_res_file):
-            irradiance = _read_radiance_file(_res_file, hoy_idx=hoy_idx)
-            mean_irr = sum(irradiance) / float(len(irradiance)) if irradiance else 0.0
-            target_ids = [str(p) for p in _patches_] if _patches_ else [s.identifier for s in model.surfaces]
-            for idx, pid in enumerate(target_ids):
-                surface_map[pid] = irradiance[idx] if len(irradiance) == len(target_ids) else mean_irr
+        # Unwrap single dict or merge multiple dicts
+        if all(isinstance(src, dict) for src in raw_sources):
+            for src in raw_sources:
+                for k, v in src.items():
+                    surface_map[_norm_key(k)] = float(v)
+                    irradiance.append(float(v))
         else:
-            valid_source = False
-            emit_error(
-                ghenv.Component,
-                give_warning,
-                'BF Apply HB Radiance',
-                'Radiance .ill/.res file not found or invalid input: {}'.format(_res_file),
-                context='Radiance solar coupling',
-            )
+            file_paths = [p for p in raw_sources if is_text(p)]
+            # Filter out companion recipe metadata files (e.g. sun-up-hours.txt) when .ill/.res files are present
+            rad_files = [p for p in file_paths if _is_radiance_result_path(p)]
+            if not rad_files:
+                # Fallback: allow a single existing arbitrary ASCII file path
+                rad_files = [p for p in file_paths if os.path.isfile(p)]
+
+            if not rad_files:
+                valid_source = False
+                emit_error(
+                    ghenv.Component,
+                    give_warning,
+                    'BF Apply HB Radiance',
+                    'Radiance .ill/.res file not found or invalid input: {}'.format(_res_file),
+                    context='Radiance solar coupling',
+                )
+            elif len(rad_files) == 1:
+                irradiance = _read_radiance_file(rad_files[0], hoy_idx=hoy_idx)
+                mean_irr = sum(irradiance) / float(len(irradiance)) if irradiance else 0.0
+                if _patches_:
+                    target_ids = [str(p) for p in _patches_]
+                    for idx, pid in enumerate(target_ids):
+                        surface_map[_norm_key(pid)] = (
+                            irradiance[idx] if len(irradiance) == len(target_ids) else mean_irr
+                        )
+                else:
+                    stem = _norm_key(os.path.splitext(os.path.basename(rad_files[0]))[0])
+                    matched_stem = [
+                        s.identifier for s in model.surfaces
+                        if _norm_key(s.identifier) == stem
+                        or _norm_key((s.user_data or {}).get('hb_identifier', '')) == stem
+                    ]
+                    if matched_stem:
+                        for pid in matched_stem:
+                            surface_map[_norm_key(pid)] = mean_irr
+                    else:
+                        for s in model.surfaces:
+                            surface_map[_norm_key(s.identifier)] = mean_irr
+            else:
+                # Multi-grid output from HB Annual Irradiance.results: map each .ill file by filename stem
+                # (or 1-to-1 with _patches_ when lengths match).
+                explicit_patches = [str(p) for p in _patches_] if _patches_ else []
+                use_positional = bool(explicit_patches) and len(explicit_patches) == len(rad_files)
+                for idx, rf in enumerate(rad_files):
+                    vals = _read_radiance_file(rf, hoy_idx=hoy_idx)
+                    if not vals:
+                        continue
+                    mean_irr = sum(vals) / float(len(vals))
+                    irradiance.append(mean_irr)
+                    key = explicit_patches[idx] if use_positional else os.path.splitext(os.path.basename(rf))[0]
+                    surface_map[_norm_key(key)] = mean_irr
 
         if valid_source:
             updated = 0
             umcf_loads = {}
             for surf in model.surfaces:
                 hb_id = (surf.user_data or {}).get('hb_identifier')
-                irr = surface_map.get(surf.identifier, surface_map.get(hb_id))
+                irr = surface_map.get(_norm_key(surf.identifier))
+                if irr is None and hb_id:
+                    irr = surface_map.get(_norm_key(hb_id))
                 if irr is None:
                     continue
                 if isinstance(surf.boundary_condition, WallBC):

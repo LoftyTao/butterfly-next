@@ -129,14 +129,17 @@ def _place_top_left(obj, left_x, top_y):
 def _panel_auto_size(text, width=None, height=None, multiline=False):
     lines = str(text).splitlines() or [""]
     max_chars = max(len(ln) for ln in lines)
-    if width is None:
-        width = max(56, min(260, int(max_chars * 8.5 + 26)))
-    if height is None:
-        if len(lines) <= 1 and not multiline:
-            height = 24
-        else:
-            height = max(28, int(len(lines) * 18 + 14))
-    return float(width), float(height)
+    is_list_panel = ("\n" in str(text)) and (not multiline)
+    min_w = max(84, min(280, int(max_chars * 8.5 + 48))) if is_list_panel else max(56, min(260, int(max_chars * 8.5 + 26)))
+    if is_list_panel:
+        min_h = max(56, int(len(lines) * 18 + 30))
+    elif len(lines) <= 1 and not multiline:
+        min_h = 24
+    else:
+        min_h = max(28, int(len(lines) * 18 + 14))
+    w = min_w if width is None else max(float(width), float(min_w)) if is_list_panel else float(width)
+    h = min_h if height is None else max(float(height), float(min_h)) if is_list_panel else float(height)
+    return float(w), float(h)
 
 
 class CanvasBuilder(object):
@@ -213,9 +216,11 @@ class CanvasBuilder(object):
     def comp(self, name, x, y, nick=None, preview=None):
         p = self._find_proxy(name)
         obj = p.CreateInstance()
-        # GH_UserObject also copies its default bitmap to new GhPython instances.
-        # Clear the instance only, leaving the installed user object untouched.
-        if hasattr(obj, "SetIconOverride"):
+        # Clear default GhPython bitmap ONLY on Butterfly components; never strip
+        # IconOverride on Ladybug / Honeybee / HB-Energy / HB-Radiance components
+        # whose custom icons live in IconOverride.
+        cat = str(getattr(p.Desc, "Category", "") or "")
+        if cat == "Butterfly" and hasattr(obj, "SetIconOverride"):
             obj.SetIconOverride(None)
         if nick:
             obj.NickName = nick
@@ -227,9 +232,10 @@ class CanvasBuilder(object):
         p = gh.Kernel.Special.GH_Panel()
         p.UserText = str(text)
         p.NickName = nick
+        is_list_panel = ("\n" in str(text)) and (not multiline)
         p.Properties.Multiline = bool(multiline)
-        p.Properties.DrawIndices = False
-        p.Properties.DrawPaths = False
+        p.Properties.DrawIndices = bool(is_list_panel)
+        p.Properties.DrawPaths = bool(is_list_panel)
         w, h = _panel_auto_size(text, width=width, height=height, multiline=multiline)
         self._track(p, x, y)
         p.Attributes.Bounds = RectangleF(float(x), float(y), w, h)
