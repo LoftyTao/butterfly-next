@@ -8,15 +8,15 @@
 
 ### 亭体几何、风洞尺度与夏季气象来流
 
-本案例研究平面尺寸 `4.0 × 4.0 m`、净高 $H = 3.0\text{ m}$ 的室外独立亭体，坐标覆盖 $x \in [-2.0, 2.0]\text{ m}$、$y \in [-2.0, 2.0]\text{ m}$ 与 $z \in [0.0, 3.0]\text{ m}$，底面坐落于 $z = 0.0\text{ m}$ 水平草地庭院。为使太阳辐射在屋顶与四向立面上呈现真实的方位差异，亭体按五个受晒外表面分别命名建模，分别为 `pavilion_roof`、`pavilion_south`、`pavilion_north`、`pavilion_west` 与 `pavilion_east`。
+本案例研究平面尺寸 `4.0 × 4.0 m`、净高 $H = 3.0\text{ m}$ 的室外独立亭体，坐标覆盖 $x \in [-2.0, 2.0]\text{ m}$、 $y \in [-2.0, 2.0]\text{ m}$ 与 $z \in [0.0, 3.0]\text{ m}$，底面坐落于 $z = 0.0\text{ m}$ 水平草地庭院。为使太阳辐射在屋顶与四向立面上呈现真实的方位差异，亭体按五个受晒外表面分别命名建模，分别为 `pavilion_roof`、`pavilion_south`、`pavilion_north`、`pavilion_west` 与 `pavilion_east`。
 
-依照 COST 732 室外风洞准则，针对高度 $H = 3.0\text{ m}$ 的构筑物，风洞上游预留 $5H = 15.0\text{ m}$、下游预留 $15H = 45.0\text{ m}$、两侧各预留 $5H = 15.0\text{ m}$、顶部总高取 $6H = 18.0\text{ m}$。计算域覆盖 $x \in [-17.0, 47.0]\text{ m}$、$y \in [-17.0, 17.0]\text{ m}$ 与 $z \in [0.0, 18.0]\text{ m}$，外廓尺寸为 `64.0 × 34.0 × 18.0 m`，净流体体积为 `39,120.0 m³`。亭体迎风截面积为 `12.0 m²`，风洞横截面积为 `612.0 m²`，阻塞率为 `1.96%`，满足低于 `3.0%` 的规范要求。
+依照 COST 732 室外风洞准则，针对高度 $H = 3.0\text{ m}$ 的构筑物，风洞上游预留 $5H = 15.0\text{ m}$、下游预留 $15H = 45.0\text{ m}$、两侧各预留 $5H = 15.0\text{ m}$、顶部总高取 $6H = 18.0\text{ m}$。计算域覆盖 $x \in [-17.0, 47.0]\text{ m}$、 $y \in [-17.0, 17.0]\text{ m}$ 与 $z \in [0.0, 18.0]\text{ m}$，外廓尺寸为 `64.0 × 34.0 × 18.0 m`，净流体体积为 `39,120.0 m³`。亭体迎风截面积为 `12.0 m²`，风洞横截面积为 `612.0 m²`，阻塞率为 `1.96%`，满足低于 `3.0%` 的规范要求。
 
-入口截面 `inlet_xmin` 由 `BF ABL Inlet` 施加夏季西风对数律大气边界层剖面，对应风向 `270°` 沿 `+X` 吹入，参考高度 $Z_{\text{ref}} = 10.0\text{ m}$ 处参考风速 $U_{\text{ref}} = 4.0\text{ m/s}$，粗糙长度 $z_0 = 0.1\text{ m}$，地面高程 $z_{\text{ground}} = 0.0\text{ m}$。结合北京 TMYx 气象文件 7 月 21 日 13 时气象记录，来流气温设定为 $T_{\text{in}} = 30.0\,^\circ\text{C}$（`303.15 K`），来流比湿设定为 $w_0 = 0.015\text{ kg}_v/\text{kg}_a$（对应相对湿度约 `56.2%`）。出口 `outlet_xmax` 给定静压 $p_{\text{ref}} = 100{,}000\text{ Pa}$ 与防回流 `inletOutlet` 条件，两侧与顶面均为 `symmetryPlane`。
+入口截面 `inlet_xmin` 由 `BF ABL Inlet` 施加夏季西风对数律大气边界层剖面，对应风向 `270°` 沿 `+X` 吹入，参考高度 $Z _ {\text{ref}} = 10.0\text{ m}$ 处参考风速 $U _ {\text{ref}} = 4.0\text{ m/s}$，粗糙长度 $z_0 = 0.1\text{ m}$，地面高程 $z _ {\text{ground}} = 0.0\text{ m}$。结合北京 TMYx 气象文件 7 月 21 日 13 时气象记录，来流气温设定为 $T _ {\text{in}} = 30.0\thinspace^\circ\text{C}$（`303.15 K`），来流比湿设定为 $w_0 = 0.015\text{ kg} _ v/\text{kg} _ a$（对应相对湿度约 `56.2%`）。出口 `outlet_xmax` 给定静压 $p _ {\text{ref}} = 100{,}000\text{ Pa}$ 与防回流 `inletOutlet` 条件，两侧与顶面均为 `symmetryPlane`。
 
 ### 太阳短波辐射、草地蒸散与植被冠层控制方程
 
-求解器采用 OpenFOAM Foundation v13 本地构建的 `foamRun -solver urbanMicroclimate` 模块，使用 `heRhoThermo` 与 `incompressiblePerfectGas` 可压缩浮力热物性及标准 $k$-$\varepsilon$ 粗糙壁面湍流模型。稳态下联立求解连续性、动量、显焓 $h$ 与空气水汽比湿 $w$ 输运方程。
+求解器采用 OpenFOAM Foundation v13 本地构建的 `foamRun -solver urbanMicroclimate` 模块，使用 `heRhoThermo` 与 `incompressiblePerfectGas` 可压缩浮力热物性及标准 $k\text{-}\varepsilon$ 粗糙壁面湍流模型。稳态下联立求解连续性、动量、显焓 $h$ 与空气水汽比湿 $w$ 输运方程。
 
 $$\nabla \cdot (\rho \mathbf{u}) = 0$$
 
@@ -24,13 +24,13 @@ $$\nabla \cdot (\rho \mathbf{u}\mathbf{u}) = -\nabla p_{\text{rgh}} - (\mathbf{g
 
 $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h) + S_{h,\text{solar}} + S_{h,\text{grass}} + S_{h,\text{veg}}, \qquad \nabla \cdot (\rho \mathbf{u} w) = \nabla \cdot (D_{\text{eff}} \nabla w) + S_{w,\text{grass}} + S_{w,\text{veg}}$$
 
-当 Honeybee Radiance 导出的六份 `.ill` 短波辐照度文件接入 `BF Apply HB Radiance` 后，求解器同时激活三类耦合源项。首先，`solarLoadModel metadata` 按各补丁面积积分将入射短波负荷写入近壁空气单元能量源项 $S_{h,\text{solar}}$。其次，贴近 `ground` 补丁的 `simpleGrass` 模型按草高 `0.1 m`、叶面积指数 `2.0` 与土壤含水率 `0.5`，根据局地风速决定的空气动力学阻力 $r_a = 131.035\sqrt{H_g / |\mathbf{u}|}$ 与气孔阻力 $r_s = 200\text{ s/m}$ 计算蒸散水汽通量 $\dot{m}_v$ 及潜热冷却项 $-\lambda \dot{m}_v$（$\lambda = 2.5 \times 10^6\text{ J/kg}$）。再次，`simplifiedVegetation` 模型在 `ground` 补丁近壁层施加冠层阻力 $\mathbf{S}_U = -C_d \,\text{LAD}\, \rho |\mathbf{u}| \mathbf{u}$（$C_d = 0.2$、$\text{LAD} = 3.0 / 6.0 = 0.5\text{ m}^2/\text{m}^3$）及消光系数 $k_c = 0.6$ 对应的植被热湿交换项。
+当 Honeybee Radiance 导出的六份 `.ill` 短波辐照度文件接入 `BF Apply HB Radiance` 后，求解器同时激活三类耦合源项。首先，`solarLoadModel metadata` 按各补丁面积积分将入射短波负荷写入近壁空气单元能量源项 $S _ {h,\text{solar}}$。其次，贴近 `ground` 补丁的 `simpleGrass` 模型按草高 `0.1 m`、叶面积指数 `2.0` 与土壤含水率 `0.5`，根据局地风速决定的空气动力学阻力 $r_a = 131.035\sqrt{H_g / |\mathbf{u}|}$ 与气孔阻力 $r_s = 200\text{ s/m}$ 计算蒸散水汽通量 $\dot{m} _ v$ 及潜热冷却项 $-\lambda \dot{m} _ v$（ $\lambda = 2.5 \times 10^6\text{ J/kg}$）。再次，`simplifiedVegetation` 模型在 `ground` 补丁近壁层施加冠层阻力 $\mathbf{S} _ U = -C_d \thinspace\text{LAD}\thinspace \rho |\mathbf{u}| \mathbf{u}$（ $C_d = 0.2$、 $\text{LAD} = 3.0 / 6.0 = 0.5\text{ m}^2/\text{m}^3$）及消光系数 $k_c = 0.6$ 对应的植被热湿交换项。
 
 ### 室外太阳 MRT 与空间 UTCI 评估公式
 
-行人热舒适评价采用 Bröde 等 2012 年通用热气候指数六阶多项式。在每个距地 `1.5 m` 的有效流体采样点上，由 UMCF 输出的气温 $T_a$ 与比湿 $w$ 换算相对湿度 $\text{RH}$，将行人高度风速 $v_{\text{ped}}$ 按系数 `1.5` 折算至 `10 m` 参考风速 $v_{10} = \max(0.5,\, 1.5\,v_{\text{ped}})$，并采用同一北京 EPW 气象文件经 `LB Outdoor Solar MRT`（SolarCal 模型）计算所得 7 月 21 日 13 时日照平均辐射温度 $\text{MRT} = 63.07\,^\circ\text{C}$ 求解空间 $\text{UTCI}$。
+行人热舒适评价采用 Bröde 等 2012 年通用热气候指数六阶多项式。在每个距地 `1.5 m` 的有效流体采样点上，由 UMCF 输出的气温 $T_a$ 与比湿 $w$ 换算相对湿度 $\text{RH}$，将行人高度风速 $v _ {\text{ped}}$ 按系数 `1.5` 折算至 `10 m` 参考风速 $v _ {10} = \max(0.5,\thinspace 1.5\thinspace v _ {\text{ped}})$，并采用同一北京 EPW 气象文件经 `LB Outdoor Solar MRT`（SolarCal 模型）计算所得 7 月 21 日 13 时日照平均辐射温度 $\text{MRT} = 63.07\thinspace^\circ\text{C}$ 求解空间 $\text{UTCI}$。
 
-$$e = \frac{p\,w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}{e_s(T_a)}, \qquad \text{UTCI} = f(T_a,\, \text{MRT},\, v_{10},\, \text{RH})$$
+$$e = \frac{p\thinspace w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}{e_s(T_a)}, \qquad \text{UTCI} = f(T_a,\thinspace \text{MRT},\thinspace v_{10},\thinspace \text{RH})$$
 
 ## 2. Honeybee Radiance 场地建模与太阳辐照度模拟
 
@@ -38,7 +38,7 @@ $$e = \frac{p\,w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}{e_s(T_a)
 
 ![Honeybee Radiance 六表面传感器网格与年度辐照度模拟局部画布](assets/workflow-03-outdoor-umcf-hb-radiance/gh_snippet_01_hb_radiance_sim.png)
 
-画布最左侧以原生平面矩形构建六张独立表面，包含 `32 × 32 m` 的庭院地面 `ground`（$z = 0.0\text{ m}$）以及 `4 × 4 × 3 m` 亭体的屋顶与四向立面 `pavilion_roof`、`pavilion_south`、`pavilion_north`、`pavilion_west` 与 `pavilion_east`。六张几何分别接入 `HB Face` 赋予同名标识（其中 `ground` 设 `_type_ = RoofCeiling`、`_bc_ = Outdoors` 以启用室外向上传感器生成），随后汇入 `HB Model` 封装为 `outdoor_umcf_rad`。
+画布最左侧以原生平面矩形构建六张独立表面，包含 `32 × 32 m` 的庭院地面 `ground`（ $z = 0.0\text{ m}$）以及 `4 × 4 × 3 m` 亭体的屋顶与四向立面 `pavilion_roof`、`pavilion_south`、`pavilion_north`、`pavilion_west` 与 `pavilion_east`。六张几何分别接入 `HB Face` 赋予同名标识（其中 `ground` 设 `_type_ = RoofCeiling`、`_bc_ = Outdoors` 以启用室外向上传感器生成），随后汇入 `HB Model` 封装为 `outdoor_umcf_rad`。
 
 中间传感器网格支路使用两组 `HB Sensor Grid from Faces`（`_face_type_ = All`）分别在 `ground` 上以 `2.0 m` 间距、法向抬升 `0.1 m` 生成 `256` 个地面测点，并对嫁接后的五张亭体立面以 `1.0 m` 间距、法向抬升 `0.05 m` 各生成 `16` 个屋顶测点与 `12` 个立面测点。全部六套 `SensorGrid` 汇总后经 `HB Assign Grids and Views` 挂载至 `HB Model`。
 
@@ -67,7 +67,7 @@ $$e = \frac{p\,w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}{e_s(T_a)
 
 ### 三维场地边界与平面拓扑
 
-下方轴测图与俯视拓扑图经 Ladybug Tools 无头管线导出。轴测图中外围风洞两侧与顶面转为线框，呈现蓝色西侧 `ABLInletBC`、红色东侧出口、草地覆盖底面、五面独立亭体及距地 `1.5 m` 的琥珀色行人采样平面；俯视图同步标注了六表面 Radiance 入射辐照度与 `48 × 32` 行人网格范围 $x \in [-10, 20]\text{ m}$、$y \in [-10, 10]\text{ m}$。
+下方轴测图与俯视拓扑图经 Ladybug Tools 无头管线导出。轴测图中外围风洞两侧与顶面转为线框，呈现蓝色西侧 `ABLInletBC`、红色东侧出口、草地覆盖底面、五面独立亭体及距地 `1.5 m` 的琥珀色行人采样平面；俯视图同步标注了六表面 Radiance 入射辐照度与 `48 × 32` 行人网格范围 $x \in [-10, 20]\text{ m}$、 $y \in [-10, 10]\text{ m}$。
 
 ![室外微气候风洞域、亭体与行人高度采样平面三维轴测图](assets/workflow-03-outdoor-umcf-hb-radiance/geom_bc_iso.svg)
 
@@ -135,7 +135,7 @@ $$e = \frac{p\,w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}{e_s(T_a)
 | $U_x$ | `1.00e+00` | `8.27e-04` | `2.18e-05` | `7.52e-07` |
 | $U_y$ | `1.00e+00` | `1.62e-02` | `9.03e-05` | `3.42e-05` |
 | $U_z$ | `1.00e+00` | `1.56e-02` | `2.77e-04` | `1.14e-05` |
-| $p_{\text{rgh}}$ | `8.79e-01` | `1.41e-02` | `2.05e-03` | `2.09e-03` |
+| $p _ {\text{rgh}}$ | `8.79e-01` | `1.41e-02` | `2.05e-03` | `2.09e-03` |
 | $h$ | `1.00e+00` | `1.48e-03` | `2.49e-04` | `2.50e-04` |
 | $w$ | `1.00e+00` | `1.35e-03` | `1.73e-05` | `9.38e-06` |
 | $k$ | `1.00e+00` | `1.11e-02` | `1.49e-04` | `2.97e-06` |
@@ -165,13 +165,13 @@ $$e = \frac{p\,w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}{e_s(T_a)
 
 | 行人高度物理量 | 最小值 | 平均值 | 最大值 |
 | :--- | :---: | :---: | :---: |
-| 水平风速 $U_{xy}$ | `0.099 m/s` | `1.775 m/s` | `2.477 m/s` |
+| 水平风速 $U _ {xy}$ | `0.099 m/s` | `1.775 m/s` | `2.477 m/s` |
 | 空气温度 $T_a$ | `31.09 °C` | `33.19 °C` | `42.12 °C` |
 | 水汽比湿 $w$ | `0.01510 kg/kg` | `0.01531 kg/kg` | `0.01611 kg/kg` |
 | 相对湿度 $\text{RH}$ | `30.89%` | `47.98%` | `53.15%` |
 | 空间 $\text{UTCI}$ 且 $\text{MRT} = 63.07\text{ °C}$ | `37.30 °C` | `39.58 °C` | `48.31 °C` |
 
-| 空间分区 | 点数 | 平均 $U_{xy}$ | 极值 $U_{xy}$ | 平均 $T_a$ | 平均 $w$ | 平均 $\text{UTCI}$ |
+| 空间分区 | 点数 | 平均 $U _ {xy}$ | 极值 $U _ {xy}$ | 平均 $T_a$ | 平均 $w$ | 平均 $\text{UTCI}$ |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | 未受扰动区 | `612` | `1.927 m/s` | `1.759` 至 `2.093 m/s` | `32.45 °C` | `0.01524 kg/kg` | `38.74 °C` |
 | 迎风滞止区 | `40` | `1.328 m/s` | `0.298` 至 `1.892 m/s` | `32.07 °C` | `0.01516 kg/kg` | `39.35 °C` |

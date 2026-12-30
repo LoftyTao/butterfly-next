@@ -14,27 +14,27 @@
 
 ### 1.1 三维街区几何与计算域
 
-算例模拟包含 `25` 栋三维建筑的城市街区在夜间晴空西风下的流固热湿耦合过程。建筑表面由 `buildings_refined.stl` 定义，含 `20,586` 个三角面与 `10,680` 个顶点，分布于 $x \in [8.19, 237.28]\text{ m}$、$y \in [18.60, 158.66]\text{ m}$，东西跨度 `229.1 m`，南北跨度 `140.1 m`。
+算例模拟包含 `25` 栋三维建筑的城市街区在夜间晴空西风下的流固热湿耦合过程。建筑表面由 `buildings_refined.stl` 定义，含 `20,586` 个三角面与 `10,680` 个顶点，分布于 $x \in [8.19, 237.28]\text{ m}$、 $y \in [18.60, 158.66]\text{ m}$，东西跨度 `229.1 m`，南北跨度 `140.1 m`。
 
-街区包含低层裙房 `8.0` 至 `16.0 m`、中层板楼 `20.0` 至 `38.0 m` 及高层塔楼 `40.0` 至 `56.6 m`。最高塔楼位于 $x \in [61.7, 75.8]\text{ m}$、$y \in [54.6, 73.1]\text{ m}$，高 $H_{\max} = 56.6\text{ m}$。
+街区包含低层裙房 `8.0` 至 `16.0 m`、中层板楼 `20.0` 至 `38.0 m` 及高层塔楼 `40.0` 至 `56.6 m`。最高塔楼位于 $x \in [61.7, 75.8]\text{ m}$、 $y \in [54.6, 73.1]\text{ m}$，高 $H _ {\max} = 56.6\text{ m}$。
 
 西南角另有一栋旋转 `45°` 的 `54.0 m` 塔楼。地面 `ground_refined.stl` 位于 $z = 0.0\text{ m}$，含 `21,329` 个三角面与 `11,094` 个顶点。
 
-空气计算域取 $x \in [-115, 365]\text{ m}$、$y \in [-120, 300]\text{ m}$、$z \in [0, 150]\text{ m}$，尺寸 `480 m` 乘 `420 m` 乘 `150 m`。西侧上游约 `123 m` 合 `2.2` 倍 $H_{\max}$，东侧下游约 `128 m`，南北各约 `139 m`，域顶为 `2.65` 倍 $H_{\max}$。
+空气计算域取 $x \in [-115, 365]\text{ m}$、 $y \in [-120, 300]\text{ m}$、 $z \in [0, 150]\text{ m}$，尺寸 `480 m` 乘 `420 m` 乘 `150 m`。西侧上游约 `123 m` 合 `2.2` 倍 $H _ {\max}$，东侧下游约 `128 m`，南北各约 `139 m`，域顶为 `2.65` 倍 $H _ {\max}$。
 
 域顶以下 `60 m` 区间 $z \in [90, 150]\text{ m}$ 开启阻尼混合层，`blending true`、`alphaCoeffU = 0.3`、`alphaCoeffT = 0.1`，用于抑制顶边界重力内波与回流。
 
 ### 1.2 边界条件与控制方程
 
-西侧入口 `west` 位于 $x = -115\text{ m}$，施加风向 `270°` 正西风对数律大气边界层速度与标准 $k$-$\varepsilon$ 湍流剖面。参考高度 $Z_{\text{ref}} = 10.0\text{ m}$ 处风速 $U_{\text{ref}} = 5.0\text{ m/s}$，粗糙长度 $z_0 = 0.05\text{ m}$。
+西侧入口 `west` 位于 $x = -115\text{ m}$，施加风向 `270°` 正西风对数律大气边界层速度与标准 $k\text{-}\varepsilon$ 湍流剖面。参考高度 $Z _ {\text{ref}} = 10.0\text{ m}$ 处风速 $U _ {\text{ref}} = 5.0\text{ m/s}$，粗糙长度 $z_0 = 0.05\text{ m}$。
 
-$$u(z) = \frac{u_*}{\kappa}\ln\!\left(\frac{z + z_0}{z_0}\right), \qquad u_* = \frac{\kappa U_{\text{ref}}}{\ln\!\left((Z_{\text{ref}} + z_0)/z_0\right)}, \qquad k = \frac{u_*^2}{\sqrt{C_\mu}}, \qquad \varepsilon(z) = \frac{u_*^3}{\kappa(z + z_0)}$$
+$$u(z) = \frac{u_\ast}{\kappa}\ln\left(\frac{z + z_0}{z_0}\right), \qquad u_\ast = \frac{\kappa U_{\text{ref}}}{\ln\left((Z_{\text{ref}} + z_0)/z_0\right)}, \qquad k = \frac{u_\ast^2}{\sqrt{C_\mu}}, \qquad \varepsilon(z) = \frac{u_\ast^3}{\kappa(z + z_0)}$$
 
-东侧 `east` 与南北 `north`、`south` 施加 `inletOutlet` 与静压 $p_{\text{rgh}} = 101,325\text{ Pa}$，允许侧向绕流溢出。顶部 `top` 为 `slip` 边界。
+东侧 `east` 与南北 `north`、`south` 施加 `inletOutlet` 与静压 $p _ {\text{rgh}} = 101,325\text{ Pa}$，允许侧向绕流溢出。顶部 `top` 为 `slip` 边界。
 
 地面 `ground` 施加含 $z_0 = 0.05\text{ m}$ 的 `nutkAtmRoughWallFunction`，建筑 `buildings` 施加 `nutkWallFunction`。
 
-入口气温 `Tambient` 与比湿 `wambient` 由苏黎世夏季晴日 `24` 小时气象强迫序列驱动。$t = 0\text{ s}$ 时气温为 `286.56 K` 合 `13.41 °C`，比湿 `0.007612 kg/kg`。至第 `1` 小时末 $t = 3600\text{ s}$，气温降至 `285.77 K` 合 `12.62 °C`，比湿降至 `0.007448 kg/kg`，夜间直射与散射辐射为零。
+入口气温 `Tambient` 与比湿 `wambient` 由苏黎世夏季晴日 `24` 小时气象强迫序列驱动。 $t = 0\text{ s}$ 时气温为 `286.56 K` 合 `13.41 °C`，比湿 `0.007612 kg/kg`。至第 `1` 小时末 $t = 3600\text{ s}$，气温降至 `285.77 K` 合 `12.62 °C`，比湿降至 `0.007448 kg/kg`，夜间直射与散射辐射为零。
 
 两套多孔固体域 `buildings` 与 `ground` 初始温度均为 `300.0 K` 合 `26.85 °C`，初始毛细压强均为 $p_c = -1.0 \times 10^7\text{ Pa}$。共轭界面平衡对流换热、长波辐射净通量 $q_r$ 与短波太阳辐射通量 $q_s$。长波采用 `viewFactorSky` 模型，发射率 $\varepsilon = 0.9$；短波采用 `directAndDiffuse` 模型，反照率 $\alpha = 0.3$。
 
@@ -42,7 +42,7 @@ $$\left(c_s \rho_s + c_l w_s\right)\frac{\partial T_s}{\partial t} = \nabla \cdo
 
 $$-\lambda_s \left.\frac{\partial T_s}{\partial n}\right|_{\Gamma} = h_c\left(T_{\text{air}} - T_s\right) + q_r + q_s$$
 
-`buildings` 室内背面补丁 `interior` 通过 `CFDHAMsolidTemperatureTransferCoeffInterior` 与 $h_{\text{in}} = 8.0\text{ W/(m}^2\cdot\text{K)}$ 连接 `22.0 °C` 室内空气，合 `295.15 K`。
+`buildings` 室内背面补丁 `interior` 通过 `CFDHAMsolidTemperatureTransferCoeffInterior` 与 $h _ {\text{in}} = 8.0\text{ W/(m}^2\cdot\text{K)}$ 连接 `22.0 °C` 室内空气，合 `295.15 K`。
 
 `ground` 深 `2.0 m` 的底面 `bottom` 保持地温 `10.0 °C`，合 `283.15 K`。气固界面均采用不透湿边界 `CFDHAMfluidMoistureCoupledImpermeable` 与 `CFDHAMsolidMoistureCoupledImpermeable`。
 
@@ -70,7 +70,7 @@ $$-\lambda_s \left.\frac{\partial T_s}{\partial n}\right|_{\Gamma} = h_c\left(T_
 
 ![建筑群高度分级总平面、行人高度采样框与双层多孔固体构造对照图](assets/umcf-tutorial-05-windaroundbuildings-cfdham/geom_site_plan.svg)
 
-轴测图中西侧蓝框标示 `270°` 西风入口，紫框标示 `z = 90` 至 `150 m` 阻尼层，绿框标示 `z = 1.5 m` 行人采样区，覆盖 $x \in [0, 250]\text{ m}$、$y \in [0, 180]\text{ m}$。
+轴测图中西侧蓝框标示 `270°` 西风入口，紫框标示 `z = 90` 至 `150 m` 阻尼层，绿框标示 `z = 1.5 m` 行人采样区，覆盖 $x \in [0, 250]\text{ m}$、 $y \in [0, 180]\text{ m}$。
 
 总平面图将 `25` 栋建筑分为高层 `40` 至 `56.6 m`、中层 `20` 至 `38 m` 与低层 `8` 至 `16 m`，并标示 `18 cm` 双层墙体与 `2.0 m` 双层地基。
 
@@ -80,9 +80,9 @@ $$-\lambda_s \left.\frac{\partial T_s}{\partial n}\right|_{\Gamma} = h_c\left(T_
 
 ![双层 BF HAM Material、BF HAM Set（UrbanDistrict 预设）与 BF UMCF Weather Grasshopper 局部画布](assets/umcf-tutorial-05-windaroundbuildings-cfdham/gh_snippet_02_dual_layer_ham_set.png)
 
-上方第一枚名为 `Bldg Layer1 (Brick)` 的 `BF HAM Material` 定义外层砖体，`_name = buildings_layer1`，模型 `Hamstad5Brick`，$\rho = 1600\text{ kg/m}^3$、$c_p = 1000\text{ J/(kg}\cdot\text{K)}$、$\lambda_1 = 0.682\text{ W/(m}\cdot\text{K)}$，厚 `0.10 m`，层数 `10`，膨胀比 `1.2`。
+上方第一枚名为 `Bldg Layer1 (Brick)` 的 `BF HAM Material` 定义外层砖体，`_name = buildings_layer1`，模型 `Hamstad5Brick`， $\rho = 1600\text{ kg/m}^3$、 $c_p = 1000\text{ J/(kg}\cdot\text{K)}$、 $\lambda_1 = 0.682\text{ W/(m}\cdot\text{K)}$，厚 `0.10 m`，层数 `10`，膨胀比 `1.2`。
 
-第二枚名为 `Bldg Layer2 (Insul)` 的 `BF HAM Material` 定义内层保温，`_name = buildings_layer2`，模型 `Hamstad5Insulation`，$\rho = 73.9\text{ kg/m}^3$、$c_p = 1000\text{ J/(kg}\cdot\text{K)}$、$\lambda_1 = 0.034\text{ W/(m}\cdot\text{K)}$，厚 `0.08 m`，层数 `4`，膨胀比 `1.0`。
+第二枚名为 `Bldg Layer2 (Insul)` 的 `BF HAM Material` 定义内层保温，`_name = buildings_layer2`，模型 `Hamstad5Insulation`， $\rho = 73.9\text{ kg/m}^3$、 $c_p = 1000\text{ J/(kg}\cdot\text{K)}$、 $\lambda_1 = 0.034\text{ W/(m}\cdot\text{K)}$，厚 `0.08 m`，层数 `4`，膨胀比 `1.0`。
 
 两层经 `Merge` 组件 `Wall Layers` 按由外向内顺序接入名为 `District HAM Set` 的 `BF HAM Set` 端口 `wall_mats_`。预设 `_preset_` 设为 `UrbanDistrict`，滑块 `Indoor T (C) = 22.0` 范围 `16.0` 至 `28.0 °C` 接入 `indoor_temp_`。
 
@@ -109,7 +109,7 @@ $$-\lambda_s \left.\frac{\partial T_s}{\partial n}\right|_{\Gamma} = h_c\left(T_
 
 ### 4.1 三维贴体与双层挤出网格核查
 
-以下两张 ParaView 无头平行投影图分别展示 $z = 1.5\text{ m}$ 水平贴体网格全貌，以及最高塔楼西立面 $y = 64.0\text{ m}$、$x \in [53, 64]\text{ m}$、$z \in [-2.0, 3.8]\text{ m}$ 的三区域 `XZ` 衔接特写。
+以下两张 ParaView 无头平行投影图分别展示 $z = 1.5\text{ m}$ 水平贴体网格全貌，以及最高塔楼西立面 $y = 64.0\text{ m}$、 $x \in [53, 64]\text{ m}$、 $z \in [-2.0, 3.8]\text{ m}$ 的三区域 `XZ` 衔接特写。
 
 ![过行人高度的全计算域 SnappyHexMesh 贴体水平切片网格 ParaView 无头渲染图](assets/umcf-tutorial-05-windaroundbuildings-cfdham/mesh_full.png)
 
@@ -155,14 +155,14 @@ $$-\lambda_s \left.\frac{\partial T_s}{\partial n}\right|_{\Gamma} = h_c\left(T_
 | $U_x$ | `1.00e+00` | `7.67e-03` | `5.39e-03` | `3.63e-03` |
 | $U_y$ | `1.00e+00` | `2.83e-02` | `2.04e-02` | `1.84e-02` |
 | $U_z$ | `1.00e+00` | `1.95e-02` | `1.96e-02` | `2.36e-02` |
-| $p_{\text{rgh}}$ | `9.35e-01` | `7.23e-02` | `4.86e-02` | `5.98e-02` |
+| $p _ {\text{rgh}}$ | `9.35e-01` | `7.23e-02` | `4.86e-02` | `5.98e-02` |
 | $h$ | `3.72e-02` | `9.65e-03` | `6.45e-03` | `3.71e-03` |
 | $k$ | `1.00e+00` | `3.12e-02` | `2.38e-02` | `9.44e-03` |
 | $\varepsilon$ | `9.28e-01` | `3.05e-02` | `1.09e-02` | `3.62e-03` |
 
-第 `60` 步时，流向速度 $U_x$、显焓 $h$ 与耗散率 $\varepsilon$ 初始残差降至 `3.6e-03` 至 `3.7e-03`。横向与垂向速度 $U_y$、$U_z$ 及压强 $p_{\text{rgh}}$ 仍位于 `1.8e-02` 至 `6.0e-02` 量级。
+第 `60` 步时，流向速度 $U_x$、显焓 $h$ 与耗散率 $\varepsilon$ 初始残差降至 `3.6e-03` 至 `3.7e-03`。横向与垂向速度 $U_y$、 $U_z$ 及压强 $p _ {\text{rgh}}$ 仍位于 `1.8e-02` 至 `6.0e-02` 量级。
 
-固体域采用 `DIC` 预处理共轭梯度法 PCG 迭代 `1` 至 `2` 步收敛，第 `94` 步末 $p_c$ 残差 `1.38e-19`，$T_s$ 残差 `5.59e-16`。
+固体域采用 `DIC` 预处理共轭梯度法 PCG 迭代 `1` 至 `2` 步收敛，第 `94` 步末 $p_c$ 残差 `1.38e-19`， $T_s$ 残差 `5.59e-16`。
 
 质量通量 `phi` 积分显示，`west` 入流 `-515,498.13 kg/s`，`east` 出流 `+416,951.67 kg/s`，`north` 溢出 `+57,878.35 kg/s`，`south` 溢出 `+40,697.15 kg/s`，`top` 为 `0.00 kg/s`。
 
@@ -186,7 +186,7 @@ $$-\lambda_s \left.\frac{\partial T_s}{\partial n}\right|_{\Gamma} = h_c\left(T_
 
 ### 6.1 行人高度水平切面分布
 
-以下三张 $z = 1.5\text{ m}$ 水平云图覆盖 $x \in [0, 250]\text{ m}$、$y \in [0, 180]\text{ m}$，对齐画布色带索引 `0` 与连续模式 `color_mode = 1`。`7,200` 个采样点中落入 `25` 栋建筑内部的 `1,535` 个点按原索引置空留白，其余 `5,665` 个有效流体点对应第 `1` 小时 $t = 3600\text{ s}$。
+以下三张 $z = 1.5\text{ m}$ 水平云图覆盖 $x \in [0, 250]\text{ m}$、 $y \in [0, 180]\text{ m}$，对齐画布色带索引 `0` 与连续模式 `color_mode = 1`。`7,200` 个采样点中落入 `25` 栋建筑内部的 `1,535` 个点按原索引置空留白，其余 `5,665` 个有效流体点对应第 `1` 小时 $t = 3600\text{ s}$。
 
 ![行人高度水平切面三维风速幅值分布云图](assets/umcf-tutorial-05-windaroundbuildings-cfdham/field_U.svg)
 
@@ -194,29 +194,29 @@ $$-\lambda_s \left.\frac{\partial T_s}{\partial n}\right|_{\Gamma} = h_c\left(T_
 
 ![行人高度水平切面水汽比湿分布云图](assets/umcf-tutorial-05-windaroundbuildings-cfdham/field_w.svg)
 
-全切片极值及按上游来流区 $x < 25\text{ m}$、核心区 $x \in [25, 225]\text{ m},\, y \in [20, 160]\text{ m}$、南北走廊区 $y < 20\text{ m}$ 或 $y > 160\text{ m}$ 与下游尾流区 $x > 225\text{ m}$ 的分区统计列于下两表。
+全切片极值及按上游来流区 $x < 25\text{ m}$、核心区 $x \in [25, 225]\text{ m},\thinspace y \in [20, 160]\text{ m}$、南北走廊区 $y < 20\text{ m}$ 或 $y > 160\text{ m}$ 与下游尾流区 $x > 225\text{ m}$ 的分区统计列于下两表。
 
 | 行人高度切片物理量 | 最小值 | 中位数 | 平均值 | 95 分位 | 最大值 |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| 三维风速大小 $\|\mathbf{U}\|$ | `0.0002 m/s` | `0.798 m/s` | `1.002 m/s` | `2.393 m/s` | `5.861 m/s` |
+| 三维风速大小 $\lVert\mathbf{U}\rVert$ | `0.0002 m/s` | `0.798 m/s` | `1.002 m/s` | `2.393 m/s` | `5.861 m/s` |
 | 流向速度 $U_x$ | `-4.000 m/s` | `+0.297 m/s` | `+0.343 m/s` | `+1.742 m/s` | `+4.750 m/s` |
 | 横向速度 $U_y$ | `-5.513 m/s` | `-0.038 m/s` | `-0.058 m/s` | `+1.015 m/s` | `+4.567 m/s` |
 | 垂向速度 $U_z$ | `-1.414 m/s` | `-0.007 m/s` | `-0.058 m/s` | `+0.237 m/s` | `+0.789 m/s` |
 | 空气温度 $T$ | `13.87 °C` | `21.86 °C` | `20.86 °C` | `23.17 °C` | `26.85 °C` |
 | 水汽比湿 $w$ | `0.007448 kg/kg` | `0.007448 kg/kg` | `0.007448 kg/kg` | `0.007448 kg/kg` | `0.007448 kg/kg` |
 
-| 空间分区（有效点数） | 平均 $\|\mathbf{U}\|$ | 最大 $\|\mathbf{U}\|$ | 平均 $U_x$ | 逆流比例 | 平均 $T$ |
+| 空间分区（有效点数） | 平均 $\lVert\mathbf{U}\rVert$ | 最大 $\lVert\mathbf{U}\rVert$ | 平均 $U_x$ | 逆流比例 | 平均 $T$ |
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | 上游迎风区（`630`） | `1.304 m/s` | `4.706 m/s` | `+0.738 m/s` | `16.0%` | `20.91 °C` |
 | 建筑群核心区（`3,150`） | `1.005 m/s` | `5.861 m/s` | `+0.061 m/s` | `57.2%` | `20.14 °C` |
 | 侧向走廊区（`1,600`） | `0.985 m/s` | `4.729 m/s` | `+0.790 m/s` | `10.8%` | `22.19 °C` |
 | 东侧下游尾流区（`605`） | `0.798 m/s` | `2.423 m/s` | `+0.582 m/s` | `11.4%` | `21.85 °C` |
 
-西风抵达西缘 `30` 至 `56.6 m` 高层建筑后，在迎风面下洗并在狭管内加速。在 `56.6 m` 塔楼南侧狭管口 $(78.75,\, 53.75)\text{ m}$ 处风速峰值达 `5.861 m/s`，超过参考风速 `5.0 m/s`，$U_x = +4.318\text{ m/s}$、$U_y = +3.953\text{ m/s}$。西侧裙房前缘马蹄涡回流达 `-4.000 m/s`。
+西风抵达西缘 `30` 至 `56.6 m` 高层建筑后，在迎风面下洗并在狭管内加速。在 `56.6 m` 塔楼南侧狭管口 $(78.75,\thinspace 53.75)\text{ m}$ 处风速峰值达 `5.861 m/s`，超过参考风速 `5.0 m/s`， $U_x = +4.318\text{ m/s}$、 $U_y = +3.953\text{ m/s}$。西侧裙房前缘马蹄涡回流达 `-4.000 m/s`。
 
 向东进入街区后，建筑形阻耗散动量。全切片 `62.2%` 空间风速低于 `1.0 m/s`，`29.5%` 位于 `1.0` 至 `2.0 m/s`，`5.9%` 位于 `2.0` 至 `3.0 m/s`，仅 `2.4%` 超过 `3.0 m/s`。核心区逆流占比 `57.2%`，平均 $U_x$ 为 `+0.061 m/s`，东侧尾流区均速降至 `0.798 m/s`。
 
-在 `field_T.svg` 中，南北外侧广场紧邻初始 `26.85 °C` 暖地面，均温达 `22.19 °C`。核心区均温较低为 `20.14 °C`，高层将 `12.62 °C` 冷空气下洗至行人高度，中北部高层通道 $(141.25,\, 88.75)\text{ m}$ 处出现最低温 `13.87 °C`。东侧滞止墙角与窄院落最高仍达 `26.85 °C`。
+在 `field_T.svg` 中，南北外侧广场紧邻初始 `26.85 °C` 暖地面，均温达 `22.19 °C`。核心区均温较低为 `20.14 °C`，高层将 `12.62 °C` 冷空气下洗至行人高度，中北部高层通道 $(141.25,\thinspace 88.75)\text{ m}$ 处出现最低温 `13.87 °C`。东侧滞止墙角与窄院落最高仍达 `26.85 °C`。
 
 与[街谷纯空气域 CFD](Case-UMCF-Tutorial-01-StreetCanyon-CFD.md) 的固定湿壁面或[街谷土壤 HAM 与草地](Case-UMCF-Tutorial-03-StreetCanyon-CFDHAM-Grass.md) 的草地蒸散不同，本算例界面隔湿且无水汽源汇。
 

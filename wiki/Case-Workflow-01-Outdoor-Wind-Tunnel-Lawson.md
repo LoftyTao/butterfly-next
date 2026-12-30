@@ -10,13 +10,13 @@
 
 ### 建筑尺度与矩形计算域
 
-研究对象为平面尺寸 $6\text{ m} \times 6\text{ m}$、高 $H = 8\text{ m}$ 的单体建筑。体量占据 $x \in [-3, 3]\text{ m}$、$y \in [-3, 3]\text{ m}$ 与 $z \in [0, 8]\text{ m}$。
+研究对象为平面尺寸 $6\text{ m} \times 6\text{ m}$、高 $H = 8\text{ m}$ 的单体建筑。体量占据 $x \in [-3, 3]\text{ m}$、 $y \in [-3, 3]\text{ m}$ 与 $z \in [0, 8]\text{ m}$。
 
-来流设定为西风，对应气象风向角 $270^\circ$，沿 $+X$ 方向吹拂。参考高度取 $Z_{\text{ref}} = 10.0\text{ m}$，参考风速为 $U_{\text{ref}} = 6.0\text{ m/s}$。地面气动粗糙度长度取 $z_0 = 0.1\text{ m}$，对应郊区低矮建筑与开阔绿地地表。
+来流设定为西风，对应气象风向角 $270^\circ$，沿 $+X$ 方向吹拂。参考高度取 $Z _ {\text{ref}} = 10.0\text{ m}$，参考风速为 $U _ {\text{ref}} = 6.0\text{ m/s}$。地面气动粗糙度长度取 $z_0 = 0.1\text{ m}$，对应郊区低矮建筑与开阔绿地地表。
 
 依据 COST 732 与 AIJ 室外风工程指南，计算域四周留出充足缓冲距离以避免人工边界干扰绕流。迎风段取 $5H = 40\text{ m}$，背风尾流段取 $15H = 120\text{ m}$，两侧横风向各留 $5H = 40\text{ m}$。顶部在屋面以上留出 $5H = 40\text{ m}$，计算域总高为 $6H = 48\text{ m}$。
 
-轴对齐矩形风洞覆盖 $x \in [-43, 123]\text{ m}$、$y \in [-43, 43]\text{ m}$ 与 $z \in [0, 48]\text{ m}$，总尺度为 $166\text{ m} \times 86\text{ m} \times 48\text{ m}$。
+轴对齐矩形风洞覆盖 $x \in [-43, 123]\text{ m}$、 $y \in [-43, 43]\text{ m}$ 与 $z \in [0, 48]\text{ m}$，总尺度为 $166\text{ m} \times 86\text{ m} \times 48\text{ m}$。
 
 建筑迎风投影面积为 $6 \times 8 = 48\text{ m}^2$，风洞横截面积为 $86 \times 48 = 4128\text{ m}^2$，阻塞率为 `1.16%`，低于 COST 732 给出的 `3%` 上限。
 
@@ -28,17 +28,17 @@ $$\nabla \cdot \mathbf{u} = 0$$
 
 $$(\mathbf{u} \cdot \nabla)\mathbf{u} = -\nabla p + \nabla \cdot \left[(\nu + \nu_t)\left(\nabla\mathbf{u} + (\nabla\mathbf{u})^T\right)\right]$$
 
-入口截面 $x = -43\text{ m}$ 施加对数律中性大气边界层速度剖面。冯卡门常数取 $\kappa = 0.41$，摩擦速度 $u_*$ 由参考风速与参考高度确定。
+入口截面 $x = -43\text{ m}$ 施加对数律中性大气边界层速度剖面。冯卡门常数取 $\kappa = 0.41$，摩擦速度 $u _ \ast$ 由参考风速与参考高度确定。
 
-$$u_* = \frac{\kappa U_{\text{ref}}}{\ln\left((Z_{\text{ref}} + z_0)/z_0\right)}, \qquad U(z) = \frac{u_*}{\kappa}\ln\left(\frac{z + z_0}{z_0}\right)$$
+$$u_\ast = \frac{\kappa U_{\text{ref}}}{\ln\left((Z_{\text{ref}} + z_0)/z_0\right)}, \qquad U(z) = \frac{u_\ast}{\kappa}\ln\left(\frac{z + z_0}{z_0}\right)$$
 
-代入 $U_{\text{ref}} = 6.0\text{ m/s}$、$Z_{\text{ref}} = 10.0\text{ m}$ 与 $z_0 = 0.1\text{ m}$，入口在行人高度 $z = 1.5\text{ m}$ 处的理论对数律风速为 `3.605 m/s`。
+代入 $U _ {\text{ref}} = 6.0\text{ m/s}$、 $Z _ {\text{ref}} = 10.0\text{ m}$ 与 $z_0 = 0.1\text{ m}$，入口在行人高度 $z = 1.5\text{ m}$ 处的理论对数律风速为 `3.605 m/s`。
 
 入口湍动能 $k$ 与比耗散率 $\omega$ 按平衡大气边界层关系给定。出口截面 $x = 123\text{ m}$ 施加零参考静压与防回流条件。风洞顶部与南北两侧壁面施加对称滑移边界。地面施加粗糙度 $z_0 = 0.1\text{ m}$ 的无滑移粗糙壁面条件，建筑外表面施加无滑移壁面条件。
 
 ### 风速放大系数与舒适度判据
 
-舒适度评估首先以参考风速归一化得到各点风速放大系数 $\gamma_i = |\mathbf{u}_i| / U_{\text{ref}}$，画布中对应 `VAF` 字段。随后结合当地全年逐时气象风速 $U_{\text{met}}(t)$ 与风向角 $\theta(t)$，按最邻近风向扇区重构逐时行人高度风速 $U_i(t) = \gamma_{i,\theta(t)} U_{\text{met}}(t)$。
+舒适度评估首先以参考风速归一化得到各点风速放大系数 $\gamma_i = |\mathbf{u} _ i| / U _ {\text{ref}}$，画布中对应 `VAF` 字段。随后结合当地全年逐时气象风速 $U _ {\text{met}}(t)$ 与风向角 $\theta(t)$，按最邻近风向扇区重构逐时行人高度风速 $U_i(t) = \gamma _ {i,\theta(t)} U _ {\text{met}}(t)$。
 
 最终依据 Lawson LDDC 2001 准则的 `5%` 年超越概率阈值与 `15 m/s` 强风安全阈值完成舒适度等级划分。本案单风向框架的多方位扩展形式见 [多风向风玫瑰行人风舒适度](Case-Workflow-04-Wind-Rose-Pedestrian-Comfort.md)，高层街区对标验证算例见 [高层街区行人风 AIJ Case D](Case-Classic-05-Tower-District.md)。
 
@@ -56,7 +56,7 @@ $$u_* = \frac{\kappa U_{\text{ref}}}{\ln\left((Z_{\text{ref}} + z_0)/z_0\right)}
 
 生成的盒体接入 `BF Face` 的 `_geo` 端口，面板 `urban_building` 连入 `_name_` 端口。保持默认 `WallBC` 无滑移设置的 `BF Boundary Condition` 输出 `bc` 连入 `_bc_` 端口。`BF Face` 将六面体拆分为底面、屋面与四面外墙共六张带独立补丁名称的蝴蝶面。
 
-下方支路将同一基准面接入加密盒 `Center Box` 的 `B` 端口。滑块 `RefineHalf (m)` 当前值为 `8.0`，范围 2.0 至 40.0，连入 `X` 与 `Y` 端口，沿用 `BldgHalfZ (m)` 作为 `Z` 半高。该盒体覆盖 $x \in [-8, 8]\text{ m}$、$y \in [-8, 8]\text{ m}$ 与 $z \in [0, 8]\text{ m}$，尺寸为 `16 m` 乘 `16 m` 乘 `8 m`。
+下方支路将同一基准面接入加密盒 `Center Box` 的 `B` 端口。滑块 `RefineHalf (m)` 当前值为 `8.0`，范围 2.0 至 40.0，连入 `X` 与 `Y` 端口，沿用 `BldgHalfZ (m)` 作为 `Z` 半高。该盒体覆盖 $x \in [-8, 8]\text{ m}$、 $y \in [-8, 8]\text{ m}$ 与 $z \in [0, 8]\text{ m}$，尺寸为 `16 m` 乘 `16 m` 乘 `8 m`。
 
 加密盒连入 `BF Refinement Region` 的 `_geo` 端口，整型滑块 `RefineLevel` 当前值为 `2`，范围 1 至 4，连入 `_level` 端口。`_mode_` 保持默认 `inside`，网格生成器在盒体内部对背景单元执行两级八叉树细分，建筑周边与近尾迹网格尺寸由 `2.0 m` 加密至 `0.5 m`。
 
@@ -81,7 +81,7 @@ $$u_* = \frac{\kappa U_{\text{ref}}}{\ln\left((Z_{\text{ref}} + z_0)/z_0\right)}
 滑块 `EndTime` 当前值为 `200`，范围 10 至 2000，连入 `_end_time_` 端口。组件同时输出承载风场与粗糙度参数的 `recipe`，以及承载定常 SIMPLE 迭代、松弛因子与湍流封闭控制的 `solver_settings`。
 
 > [!NOTE]
-> `BF Outdoor Wind Recipe` 其余可选端口保持默认值，参考高度取 $Z_{\text{ref}} = 10.0\text{ m}$，地表粗糙度取 $z_0 = 0.1\text{ m}$，默认启用 `potentialFoam` 势流初始化与 OpenFOAM Foundation v13 语法。
+> `BF Outdoor Wind Recipe` 其余可选端口保持默认值，参考高度取 $Z _ {\text{ref}} = 10.0\text{ m}$，地表粗糙度取 $z_0 = 0.1\text{ m}$，默认启用 `potentialFoam` 势流初始化与 OpenFOAM Foundation v13 语法。
 
 中央的 `BF Wind Tunnel` 在 `_faces` 端口接收建筑表面列表，在 `_cell_size_` 端口接收滑块 `CellSize (m)`，在 `wind_` 端口接入 `recipe`。`CellSize (m)` 当前值为 `2.0`，范围 0.5 至 10.0。
 
@@ -158,7 +158,7 @@ $$u_* = \frac{\kappa U_{\text{ref}}}{\ln\left((Z_{\text{ref}} + z_0)/z_0\right)}
 
 ![规则行人网格与剖面流线双采样器 Grasshopper 局部画布](assets/workflow-01-outdoor-wind-tunnel-lawson/gh_snippet_04_dual_samplers.png)
 
-左侧两条并行支路分别构造两类互补的采样查询。上方支路将覆盖 $x \in [-12, 22]\text{ m}$、$y \in [-10, 10]\text{ m}$ 的底面四边形网格 `Pedestrian grid` 接入 `BF Post Probe Grid` 的 `_geo` 端口，该网格含 `34` 乘 `20` 共 `680` 个单元。
+左侧两条并行支路分别构造两类互补的采样查询。上方支路将覆盖 $x \in [-12, 22]\text{ m}$、 $y \in [-10, 10]\text{ m}$ 的底面四边形网格 `Pedestrian grid` 接入 `BF Post Probe Grid` 的 `_geo` 端口，该网格含 `34` 乘 `20` 共 `680` 个单元。
 
 滑块 `PedestrianZ (m)` 当前值为 `1.5`，范围 0.5 至 10.0，接入 `_offset_` 端口。组件沿法向将所有单元面心抬升至 $z = 1.5\text{ m}$ 行人高度，保持默认名称 `probe_grid`、采样字段 `U` 与 `p` 及 `cellPoint` 插值格式。落入中央 `6 m` 乘 `6 m` 建筑内部的 `36` 个网格单元无需手工挖洞，提取时按原索引置空，使剩余 `644` 个有效流体点与底面网格索引对齐。
 
@@ -220,11 +220,11 @@ $$u_* = \frac{\kappa U_{\text{ref}}}{\ln\left((Z_{\text{ref}} + z_0)/z_0\right)}
 
 | Lawson LDDC 等级 | 舒适度阈值条件 | 有效单元数 | 有效面积占比 |
 | :--- | :---: | :---: | :---: |
-| `Sitting` 久坐 | $P(U > 4\text{ m/s}) < 5\%$ | `280` | `43.48%` |
-| `Standing` 站立 | $P(U > 6\text{ m/s}) < 5\%$ | `288` | `44.72%` |
-| `Strolling` 漫步 | $P(U > 8\text{ m/s}) < 5\%$ | `76` | `11.80%` |
-| `BusinessWalking` 快速通行 | $P(U > 10\text{ m/s}) < 5\%$ | `0` | `0.00%` |
-| `Uncomfortable` 不舒适 | $P(U > 10\text{ m/s}) \ge 5\%$ | `0` | `0.00%` |
+| `Sitting` 久坐 | $P(U > 4\text{ m/s}) < 5$% | `280` | `43.48%` |
+| `Standing` 站立 | $P(U > 6\text{ m/s}) < 5$% | `288` | `44.72%` |
+| `Strolling` 漫步 | $P(U > 8\text{ m/s}) < 5$% | `76` | `11.80%` |
+| `BusinessWalking` 快速通行 | $P(U > 10\text{ m/s}) < 5$% | `0` | `0.00%` |
+| `Uncomfortable` 不舒适 | $P(U > 10\text{ m/s}) \ge 5$% | `0` | `0.00%` |
 
 迎风减速口袋与背风回流尾迹带的风速放大系数较低。共有 `280` 个网格单元达到 `Sitting` 等级，占有效区域的 `43.48%`。开阔来流区与远尾迹恢复区共 `288` 个单元落入 `Standing` 等级，占比 `44.72%`。
 

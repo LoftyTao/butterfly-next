@@ -10,15 +10,15 @@
 
 ### 房间几何与双人体边界
 
-房间长 $L_x = 4.0\text{ m}$、宽 $L_y = 4.0\text{ m}$、高 $L_z = 3.0\text{ m}$，包络容积为 $48.0\text{ m}^3$。天花板 $z = 3.0\text{ m}$ 处开设两处 $0.60\text{ m} \times 0.60\text{ m}$ 正方形风口，单口面积 $A = 0.36\text{ m}^2$。送风口位于 $x \in [2.0, 2.6]\text{ m}$ 与 $y \in [0.667, 1.267]\text{ m}$，速度为 $\mathbf{u}_{\text{in}} = (0, 0, -0.05)\text{ m/s}$，温度 $20.0\,^\circ\text{C}$，二氧化碳 $400\text{ ppm}$。回风口位于 $x \in [2.0, 2.6]\text{ m}$ 与 $y \in [2.667, 3.267]\text{ m}$，设为零表压 $p_{\text{rgh}} = 0\text{ Pa}$。六面壁面维持 $22.0\,^\circ\text{C}$ 恒温无滑移，热辐射发射率 $0.98$。
+房间长 $L_x = 4.0\text{ m}$、宽 $L_y = 4.0\text{ m}$、高 $L_z = 3.0\text{ m}$，包络容积为 $48.0\text{ m}^3$。天花板 $z = 3.0\text{ m}$ 处开设两处 $0.60\text{ m} \times 0.60\text{ m}$ 正方形风口，单口面积 $A = 0.36\text{ m}^2$。送风口位于 $x \in [2.0, 2.6]\text{ m}$ 与 $y \in [0.667, 1.267]\text{ m}$，速度为 $\mathbf{u} _ {\text{in}} = (0, 0, -0.05)\text{ m/s}$，温度 $20.0\thinspace^\circ\text{C}$，二氧化碳 $400\text{ ppm}$。回风口位于 $x \in [2.0, 2.6]\text{ m}$ 与 $y \in [2.667, 3.267]\text{ m}$，设为零表压 $p _ {\text{rgh}} = 0\text{ Pa}$。六面壁面维持 $22.0\thinspace^\circ\text{C}$ 恒温无滑移，热辐射发射率 $0.98$。
 
-南侧卧姿睡眠人体占据 $x \in [2.0765, 3.10]\text{ m}$、$y \in [0.35, 0.75]\text{ m}$ 与 $z \in [0.30, 0.70]\text{ m}$。扣除体积 $0.16376\text{ m}^3$，体表按覆盖 $3.0\text{ cm}$ 被褥热阻后的平衡温度设为 $33.67\,^\circ\text{C}$。顶面 $z = 0.70\text{ m}$ 处开设面积 $0.0048\text{ m}^2$ 的矩形嘴部，范围为 $x \in [2.21, 2.27]\text{ m}$ 与 $y \in [0.51, 0.59]\text{ m}$。该处以 $(0, 0, +0.025)\text{ m/s}$ 持续向上呼出 $37.03\,^\circ\text{C}$、$46{,}000\text{ ppm}$ 气流，流量为 $\dot{V}_{E,1} = 0.0048 \times 0.025 = 1.2 \times 10^{-4}\text{ m}^3/\text{s}$ 即 $7.2\text{ L/min}$。
+南侧卧姿睡眠人体占据 $x \in [2.0765, 3.10]\text{ m}$、 $y \in [0.35, 0.75]\text{ m}$ 与 $z \in [0.30, 0.70]\text{ m}$。扣除体积 $0.16376\text{ m}^3$，体表按覆盖 $3.0\text{ cm}$ 被褥热阻后的平衡温度设为 $33.67\thinspace^\circ\text{C}$。顶面 $z = 0.70\text{ m}$ 处开设面积 $0.0048\text{ m}^2$ 的矩形嘴部，范围为 $x \in [2.21, 2.27]\text{ m}$ 与 $y \in [0.51, 0.59]\text{ m}$。该处以 $(0, 0, +0.025)\text{ m/s}$ 持续向上呼出 $37.03\thinspace^\circ\text{C}$、 $46{,}000\text{ ppm}$ 气流，流量为 $\dot{V} _ {E,1} = 0.0048 \times 0.025 = 1.2 \times 10^{-4}\text{ m}^3/\text{s}$ 即 $7.2\text{ L/min}$。
 
-北侧回风口下方放置坐姿简化人体，基点 $(2.35, 2.80, 0.20)\text{ m}$。宽 $0.40\text{ m}$，胸厚 $0.20\text{ m}$，高 $0.99\text{ m}$，占据 $x \in [2.15, 2.55]\text{ m}$、$y \in [2.70, 2.90]\text{ m}$ 与 $z \in [0.20, 1.19]\text{ m}$。扣除体积 $0.07920\text{ m}^3$，体表恒温 $34.44\,^\circ\text{C}$，面朝南侧 $-Y$。嘴部中心高 $z = 1.02\text{ m}$，平均呼气流量为 $\dot{V}_{E,2} = 7.2\text{ L/min}$，温度 $36.89\,^\circ\text{C}$，浓度 $46{,}000\text{ ppm}$。扣除双人体后有效流体容积为 $V_{\text{fluid}} = 48.0 - 0.16376 - 0.07920 = 47.75704\text{ m}^3$。初始全场静止，室温 $26.85\,^\circ\text{C}$ 即 $300.0\text{ K}$，二氧化碳 $1{,}000\text{ ppm}$。
+北侧回风口下方放置坐姿简化人体，基点 $(2.35, 2.80, 0.20)\text{ m}$。宽 $0.40\text{ m}$，胸厚 $0.20\text{ m}$，高 $0.99\text{ m}$，占据 $x \in [2.15, 2.55]\text{ m}$、 $y \in [2.70, 2.90]\text{ m}$ 与 $z \in [0.20, 1.19]\text{ m}$。扣除体积 $0.07920\text{ m}^3$，体表恒温 $34.44\thinspace^\circ\text{C}$，面朝南侧 $-Y$。嘴部中心高 $z = 1.02\text{ m}$，平均呼气流量为 $\dot{V} _ {E,2} = 7.2\text{ L/min}$，温度 $36.89\thinspace^\circ\text{C}$，浓度 $46{,}000\text{ ppm}$。扣除双人体后有效流体容积为 $V _ {\text{fluid}} = 48.0 - 0.16376 - 0.07920 = 47.75704\text{ m}^3$。初始全场静止，室温 $26.85\thinspace^\circ\text{C}$ 即 $300.0\text{ K}$，二氧化碳 $1{,}000\text{ ppm}$。
 
 ### 多组分瞬态与箱式平衡方程
 
-OpenFOAM Foundation v13 的 `multicomponentFluid` 求解器将空气与二氧化碳视为二元理想气体，联立 RNG $k\text{-}\varepsilon$ 湍流闭合与 P1 辐射传热求解连续性、动量、总焓、组分 $Y_{\text{CO}_2}$ 与入射辐射强度 $G$。
+OpenFOAM Foundation v13 的 `multicomponentFluid` 求解器将空气与二氧化碳视为二元理想气体，联立 RNG $k\text{-}\varepsilon$ 湍流闭合与 P1 辐射传热求解连续性、动量、总焓、组分 $Y _ {\text{CO} _ 2}$ 与入射辐射强度 $G$。
 
 $$\frac{\partial \rho}{\partial t} + \nabla \cdot (\rho \mathbf{u}) = 0$$
 
@@ -26,23 +26,23 @@ $$\frac{\partial (\rho \mathbf{u})}{\partial t} + \nabla \cdot (\rho \mathbf{u}\
 
 $$\frac{\partial (\rho Y_{\text{CO}_2})}{\partial t} + \nabla \cdot (\rho \mathbf{u} Y_{\text{CO}_2}) = \nabla \cdot \left[\left(\rho D_{\text{CO}_2} + \frac{\mu_t}{\text{Sc}_t}\right)\nabla Y_{\text{CO}_2}\right]$$
 
-湍流施密特数取 $\text{Sc}_t = 0.7$，湍流普朗特数取 $\text{Pr}_t = 0.85$。按 $M_{\text{air}} = 28.9647\text{ g/mol}$ 与 $M_{\text{CO}_2} = 44.01\text{ g/mol}$ 换算，$400\text{ ppm}$、$1{,}000\text{ ppm}$ 与 $46{,}000\text{ ppm}$ 分别对应质量分数 $6.0765 \times 10^{-4}$、$1.5186 \times 10^{-3}$ 与 $6.8263 \times 10^{-2}$。
+湍流施密特数取 $\text{Sc} _ t = 0.7$，湍流普朗特数取 $\text{Pr} _ t = 0.85$。按 $M _ {\text{air}} = 28.9647\text{ g/mol}$ 与 $M _ {\text{CO} _ 2} = 44.01\text{ g/mol}$ 换算， $400\text{ ppm}$、 $1{,}000\text{ ppm}$ 与 $46{,}000\text{ ppm}$ 分别对应质量分数 $6.0765 \times 10^{-4}$、 $1.5186 \times 10^{-3}$ 与 $6.8263 \times 10^{-2}$。
 
-送风名义流量为 $Q_{\text{in}} = 0.36 \times 0.05 = 0.018\text{ m}^3/\text{s}$ 即 $64.8\text{ m}^3/\text{h}$。换气次数为 $\text{ACH} = 1.357\text{ h}^{-1}$，名义时间常数 $\tau_n \approx 2{,}653\text{ s}$。双人总呼气流量为 $Q_{\text{breath}} = 14.4\text{ L/min} = 2.4 \times 10^{-4}\text{ m}^3/\text{s}$。常密度充分混合箱式假设下总进风流量为 $Q_{\text{tot}} = Q_{\text{in}} + Q_{\text{breath}} = 0.01824\text{ m}^3/\text{s}$，稳态平衡浓度如下。
+送风名义流量为 $Q _ {\text{in}} = 0.36 \times 0.05 = 0.018\text{ m}^3/\text{s}$ 即 $64.8\text{ m}^3/\text{h}$。换气次数为 $\text{ACH} = 1.357\text{ h}^{-1}$，名义时间常数 $\tau_n \approx 2{,}653\text{ s}$。双人总呼气流量为 $Q _ {\text{breath}} = 14.4\text{ L/min} = 2.4 \times 10^{-4}\text{ m}^3/\text{s}$。常密度充分混合箱式假设下总进风流量为 $Q _ {\text{tot}} = Q _ {\text{in}} + Q _ {\text{breath}} = 0.01824\text{ m}^3/\text{s}$，稳态平衡浓度如下。
 
 $$C_\infty = \frac{Q_{\text{in}} C_{\text{sup}} + Q_{\text{breath}} C_{\text{exh}}}{Q_{\text{in}} + Q_{\text{breath}}} = \frac{0.018 \times 400 + 0.00024 \times 46{,}000}{0.01824} = 1000.0\text{ ppm}$$
 
-本算例初始浓度 $C_0 = 1{,}000.0\text{ ppm}$ 恰好等于理论平衡点 $C_\infty$。理想混合模型下全室平均浓度恒定保持 $1{,}000.0\text{ ppm}$。因此三维瞬态解对 $1{,}000.0\text{ ppm}$ 的偏离直接反映低温送风密度差、热羽流浮升排污与局部滞留效应。
+本算例初始浓度 $C_0 = 1{,}000.0\text{ ppm}$ 恰好等于理论平衡点 $C _ \infty$。理想混合模型下全室平均浓度恒定保持 $1{,}000.0\text{ ppm}$。因此三维瞬态解对 $1{,}000.0\text{ ppm}$ 的偏离直接反映低温送风密度差、热羽流浮升排污与局部滞留效应。
 
 ### 双节点热调节方程
 
-Gagge et al. (1971, 1986) 双节点模型将人体划分为核心层与皮肤层两个热容节点。方程联立求解血管舒缩血流量 $m_{\text{bl}}$、排汗蒸发散热 $E_{\text{rsw}}$、显热散热 $Q_{\text{sensible}}$ 以及呼吸传热传质。
+Gagge et al. (1971, 1986) 双节点模型将人体划分为核心层与皮肤层两个热容节点。方程联立求解血管舒缩血流量 $m _ {\text{bl}}$、排汗蒸发散热 $E _ {\text{rsw}}$、显热散热 $Q _ {\text{sensible}}$ 以及呼吸传热传质。
 
-$$C_{\text{cr}} \frac{d T_{\text{core}}}{dt} = M - W - Q_{\text{res}} - C_{\text{res}} - (5.28 + 1.163\,m_{\text{bl}})(T_{\text{core}} - T_{\text{skin}})$$
+$$C_{\text{cr}} \frac{d T_{\text{core}}}{dt} = M - W - Q_{\text{res}} - C_{\text{res}} - (5.28 + 1.163\thinspace m_{\text{bl}})(T_{\text{core}} - T_{\text{skin}})$$
 
-$$C_{\text{sk}} \frac{d T_{\text{skin}}}{dt} = (5.28 + 1.163\,m_{\text{bl}})(T_{\text{core}} - T_{\text{skin}}) - \frac{T_{\text{skin}} - T_{\text{op}}}{R_a + R_{\text{clo}}} - E_{\text{skin}}$$
+$$C_{\text{sk}} \frac{d T_{\text{skin}}}{dt} = (5.28 + 1.163\thinspace m_{\text{bl}})(T_{\text{core}} - T_{\text{skin}}) - \frac{T_{\text{skin}} - T_{\text{op}}}{R_a + R_{\text{clo}}} - E_{\text{skin}}$$
 
-清醒坐姿模型默认积分 60 分钟，服装面积系数为 $f_{a,\text{cl}} = 1 + 0.15 I_{\text{clo}}$，有效辐射面积比为 $0.70$。卧姿睡眠调用 Yan et al. (2022) 修正模型，采用入睡初期约 $1.10\text{ met}$ 代谢率多项式与核心基准温度 $37.02\,^\circ\text{C}$。被褥厚度 $d_{\text{quilt}}$ 单位为 cm，修正面积系数为 $f_{a,\text{cl}} = 0.0308\,d_{\text{quilt}} + 0.7695$。当 $d_{\text{quilt}} = 3.0\text{ cm}$ 时 $f_{a,\text{cl}} = 0.8619$，较清醒坐姿低约 $20\%$。对流换热采用 $h_c = 4.4854\,|T_{\text{skin}} - T_a|^{0.2740}\,v_{\text{eff}}^{0.1242}$，辐射面积因子为 $0.72$。
+清醒坐姿模型默认积分 60 分钟，服装面积系数为 $f _ {a,\text{cl}} = 1 + 0.15 I _ {\text{clo}}$，有效辐射面积比为 $0.70$。卧姿睡眠调用 Yan et al. (2022) 修正模型，采用入睡初期约 $1.10\text{ met}$ 代谢率多项式与核心基准温度 $37.02\thinspace^\circ\text{C}$。被褥厚度 $d _ {\text{quilt}}$ 单位为 cm，修正面积系数为 $f _ {a,\text{cl}} = 0.0308\thinspace d _ {\text{quilt}} + 0.7695$。当 $d _ {\text{quilt}} = 3.0\text{ cm}$ 时 $f _ {a,\text{cl}} = 0.8619$，较清醒坐姿低约 $20$%。对流换热采用 $h_c = 4.4854\thinspace|T _ {\text{skin}} - T_a|^{0.2740}\thinspace v _ {\text{eff}}^{0.1242}$，辐射面积因子为 $0.72$。
 
 ## 2. Grasshopper 建模与边界配置
 
@@ -87,7 +87,7 @@ $$C_{\text{sk}} \frac{d T_{\text{skin}}}{dt} = (5.28 + 1.163\,m_{\text{bl}})(T_{
 | 呼气温度与 CO₂ 浓度 | `37.03 °C`，`46,000 ppm` | `36.89 °C`，`46,000 ppm` |
 
 > [!NOTE]
-> 在 `transient` 瞬态模式下，`sleeping_mouth` 保持恒定速度入口 `(0, 0, 0.025) m/s` 持续呼气。`BF Carbonfly Manikin` 生成的 `sitting_occupant_mouth` 携带 `HumanRespirationBC` 与默认呼吸频率 `15.0 bpm`，即 $0.25\text{ Hz}$、周期 $4.0\text{ s}$。写出器自动生成 OpenFOAM v13 原生 `flowRateInletVelocity` 正弦入口，振幅 $\pi \dot{V}_E = 3.770 \times 10^{-4}\text{ m}^3/\text{s}$。呼气半周期输出 $36.89\,^\circ\text{C}$ 与 $46{,}000\text{ ppm}$，吸气半周期经 `inletOutlet` 自动切换为零梯度抽吸周围空气。周期正弦呼吸的专项分析见[正弦周期动态呼吸](Case-Carbonfly-05-Dynamic-Respiration.md)。
+> 在 `transient` 瞬态模式下，`sleeping_mouth` 保持恒定速度入口 `(0, 0, 0.025) m/s` 持续呼气。`BF Carbonfly Manikin` 生成的 `sitting_occupant_mouth` 携带 `HumanRespirationBC` 与默认呼吸频率 `15.0 bpm`，即 $0.25\text{ Hz}$、周期 $4.0\text{ s}$。写出器自动生成 OpenFOAM v13 原生 `flowRateInletVelocity` 正弦入口，振幅 $\pi \dot{V} _ E = 3.770 \times 10^{-4}\text{ m}^3/\text{s}$。呼气半周期输出 $36.89\thinspace^\circ\text{C}$ 与 $46{,}000\text{ ppm}$，吸气半周期经 `inletOutlet` 自动切换为零梯度抽吸周围空气。周期正弦呼吸的专项分析见[正弦周期动态呼吸](Case-Carbonfly-05-Dynamic-Respiration.md)。
 
 右侧六通道 `Merge` 汇集 `wall`、`inlet`、`outlet`、`sleeping_body`、`sleeping_mouth` 与 `sitting_occupant`，共输出 `25` 个边界补丁。
 
@@ -170,7 +170,7 @@ ParaView 无头渲染以 `Surface With Edges` 平行投影模式导出全室 $X 
 
 ### 双呼吸源演化与箱式平衡对照
 
-下表对比 `0` 至 `600 s` 期间八个代表时刻的箱式平衡基准 `1,000.0 ppm`、全室体均二氧化碳与气温、$X = 2.35\text{ m}$ 切片均值与峰值，以及 CEN/EN 16798-1:2019 的 Category I 与 II 占比。
+下表对比 `0` 至 `600 s` 期间八个代表时刻的箱式平衡基准 `1,000.0 ppm`、全室体均二氧化碳与气温、 $X = 2.35\text{ m}$ 切片均值与峰值，以及 CEN/EN 16798-1:2019 的 Category I 与 II 占比。
 
 | 时刻 s | 箱式基准 CO₂ ppm | 全室体均 CO₂ ppm | 切片均值 CO₂ ppm | 切片峰值 CO₂ ppm | 全室体均温度 °C | EN I / II 占比 |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -250,7 +250,7 @@ $X = 2.35\text{ m}$ 切片均值较全室体均值高约 `20` 至 `32 ppm`，末
 Yan et al. (2022) 睡眠模型因床垫遮蔽与 `3.0 cm` 被褥包覆，体表外露面积系数由 `1.075` 降至 `0.8619`。睡眠皮肤温度均值维持 `33.62 °C`，较清醒高 `+0.28 °C`，全室极差仅 `0.34 °C`。核心温度恒为 `37.03 °C`，较清醒高 `+0.17 °C`，与睡眠呼气温度 `37.03 °C` 一致。全室睡眠 `t_sens` 处于 `+1.04` 至 `+1.28`，均值 `+1.09`。
 
 > [!NOTE]
-> 在统一色标下，室内主流区坐姿清醒 `SET` 均值为 `22.08 °C`，卧姿睡眠 `SET` 均值为 `19.32 °C`，而在近壁 `33.67 °C` 处睡眠 `SET` 升至 `37.97 °C`。该差异源自标准有效温度的定义与积分步长。Yan (2022) 模型默认以单分钟步长从高初始皮温 `33.7 °C` 评估散热通量，而反算 `SET` 的参考环境仍采用无床垫遮蔽的常规因子 $f_{a,\text{cl,s}} = 1 + 0.25 R_{\text{clo,s}}$。高皮温 `33.62 °C` 向 `22.77 °C` 环境释放较大显热流时，折算至参考环境对应更低的等效温度 `19.32 °C`。
+> 在统一色标下，室内主流区坐姿清醒 `SET` 均值为 `22.08 °C`，卧姿睡眠 `SET` 均值为 `19.32 °C`，而在近壁 `33.67 °C` 处睡眠 `SET` 升至 `37.97 °C`。该差异源自标准有效温度的定义与积分步长。Yan (2022) 模型默认以单分钟步长从高初始皮温 `33.7 °C` 评估散热通量，而反算 `SET` 的参考环境仍采用无床垫遮蔽的常规因子 $f _ {a,\text{cl,s}} = 1 + 0.25 R _ {\text{clo,s}}$。高皮温 `33.62 °C` 向 `22.77 °C` 环境释放较大显热流时，折算至参考环境对应更低的等效温度 `19.32 °C`。
 
 ### 七套 IAQ 标准分级对照
 
@@ -258,9 +258,9 @@ Yan et al. (2022) 睡眠模型因床垫遮蔽与 `3.0 cm` 被褥包覆，体表�
 
 | 国际标准 | 判定基准类型 | 达标与优良等级占比 | 关注与超标等级占比 |
 | :--- | :---: | :---: | :---: |
-| `EN 16798-1` 欧盟 | 相对增量 $\Delta\text{CO}_2$ | Cat I `1.93%`，II `96.15%` | III `0.86%`，IV `1.07%` |
-| `SS 554` 新加坡 | $\Delta\text{CO}_2 \le 700\text{ ppm}$ | Acceptable `95.50%` | Unacceptable `4.50%` |
-| `NBR 16401 / 17037` 巴西 | $\Delta\text{CO}_2 \le 700\text{ ppm}$ | Acceptable `95.50%` | Unacceptable `4.50%` |
+| `EN 16798-1` 欧盟 | 相对增量 $\Delta\text{CO} _ 2$ | Cat I `1.93%`，II `96.15%` | III `0.86%`，IV `1.07%` |
+| `SS 554` 新加坡 | $\Delta\text{CO} _ 2 \le 700\text{ ppm}$ | Acceptable `95.50%` | Unacceptable `4.50%` |
+| `NBR 16401 / 17037` 巴西 | $\Delta\text{CO} _ 2 \le 700\text{ ppm}$ | Acceptable `95.50%` | Unacceptable `4.50%` |
 | `LEHB` 日本 | 绝对限值 $\le 1000\text{ ppm}$ | Acceptable `55.67%` | Unacceptable `44.33%` |
 | `DOSH ICOP` 马来西亚 | 绝对限值 $\le 1000\text{ ppm}$ | Acceptable `55.67%` | Unacceptable `44.33%` |
 | `UBA 2008` 德国 | 绝对限值 `< 1000 / 2000 ppm` | Safe `55.67%` | Conspicuous `43.25%`，Unacc `1.07%` |

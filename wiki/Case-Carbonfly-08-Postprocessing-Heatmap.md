@@ -14,34 +14,34 @@
 
 本画布对接的上游算例目录为 `01a_simple_mech_vent_transient`，详见 [机械通风混合室瞬态求解](Case-Carbonfly-01a-Mech-Vent-Transient.md)。
 
-算例房间为边长 $3.0\text{ m}$ 的立方体，占据 $x, y, z \in [0, 3.0]\text{ m}$。中央悬挂边长 $0.9\text{ m}$ 的等温发热体，范围 $[1.05, 1.95]^3\text{ m}$，表面温度 $31.85\,^\circ\text{C}$，有效流体容积 $V_{\text{fluid}} = 26.271\text{ m}^3$。
+算例房间为边长 $3.0\text{ m}$ 的立方体，占据 $x, y, z \in [0, 3.0]\text{ m}$。中央悬挂边长 $0.9\text{ m}$ 的等温发热体，范围 $[1.05, 1.95]^3\text{ m}$，表面温度 $31.85\thinspace^\circ\text{C}$，有效流体容积 $V _ {\text{fluid}} = 26.271\text{ m}^3$。
 
-天花板 $z = 3.0\text{ m}$ 开设两处 $0.6\text{ m} \times 0.6\text{ m}$ 方形风口。送风口位于 $x \in [1.5, 2.1]\text{ m}$ 与 $y \in [0.3, 0.9]\text{ m}$，垂直向下送入速度 $(0, 0, -0.5)\text{ m/s}$、温度 $10.0\,^\circ\text{C}$、二氧化碳 $400\text{ ppm}$ 的新风。
+天花板 $z = 3.0\text{ m}$ 开设两处 $0.6\text{ m} \times 0.6\text{ m}$ 方形风口。送风口位于 $x \in [1.5, 2.1]\text{ m}$ 与 $y \in [0.3, 0.9]\text{ m}$，垂直向下送入速度 $(0, 0, -0.5)\text{ m/s}$、温度 $10.0\thinspace^\circ\text{C}$、二氧化碳 $400\text{ ppm}$ 的新风。
 
 回风口位于 $x \in [1.5, 2.1]\text{ m}$ 与 $y \in [1.8, 2.4]\text{ m}$，为零表压自由排风。
 
-六面围护壁面维持 $22.0\,^\circ\text{C}$ 等温无滑移边界，红外发射率 $0.98$。初始时刻全室静止，气温 $26.85\,^\circ\text{C}$，二氧化碳浓度 $1000\text{ ppm}$。
+六面围护壁面维持 $22.0\thinspace^\circ\text{C}$ 等温无滑移边界，红外发射率 $0.98$。初始时刻全室静止，气温 $26.85\thinspace^\circ\text{C}$，二氧化碳浓度 $1000\text{ ppm}$。
 
-`multicomponentFluid` 求解器启用 RNG $k$--$\varepsilon$ 与 P1 辐射模型，在 $\text{Co}_{\max} = 1.0$ 约束下推进 $0$ 至 $300\text{ s}$，约每 $5\text{ s}$ 写出一次三维流场。
+`multicomponentFluid` 求解器启用 RNG $k\text{-}\varepsilon$ 与 P1 辐射模型，在 $\text{Co} _ {\max} = 1.0$ 约束下推进 $0$ 至 $300\text{ s}$，约每 $5\text{ s}$ 写出一次三维流场。
 
 ### 解耦切片插值与摩尔换算
 
 空间切片采样在求解完成后由 OpenFOAM `foamPostProcess` 独立执行，采用 `cellPoint` 插值将 `CO2`、`T` 与 `U` 场映射至自定义探针网格。落入计算域外或中央发热体内部的探针单元保留原数组序号并填入空值 `NaN` 或 `None`，使面片顺序与数值列表保持逐点对齐，可视化阶段剔除空值单元形成固体掩膜。
 
-求解器直接输出二氧化碳质量分数 $Y_{\text{CO}_2}$。后处理组件按空气摩尔质量 $M_{\text{air}} = 28.9647\text{ g/mol}$ 与二氧化碳摩尔质量 $M_{\text{CO}_2} = 44.01\text{ g/mol}$ 换算为体积分数浓度 $\text{ppmv}$。
+求解器直接输出二氧化碳质量分数 $Y _ {\text{CO} _ 2}$。后处理组件按空气摩尔质量 $M _ {\text{air}} = 28.9647\text{ g/mol}$ 与二氧化碳摩尔质量 $M _ {\text{CO} _ 2} = 44.01\text{ g/mol}$ 换算为体积分数浓度 $\text{ppmv}$。
 
 $$C_{\text{ppm}} = \frac{Y_{\text{CO}_2} / M_{\text{CO}_2}}{Y_{\text{CO}_2} / M_{\text{CO}_2} + (1 - Y_{\text{CO}_2}) / M_{\text{air}}} \times 10^6$$
 
-随后按 CEN/EN 16798-1:2019 与其余六套国际规范逐点分级。相对室外基准 $C_{\text{out}} = 400\text{ ppm}$ 的浓度增量记为 $\Delta C = C_{\text{ppm}} - C_{\text{out}}$，七套标准判据汇总如下。
+随后按 CEN/EN 16798-1:2019 与其余六套国际规范逐点分级。相对室外基准 $C _ {\text{out}} = 400\text{ ppm}$ 的浓度增量记为 $\Delta C = C _ {\text{ppm}} - C _ {\text{out}}$，七套标准判据汇总如下。
 
 | 标准代号 | 标准简称 | 判定依据 | 达标与分级阈值 ppm |
 | :---: | :--- | :---: | :--- |
 | `EN` | CEN/EN 16798-1:2019 | $\Delta C$ | I $\le 550$, II $\le 800$, III $\le 1350$, IV $> 1350$ |
-| `LEHB` | 日本建筑卫生法 LEHB | $C_{\text{ppm}}$ | Acceptable $\le 1000$, Unacceptable $> 1000$ |
+| `LEHB` | 日本建筑卫生法 LEHB | $C _ {\text{ppm}}$ | Acceptable $\le 1000$, Unacceptable $> 1000$ |
 | `SS` | 新加坡 SS 554:2016 | $\Delta C$ | Acceptable $\le 700$, Unacceptable $> 700$ |
-| `HK` | 香港环保署 HK EPD | $C_{\text{ppm}}$ | Excellent $\le 800$, Good $\le 1000$, Unacceptable $> 1000$ |
-| `UBA` | 德国联邦环境局 UBA | $C_{\text{ppm}}$ | Safe $< 1000$, Conspicuous $\le 2000$, Unacceptable $> 2000$ |
-| `DOSH` | 马来西亚 DOSH ICOP | $C_{\text{ppm}}$ | Acceptable $\le 1000$, Unacceptable $> 1000$ |
+| `HK` | 香港环保署 HK EPD | $C _ {\text{ppm}}$ | Excellent $\le 800$, Good $\le 1000$, Unacceptable $> 1000$ |
+| `UBA` | 德国联邦环境局 UBA | $C _ {\text{ppm}}$ | Safe $< 1000$, Conspicuous $\le 2000$, Unacceptable $> 2000$ |
+| `DOSH` | 马来西亚 DOSH ICOP | $C _ {\text{ppm}}$ | Acceptable $\le 1000$, Unacceptable $> 1000$ |
 | `NBR` | 巴西 ABNT NBR 16401 | $\Delta C$ | Acceptable $\le 700$, Unacceptable $> 700$ |
 
 本案例在 `BF Load Probe Result` 下支路结合 `LB Legend Parameters` 设置固定分段色标，下限 `400 ppm`，上限 `1600 ppm`，分段数 `4`，小数位 `0`，使不同时刻与不同切面共享统一颜色尺度。
@@ -56,7 +56,7 @@ $$C_{\text{ppm}} = \frac{Y_{\text{CO}_2} / M_{\text{CO}_2}}{Y_{\text{CO}_2} / M_
 
 上方泳道构建与 [机械通风混合室瞬态求解](Case-Carbonfly-01a-Mech-Vent-Transient.md) 重合的参考边界框。原生 `Domain Box` 节点 `Ref Room 01a` 接收三组 `0 To 3.0` 区间生成立方体，接入 `BF Room`，`_name_` 设为 `room_01a_ref`，再连入 `BF Visualize by BC` 节点 `Room Preview` 输出定位线框。
 
-下方泳道搭建参数化垂直 `YZ` 切片。左侧滑块 `Slice X (m)` 默认 `1.50`，可调范围 `0.10` 至 `2.90`，两位小数精度，连同两个 `0.0` 面板接入 `Construct Point` 节点 `Slice Origin` 生成原点 $(X_{\text{slice}}, 0, 0)$，驱动 `YZ Plane`。
+下方泳道搭建参数化垂直 `YZ` 切片。左侧滑块 `Slice X (m)` 默认 `1.50`，可调范围 `0.10` 至 `2.90`，两位小数精度，连同两个 `0.0` 面板接入 `Construct Point` 节点 `Slice Origin` 生成原点 $(X _ {\text{slice}}, 0, 0)$，驱动 `YZ Plane`。
 
 原生 `Rectangle` 按 `0 To 3.0` 与 `0 To 3.0` 区间生成整室矩形，经 `Boundary Surfaces` 后由 `Mesh Surface` 以 `U = 30`、`V = 30` 划分为 `900` 个 `0.10 m` 四边形单元。
 

@@ -12,21 +12,21 @@
 
 ### 几何构型与风洞尺寸
 
-本算例包含两栋平行矩形建筑围合而成的三维对称街谷。上游建筑 `bldg_upwind` 占据空间 $x \in [0, 10]\text{ m}$、$y \in [0, 30]\text{ m}$ 与 $z \in [0, 10]\text{ m}$。下游建筑 `bldg_downwind` 占据 $x \in [20, 30]\text{ m}$、$y \in [0, 30]\text{ m}$ 与 $z \in [0, 10]\text{ m}$。
+本算例包含两栋平行矩形建筑围合而成的三维对称街谷。上游建筑 `bldg_upwind` 占据空间 $x \in [0, 10]\text{ m}$、 $y \in [0, 30]\text{ m}$ 与 $z \in [0, 10]\text{ m}$。下游建筑 `bldg_downwind` 占据 $x \in [20, 30]\text{ m}$、 $y \in [0, 30]\text{ m}$ 与 $z \in [0, 10]\text{ m}$。
 
-两栋建筑高度均为 $H = 10.0\text{ m}$，顺风向厚度为 `10.0 m`，展向长度 $L = 30.0\text{ m}$。中间通道净宽 $W = 10.0\text{ m}$，对应高宽比 $H/W = 1.0$ 与长高比 $L/H = 3.0$。依据 Oke（1988）的城市街谷流态划分准则，$H/W \approx 1.0$ 位于尾流干涉流与滑行流的过渡区。来流越过上游屋顶后倾向于在街谷内卷起单一主回流涡，并从 $y = 0\text{ m}$ 与 $y = 30\text{ m}$ 两侧端面吸入角部通风射流。
+两栋建筑高度均为 $H = 10.0\text{ m}$，顺风向厚度为 `10.0 m`，展向长度 $L = 30.0\text{ m}$。中间通道净宽 $W = 10.0\text{ m}$，对应高宽比 $H/W = 1.0$ 与长高比 $L/H = 3.0$。依据 Oke（1988）的城市街谷流态划分准则， $H/W \approx 1.0$ 位于尾流干涉流与滑行流的过渡区。来流越过上游屋顶后倾向于在街谷内卷起单一主回流涡，并从 $y = 0\text{ m}$ 与 $y = 30\text{ m}$ 两侧端面吸入角部通风射流。
 
-街谷底部铺设一块抬升草地垫层 `canyon_grass`，坐标范围为 $x \in [10.5, 19.5]\text{ m}$、$y \in [1.0, 29.0]\text{ m}$ 与 $z \in [0.0, 0.65]\text{ m}$。草地垫层长 `28.0 m`、宽 `9.0 m`、厚 `0.65 m`。将其构造为 `0.65 m` 厚的闭合台基，可在 `4.0 m` 背景网格与 `2` 至 `3` 级局部加密下提供实体厚度，防止过薄面元在贴体捕捉阶段被体网格吞并或产生极端扭曲。
+街谷底部铺设一块抬升草地垫层 `canyon_grass`，坐标范围为 $x \in [10.5, 19.5]\text{ m}$、 $y \in [1.0, 29.0]\text{ m}$ 与 $z \in [0.0, 0.65]\text{ m}$。草地垫层长 `28.0 m`、宽 `9.0 m`、厚 `0.65 m`。将其构造为 `0.65 m` 厚的闭合台基，可在 `4.0 m` 背景网格与 `2` 至 `3` 级局部加密下提供实体厚度，防止过薄面元在贴体捕捉阶段被体网格吞并或产生极端扭曲。
 
-入口边界 `inlet_xmin` 施加正西风对数律大气边界层剖面，气象风向为 `270°`，沿 $+X$ 方向垂直吹向街谷。参考高度 $Z_{\text{ref}} = 10.0\text{ m}$ 处参考风速 $U_{\text{ref}} = 5.0\text{ m/s}$，地表粗糙长度 $z_0 = 0.03\text{ m}$，地面基准高程 $z_{\text{ground}} = 0.0\text{ m}$。来流气温为 $T_{\text{in}} = 303.15\text{ K}$，即 `30.0 °C`，初始水汽比湿为 $w_0 = 0.0085\text{ kg}_v/\text{kg}_a$，对应相对湿度约 `31.6%`。
+入口边界 `inlet_xmin` 施加正西风对数律大气边界层剖面，气象风向为 `270°`，沿 $+X$ 方向垂直吹向街谷。参考高度 $Z _ {\text{ref}} = 10.0\text{ m}$ 处参考风速 $U _ {\text{ref}} = 5.0\text{ m/s}$，地表粗糙长度 $z_0 = 0.03\text{ m}$，地面基准高程 $z _ {\text{ground}} = 0.0\text{ m}$。来流气温为 $T _ {\text{in}} = 303.15\text{ K}$，即 `30.0 °C`，初始水汽比湿为 $w_0 = 0.0085\text{ kg} _ v/\text{kg} _ a$，对应相对湿度约 `31.6%`。
 
 依据 COST 732 准则 Franke 等（2007），建筑群迎风投影宽 `30.0 m`、高 `10.0 m`，迎风投影面积为 `300.0 m²`。若按常规 $5H = 50\text{ m}$ 布置侧向间距，风洞断面为 `130 m` 宽、`60 m` 高，阻塞率达 `3.85%`，超出 `3.0%` 限值。
 
-自动建洞组件据此将两侧及上游净空扩展至 `68.33 m`，下游保留 $15H = 150.0\text{ m}$。最终风洞覆盖 $x \in [-68.33, 180.0]\text{ m}$、$y \in [-68.33, 98.33]\text{ m}$ 与 $z \in [0.0, 60.0]\text{ m}$，长 `248.33 m`、宽 `166.67 m`、高 `60.0 m`，横截面积 `10,000.0 m²`，阻塞率为 `3.00%`。
+自动建洞组件据此将两侧及上游净空扩展至 `68.33 m`，下游保留 $15H = 150.0\text{ m}$。最终风洞覆盖 $x \in [-68.33, 180.0]\text{ m}$、 $y \in [-68.33, 98.33]\text{ m}$ 与 $z \in [0.0, 60.0]\text{ m}$，长 `248.33 m`、宽 `166.67 m`、高 `60.0 m`，横截面积 `10,000.0 m²`，阻塞率为 `3.00%`。
 
 ### 流动与传热传质方程
 
-本地微气候模块 `urbanMicroclimate` 采用 `heRhoThermo` 与 `incompressiblePerfectGas` 热物性组合。湍流模型选用带大气粗糙壁面函数的标准 $k$-$\varepsilon$ 模型。在稳态 SIMPLE 框架下，求解器联立求解质量、动量、显焓 $h$ 与水汽比湿 $w$ 输运方程。
+本地微气候模块 `urbanMicroclimate` 采用 `heRhoThermo` 与 `incompressiblePerfectGas` 热物性组合。湍流模型选用带大气粗糙壁面函数的标准 $k\text{-}\varepsilon$ 模型。在稳态 SIMPLE 框架下，求解器联立求解质量、动量、显焓 $h$ 与水汽比湿 $w$ 输运方程。
 
 $$\nabla \cdot (\rho \mathbf{u}) = 0$$
 
@@ -34,23 +34,23 @@ $$\nabla \cdot (\rho \mathbf{u}\mathbf{u}) = -\nabla p_{\text{rgh}} - (\mathbf{g
 
 $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h) + S_{h,\text{solar}} + S_{h,\text{grass}}, \qquad \nabla \cdot (\rho \mathbf{u} w) = \nabla \cdot \left[\left(\rho D_m + \frac{\rho \nu_t}{\text{Sc}_t}\right)\nabla w\right] + S_{w,\text{grass}}$$
 
-上式中水汽分子扩散系数 $D_m = 2.5 \times 10^{-5}\text{ m}^2/\text{s}$，湍流施密特数 $\text{Sc}_t = 0.7$。
+上式中水汽分子扩散系数 $D_m = 2.5 \times 10^{-5}\text{ m}^2/\text{s}$，湍流施密特数 $\text{Sc} _ t = 0.7$。
 
 ### 辐射负荷与草地蒸腾源项
 
-本算例在 `canyon_grass`、`bldg_upwind` 与 `bldg_downwind` 三个表面补丁施加太阳短波辐射负荷 $I_{\text{solar}} = 600.0\text{ W/m}^2$。`solarLoadMapModel` 在每个补丁邻接的近壁流体单元内注入热功率 $Q_{\text{sol},f} = I_{\text{solar}} A_f$，其中 $A_f$ 为补丁面元面积。
+本算例在 `canyon_grass`、`bldg_upwind` 与 `bldg_downwind` 三个表面补丁施加太阳短波辐射负荷 $I _ {\text{solar}} = 600.0\text{ W/m}^2$。`solarLoadMapModel` 在每个补丁邻接的近壁流体单元内注入热功率 $Q _ {\text{sol},f} = I _ {\text{solar}} A_f$，其中 $A_f$ 为补丁面元面积。
 
-在 `canyon_grass` 补丁上，正值短波负荷 $I_{\text{solar}} > 0$ 会激活 `simpleGrass` 蒸腾模型。模型依据草高 $h_{\text{grass}} = 0.1\text{ m}$ 与近壁局部风速 $|\mathbf{u}_c|$ 计算空气动力学阻力 $r_a$，再结合气孔阻力 $r_s = 200\text{ s/m}$、叶面积指数 $\text{LAI} = 2.0$ 与土壤含水率 $\theta_{\text{soil}} = 0.5$ 求得传质系数 $h_{cm}$。由饱和水汽压 $p_{v,\text{sat}}(T_c)$ 与当地水汽分压 $p_v(w_c)$ 逐面元计算蒸腾水汽源项 $\dot{m}_{v,f}$ 及潜热冷却汇项 $Q_{\text{lat},f}$。
+在 `canyon_grass` 补丁上，正值短波负荷 $I _ {\text{solar}} > 0$ 会激活 `simpleGrass` 蒸腾模型。模型依据草高 $h _ {\text{grass}} = 0.1\text{ m}$ 与近壁局部风速 $|\mathbf{u} _ c|$ 计算空气动力学阻力 $r_a$，再结合气孔阻力 $r_s = 200\text{ s/m}$、叶面积指数 $\text{LAI} = 2.0$ 与土壤含水率 $\theta _ {\text{soil}} = 0.5$ 求得传质系数 $h _ {cm}$。由饱和水汽压 $p _ {v,\text{sat}}(T_c)$ 与当地水汽分压 $p_v(w_c)$ 逐面元计算蒸腾水汽源项 $\dot{m} _ {v,f}$ 及潜热冷却汇项 $Q _ {\text{lat},f}$。
 
-$$r_a = 131.035\sqrt{\frac{\max(h_{\text{grass}},\, 0.01)}{|\mathbf{u}_c|}}, \qquad h_{cm} = \frac{\rho_a R_a}{p R_v (r_a + r_s)}$$
+$$r_a = 131.035\sqrt{\frac{\max(h_{\text{grass}},\thinspace 0.01)}{|\mathbf{u}_c|}}, \qquad h_{cm} = \frac{\rho_a R_a}{p R_v (r_a + r_s)}$$
 
-$$\dot{m}_{v,f} = 0.5\,\theta_{\text{soil}}\,\text{LAI}\,h_{cm}\max\!\left(p_{v,\text{sat}}(T_c) - p_v,\, 0\right) A_f, \qquad Q_{\text{lat},f} = -\lambda \dot{m}_{v,f}$$
+$$\dot{m}_{v,f} = 0.5\thinspace\theta_{\text{soil}}\thinspace\text{LAI}\thinspace h_{cm}\max\left(p_{v,\text{sat}}(T_c) - p_v,\thinspace 0\right) A_f, \qquad Q_{\text{lat},f} = -\lambda \dot{m}_{v,f}$$
 
-式中参考参数取 $p = 101{,}325\text{ Pa}$、$\rho_a = 1.225\text{ kg/m}^3$、干空气气体常数 $R_a = 287.042\text{ J/(kg}\cdot\text{K)}$、水汽气体常数 $R_v = 461.524\text{ J/(kg}\cdot\text{K)}$、汽化潜热 $\lambda = 2.5 \times 10^6\text{ J/kg}$。草地表面同时承受 `600.0 W/m²` 短波加热与蒸腾潜热吸收，其净微气候效应由局地风速、水汽压差与壁面辐射受热共同决定。
+式中参考参数取 $p = 101{,}325\text{ Pa}$、 $\rho_a = 1.225\text{ kg/m}^3$、干空气气体常数 $R_a = 287.042\text{ J/(kg}\cdot\text{K)}$、水汽气体常数 $R_v = 461.524\text{ J/(kg}\cdot\text{K)}$、汽化潜热 $\lambda = 2.5 \times 10^6\text{ J/kg}$。草地表面同时承受 `600.0 W/m²` 短波加热与蒸腾潜热吸收，其净微气候效应由局地风速、水汽压差与壁面辐射受热共同决定。
 
 ### 室外热舒适计算模型
 
-后处理阶段采用 Bröde 等（2012）的六阶多项式模型计算室外空间 UTCI。相对湿度 $\text{RH}$ 由比湿 $w$ 与空气温度 $T_a$ 经 WMO 饱和水汽压公式换算得到。距地 `1.5 m` 行人高度风速 $v_{\text{ped}}$ 按系数 `1.5` 折算为 `10 m` 参考高度风速 $v_{10} = \max(0.5,\, 1.5\,v_{\text{ped}})$。平均辐射温度取夏季晴日强辐射背景值 $\text{MRT} = 45.0\text{ °C}$。
+后处理阶段采用 Bröde 等（2012）的六阶多项式模型计算室外空间 UTCI。相对湿度 $\text{RH}$ 由比湿 $w$ 与空气温度 $T_a$ 经 WMO 饱和水汽压公式换算得到。距地 `1.5 m` 行人高度风速 $v _ {\text{ped}}$ 按系数 `1.5` 折算为 `10 m` 参考高度风速 $v _ {10} = \max(0.5,\thinspace 1.5\thinspace v _ {\text{ped}})$。平均辐射温度取夏季晴日强辐射背景值 $\text{MRT} = 45.0\text{ °C}$。
 
 ## 2. 几何边界与大气边界层设置
 
@@ -78,7 +78,7 @@ $$\dot{m}_{v,f} = 0.5\,\theta_{\text{soil}}\,\text{LAI}\,h_{cm}\max\!\left(p_{v,
 
 ![街谷高宽比草地范围与行人采样网格平面拓扑图](assets/umcf-01-streetcanyon-grass/geom_site_plan.svg)
 
-图中两栋 `10 m` 乘 `30 m` 乘 `10 m` 建筑围合出 $H/W = 1.0$ 对称街谷，居中绿色块体为 `9.0 m` 乘 `28.0 m` 乘 `0.65 m` 草地垫层 `canyon_grass`。贯穿街谷中轴 $y = 15.0\text{ m}$ 的剖切线标示后文网格 `XZ` 截面位置。橙色矩形框标示行人采样平面 `probe_z1.5m`，覆盖 $x \in [-5, 50]\text{ m}$、$y \in [2, 28]\text{ m}$，横向与纵向网格数为 `55` 乘 `26`。
+图中两栋 `10 m` 乘 `30 m` 乘 `10 m` 建筑围合出 $H/W = 1.0$ 对称街谷，居中绿色块体为 `9.0 m` 乘 `28.0 m` 乘 `0.65 m` 草地垫层 `canyon_grass`。贯穿街谷中轴 $y = 15.0\text{ m}$ 的剖切线标示后文网格 `XZ` 截面位置。橙色矩形框标示行人采样平面 `probe_z1.5m`，覆盖 $x \in [-5, 50]\text{ m}$、 $y \in [2, 28]\text{ m}$，横向与纵向网格数为 `55` 乘 `26`。
 
 ## 3. 自动风洞与局部微气候装配
 
@@ -112,7 +112,7 @@ $$\dot{m}_{v,f} = 0.5\,\theta_{\text{soil}}\,\text{LAI}\,h_{cm}\max\!\left(p_{v,
 
 在 `BF UMCF Properties` 上，`_model` 接入基础模型。面板 `Init w [kg/kg]` 与 `Ref T [C]` 分别填入 `0.0085` 和 `30.0`，面板 `End Iter` 将稳态最大迭代步数 `_end_time_` 设为 `60`。
 
-组件返回独立模型副本，自动配置 `urbanMicroclimate` 单区域求解器、标准 $k$-$\varepsilon$ 粗糙壁面湍流模型与 `heRhoThermo` 热物性。稳态欠松弛因子设定为 `p_rgh = 0.3`，`U`、`h`、`w`、`k` 与 `epsilon` 均为 `0.5`。
+组件返回独立模型副本，自动配置 `urbanMicroclimate` 单区域求解器、标准 $k\text{-}\varepsilon$ 粗糙壁面湍流模型与 `heRhoThermo` 热物性。稳态欠松弛因子设定为 `p_rgh = 0.3`，`U`、`h`、`w`、`k` 与 `epsilon` 均为 `0.5`。
 
 ## 4. 模型检核、网格质量与稳态求解
 
@@ -179,7 +179,7 @@ $$\dot{m}_{v,f} = 0.5\,\theta_{\text{soil}}\,\text{LAI}\,h_{cm}\max\!\left(p_{v,
 | $U_x$ | `1.00e+00` | `6.38e-03` | `2.49e-03` |
 | $U_y$ | `1.00e+00` | `2.01e-02` | `9.61e-03` |
 | $U_z$ | `1.00e+00` | `1.02e-01` | `2.96e-02` |
-| $p_{\text{rgh}}$ | `8.48e-01` | `2.45e-01` | `1.18e-02` |
+| $p _ {\text{rgh}}$ | `8.48e-01` | `2.45e-01` | `1.18e-02` |
 | $h$ | `1.00e+00` | `8.55e-03` | `4.31e-03` |
 | $w$ | `1.00e+00` | `1.90e-04` | `1.57e-04` |
 | $k$ | `1.00e+00` | `1.25e-02` | `7.06e-03` |
@@ -225,14 +225,14 @@ $$\dot{m}_{v,f} = 0.5\,\theta_{\text{soil}}\,\text{LAI}\,h_{cm}\max\!\left(p_{v,
 
 | 行人高度物理量 | 最小值 | 平均值 | 最大值 |
 | :--- | :---: | :---: | :---: |
-| 水平风速 $U_{xy}$ | `0.099 m/s` | `0.961 m/s` | `2.537 m/s` |
-| 三维风速大小 $\|\mathbf{U}\|$ | `0.119 m/s` | `1.010 m/s` | `2.765 m/s` |
+| 水平风速 $U _ {xy}$ | `0.099 m/s` | `0.961 m/s` | `2.537 m/s` |
+| 三维风速大小 $\lVert\mathbf{U}\rVert$ | `0.119 m/s` | `1.010 m/s` | `2.765 m/s` |
 | 空气温度 $T$ | `30.52 °C` | `31.54 °C` | `39.39 °C` |
 | 水汽比湿 $w$ | `0.00850 kg/kg` | `0.00854 kg/kg` | `0.00888 kg/kg` |
 | 相对湿度 $\text{RH}$ | `19.88%` | `29.66%` | `31.22%` |
 | 空间 $\text{UTCI}$ | `31.17 °C` | `33.71 °C` | `40.14 °C` |
 
-| 空间分区 | 有效点数 | 平均 $U_{xy}$ | 平均 $u_x$ | 平均 $T$ | 平均 $w$ | 平均 $\text{UTCI}$ |
+| 空间分区 | 有效点数 | 平均 $U _ {xy}$ | 平均 $u_x$ | 平均 $T$ | 平均 $w$ | 平均 $\text{UTCI}$ |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | 迎风前区 | `130` | `0.994 m/s` | `-0.310 m/s` | `31.36 °C` | `0.00850 kg/kg` | `33.35 °C` |
 | 街谷草地区 | `260` | `1.154 m/s` | `-0.510 m/s` | `32.97 °C` | `0.00863 kg/kg` | `34.64 °C` |
@@ -264,7 +264,7 @@ $$\dot{m}_{v,f} = 0.5\,\theta_{\text{soil}}\,\text{LAI}\,h_{cm}\max\!\left(p_{v,
 按 UTCI 热应激十级分类统计，全部 `910` 个有效流体点中有 `32` 点占 `3.5%` 处于 `Moderate Heat Stress`，`860` 点占 `94.5%` 处于 `Strong Heat Stress`，`18` 点占 `2.0%` 处于 `Very Strong Heat Stress`。另有 `520` 个建筑内部占位点标记为 `OutOfDomain`。
 
 > [!NOTE]
-> 本算例的计算参数按交互式稳态设定配置，采用 `CellSize = 4.0 m`、`_cells_between_ = 2` 与 `End Iter = 60` 步。第 `60` 步时 $U_z$ 与 $p_{\text{rgh}}$ 的初始残差仍位于 `1.18e-02` 至 `2.96e-02` 量级。物理模型对三块表面施加均匀 `600.0 W/m²` 短波辐射热源，后处理阶段采用空间均匀的 `MRT = 45.0 °C`，未计入建筑相互遮挡带来的阴影反差以及土壤内部蓄热吸湿响应。相关拓展物理建模可分别参阅 [街谷树冠阻力与蒸散](Case-UMCF-02-StreetCanyon-Vegetation.md)、[室外 UMCF 与 Honeybee Radiance 耦合](Case-Workflow-03-Outdoor-UMCF-HB-Radiance.md) 以及 [街谷土壤 HAM 与草地](Case-UMCF-Tutorial-03-StreetCanyon-CFDHAM-Grass.md)。
+> 本算例的计算参数按交互式稳态设定配置，采用 `CellSize = 4.0 m`、`_cells_between_ = 2` 与 `End Iter = 60` 步。第 `60` 步时 $U_z$ 与 $p _ {\text{rgh}}$ 的初始残差仍位于 `1.18e-02` 至 `2.96e-02` 量级。物理模型对三块表面施加均匀 `600.0 W/m²` 短波辐射热源，后处理阶段采用空间均匀的 `MRT = 45.0 °C`，未计入建筑相互遮挡带来的阴影反差以及土壤内部蓄热吸湿响应。相关拓展物理建模可分别参阅 [街谷树冠阻力与蒸散](Case-UMCF-02-StreetCanyon-Vegetation.md)、[室外 UMCF 与 Honeybee Radiance 耦合](Case-Workflow-03-Outdoor-UMCF-HB-Radiance.md) 以及 [街谷土壤 HAM 与草地](Case-UMCF-Tutorial-03-StreetCanyon-CFDHAM-Grass.md)。
 
 ## 参考文献
 

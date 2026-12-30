@@ -10,15 +10,15 @@ OpenFOAM Foundation v13 的 `foamMultiRun` 多区域框架允许将流体微气�
 
 ### 计算域几何与热湿边界
 
-本算例由上部空气微气候区域 `air` 与下部地下土壤固体区域 `ground_solid` 垂直叠合构成。联合母块覆盖 $x \in [0, 20]\text{ m}$、$y \in [0, 8]\text{ m}$ 与 $z \in [-1, 8]\text{ m}$，流固水平交界面位于 $z = 0.0\text{ m}$。上部空气区占据 $z \in [0, 8]\text{ m}$，流体体积 `1,280.0 m³`。下部土壤区占据 $z \in [-1, 0]\text{ m}$，固体体积 `160.0 m³`。
+本算例由上部空气微气候区域 `air` 与下部地下土壤固体区域 `ground_solid` 垂直叠合构成。联合母块覆盖 $x \in [0, 20]\text{ m}$、 $y \in [0, 8]\text{ m}$ 与 $z \in [-1, 8]\text{ m}$，流固水平交界面位于 $z = 0.0\text{ m}$。上部空气区占据 $z \in [0, 8]\text{ m}$，流体体积 `1,280.0 m³`。下部土壤区占据 $z \in [-1, 0]\text{ m}$，固体体积 `160.0 m³`。
 
-空气区左侧入口 `inlet` 位于 $x = 0\text{ m}$，给定均匀来流速度 $\mathbf{u}_{\text{in}} = (2.50, 0.00, 0.00)\text{ m/s}$、气温 $T_{\text{in}} = 303.15\text{ K}$ 即 `30.0 °C` 与初始比湿 $w_0 = 0.010\text{ kg}_v/\text{kg}_a$。右侧出口 `outlet` 位于 $x = 20\text{ m}$，采用零表压防回流出口，参考回流温度 `30.0 °C`。顶面 `top` 及前后侧面 `front`、`back` 均设为 `symmetryPlane`。
+空气区左侧入口 `inlet` 位于 $x = 0\text{ m}$，给定均匀来流速度 $\mathbf{u} _ {\text{in}} = (2.50, 0.00, 0.00)\text{ m/s}$、气温 $T _ {\text{in}} = 303.15\text{ K}$ 即 `30.0 °C` 与初始比湿 $w_0 = 0.010\text{ kg} _ v/\text{kg} _ a$。右侧出口 `outlet` 位于 $x = 20\text{ m}$，采用零表压防回流出口，参考回流温度 `30.0 °C`。顶面 `top` 及前后侧面 `front`、`back` 均设为 `symmetryPlane`。
 
 土壤区采用预设材料 `soil`，密度 $\rho_s = 1{,}600\text{ kg/m}^3$、定容比热容 $C_v = 1{,}100\text{ J/(kg}\cdot\text{K)}$、各向同性导热系数 $\kappa_s = 1.2\text{ W/(m}\cdot\text{K)}$。区域初温为 `24.0 °C`，含 $z = -1.0\text{ m}$ 底面在内的外边界维持 `20.0 °C` 固定低温热汇。
 
 ### 空气区域微气候控制方程
 
-稳态多区域求解中，上部 `air` 区域运行 `urbanMicroclimate` 模块，采用 `heRhoThermo`、`incompressiblePerfectGas` 与带大气粗糙壁面处理的标准 $k$-$\varepsilon$ 湍流模型。方程组联立求解连续性、动量、显焓 $h$ 与空气水汽比湿 $w$。
+稳态多区域求解中，上部 `air` 区域运行 `urbanMicroclimate` 模块，采用 `heRhoThermo`、`incompressiblePerfectGas` 与带大气粗糙壁面处理的标准 $k\text{-}\varepsilon$ 湍流模型。方程组联立求解连续性、动量、显焓 $h$ 与空气水汽比湿 $w$。
 
 $$\nabla \cdot (\rho \mathbf{u}) = 0$$
 
@@ -26,9 +26,9 @@ $$\nabla \cdot (\rho \mathbf{u}\mathbf{u}) = -\nabla p_{\text{rgh}} - (\mathbf{g
 
 $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h) + S_{\text{solar}} + S_{\text{lat}}, \qquad \nabla \cdot (\rho \mathbf{u} w) = \nabla \cdot (D_{\text{eff}} \nabla w) + S_w$$
 
-贴近交界面 `air_to_ground_solid` 的第一层空气单元承受太阳短波加热与草地蒸腾冷却。`solarLoadModel` 将辐照度 $I_{\text{solar}} = 500.0\text{ W/m}^2$ 按面元面积 $A_i$ 折算为体积热源 $P_{\text{solar}, i} = I_{\text{solar}} A_i$，`160 m²` 地表总短波功率为 `80,000 W`。`simpleGrass` 设定草高 $h_g = 0.1\text{ m}$、叶面积指数 $\text{LAI} = 2.0$、土壤含水率 $\theta_s = 0.5$ 与气孔阻力 $r_s = 200\text{ s/m}$，空气动力学阻力为 $r_a = 131.035\sqrt{h_g / |\mathbf{u}_c|}$，汽化潜热 $\lambda = 2.5 \times 10^6\text{ J/kg}$。
+贴近交界面 `air_to_ground_solid` 的第一层空气单元承受太阳短波加热与草地蒸腾冷却。`solarLoadModel` 将辐照度 $I _ {\text{solar}} = 500.0\text{ W/m}^2$ 按面元面积 $A_i$ 折算为体积热源 $P _ {\text{solar}, i} = I _ {\text{solar}} A_i$，`160 m²` 地表总短波功率为 `80,000 W`。`simpleGrass` 设定草高 $h_g = 0.1\text{ m}$、叶面积指数 $\text{LAI} = 2.0$、土壤含水率 $\theta_s = 0.5$ 与气孔阻力 $r_s = 200\text{ s/m}$，空气动力学阻力为 $r_a = 131.035\sqrt{h_g / |\mathbf{u} _ c|}$，汽化潜热 $\lambda = 2.5 \times 10^6\text{ J/kg}$。
 
-$$h_{cm} = \frac{\rho_a R_a}{p R_v (r_a + r_s)}, \qquad \dot{m}_{v,i} = 0.5\,\theta_s\,\text{LAI}\,h_{cm}\max\big(p_{v,\text{sat}}(T_c) - p_v,\, 0\big)\,A_i, \qquad Q_{\text{lat}, i} = -\lambda \dot{m}_{v,i}$$
+$$h_{cm} = \frac{\rho_a R_a}{p R_v (r_a + r_s)}, \qquad \dot{m}_{v,i} = 0.5\thinspace\theta_s\thinspace\text{LAI}\thinspace h_{cm}\max\big(p_{v,\text{sat}}(T_c) - p_v,\thinspace 0\big)\thinspace A_i, \qquad Q_{\text{lat}, i} = -\lambda \dot{m}_{v,i}$$
 
 ### 固体导热与交界面连续条件
 
@@ -36,11 +36,11 @@ $$h_{cm} = \frac{\rho_a R_a}{p R_v (r_a + r_s)}, \qquad \dot{m}_{v,i} = 0.5\,\th
 
 $$\nabla \cdot (\kappa_s \nabla T_s) = 0$$
 
-在共形配对壁面 `air_to_ground_solid` 与 `ground_solid_to_air` 上，$z = 0\text{ m}$ 处的 `coupledTemperature` 边界条件强制维持两侧温度与法向热流连续。
+在共形配对壁面 `air_to_ground_solid` 与 `ground_solid_to_air` 上， $z = 0\text{ m}$ 处的 `coupledTemperature` 边界条件强制维持两侧温度与法向热流连续。
 
 $$T_{\text{air}}\big|_{z = 0^+} = T_{\text{solid}}\big|_{z = 0^-}, \qquad -\kappa_{\text{eff,air}} \frac{\partial T_{\text{air}}}{\partial z}\Big|_{z = 0^+} = -\kappa_s \frac{\partial T_{\text{solid}}}{\partial z}\Big|_{z = 0^-}$$
 
-离散格式中，界面温度按流体侧热导权重 $K_{\text{air}}$ 与固体侧权重 $K_{\text{solid}}$ 调和加权求得。后处理阶段在距地表 `1.5 m` 处依据 Bröde 等（2012）六阶多项式模型计算室外空间 UTCI。风速按系数 `1.5` 折算至 `10 m` 高度，相对湿度由比湿换算，平均辐射温度取 $\text{MRT} = 42.0\text{ °C}$。
+离散格式中，界面温度按流体侧热导权重 $K _ {\text{air}}$ 与固体侧权重 $K _ {\text{solid}}$ 调和加权求得。后处理阶段在距地表 `1.5 m` 处依据 Bröde 等（2012）六阶多项式模型计算室外空间 UTCI。风速按系数 `1.5` 折算至 `10 m` 高度，相对湿度由比湿换算，平均辐射温度取 $\text{MRT} = 42.0\text{ °C}$。
 
 ## 2. 流体边界与土壤固体区构建
 
@@ -78,7 +78,7 @@ $$T_{\text{air}}\big|_{z = 0^+} = T_{\text{solid}}\big|_{z = 0^-}, \qquad -\kapp
 
 ![联合母块背景网格配置与基础模型装配 Grasshopper 局部画布](assets/umcf-04-multiregion-cht/gh_snippet_02_blockmesh_and_model.png)
 
-左侧 `BF BlockMesh Settings` 接收最小角点 `_min_pt = (0, 0, -1)` 与最大角点 `_max_pt = (20, 8, 8)`，各向同性步长 `_cell_size_ = 1.0 m`。网格沿三轴划分为 `20` 乘 `8` 乘 `9` 共 `1,440` 个立方六面体。其中 $z \in [-1, 0]\text{ m}$ 含 `1` 层土壤单元共 `160` 个，$z \in [0, 8]\text{ m}$ 含 `8` 层空气单元共 `1,280` 个，两者在 $z = 0\text{ m}$ 共享重合节点与面片。
+左侧 `BF BlockMesh Settings` 接收最小角点 `_min_pt = (0, 0, -1)` 与最大角点 `_max_pt = (20, 8, 8)`，各向同性步长 `_cell_size_ = 1.0 m`。网格沿三轴划分为 `20` 乘 `8` 乘 `9` 共 `1,440` 个立方六面体。其中 $z \in [-1, 0]\text{ m}$ 含 `1` 层土壤单元共 `160` 个， $z \in [0, 8]\text{ m}$ 含 `8` 层空气单元共 `1,280` 个，两者在 $z = 0\text{ m}$ 共享重合节点与面片。
 
 右侧 `BF Model` 接收第一组五张空气外边界 `faces_` 与上述 `block_mesh` 配置，设定 `_study_type_ = umcf` 与 `_name_ = umcf_04_cht`，输出基础 CFD 模型。
 
@@ -160,7 +160,7 @@ $$T_{\text{air}}\big|_{z = 0^+} = T_{\text{solid}}\big|_{z = 0^-}, \qquad -\kapp
 | $U_x$ | `air` | `1.00e+00` | `1.65e-01` | `1.50e-01` |
 | $U_y$ | `air` | `1.00e+00` | `2.56e-01` | `1.25e-01` |
 | $U_z$ | `air` | `1.00e+00` | `3.07e-01` | `3.44e-01` |
-| $p_{\text{rgh}}$ | `air` | `8.08e-01` | `2.91e-01` | `5.13e-01` |
+| $p _ {\text{rgh}}$ | `air` | `8.08e-01` | `2.91e-01` | `5.13e-01` |
 | $h$ | `air` | `1.00e+00` | `3.62e-02` | `1.72e-02` |
 | $w$ | `air` | `1.00e+00` | `3.24e-02` | `1.73e-02` |
 | $k$ | `air` | `1.00e+00` | `1.15e-01` | `4.95e-02` |
@@ -205,7 +205,7 @@ $$T_{\text{air}}\big|_{z = 0^+} = T_{\text{solid}}\big|_{z = 0^-}, \qquad -\kapp
 
 调和权重因子 `valueFraction` 均值分别为空气侧 `0.3422` 与土壤侧 `0.6578`，两者互补之和为 `1.0000`，对应近壁空气湍流有效热导率约为土壤导热系数的 `1.92` 倍。
 
-| 流向位置 $x$ | 土壤中心 $T_s$ | 界面 $T_{\text{solid}}$ | 界面 $T_{\text{air}}$ | 空气 $z = 0.5\text{ m}$ 气温 | 土壤导热 $q_s$ |
+| 流向位置 $x$ | 土壤中心 $T_s$ | 界面 $T _ {\text{solid}}$ | 界面 $T _ {\text{air}}$ | 空气 $z = 0.5\text{ m}$ 气温 | 土壤导热 $q_s$ |
 | :---: | :---: | :---: | :---: | :---: | :---: |
 | `0.5 m` | `22.73 °C` | `27.63 °C` | `27.63 °C` | `30.13 °C` | `11.77 W/m²` |
 | `2.5 m` | `24.09 °C` | `28.27 °C` | `28.27 °C` | `30.38 °C` | `10.02 W/m²` |
@@ -241,13 +241,13 @@ $$T_{\text{air}}\big|_{z = 0^+} = T_{\text{solid}}\big|_{z = 0^-}, \qquad -\kapp
 
 | 行人高度物理量 | 最小值 | 平均值 | 最大值 |
 | :--- | :---: | :---: | :---: |
-| 风速大小 $\|\mathbf{U}\|$ | `2.188 m/s` | `2.408 m/s` | `2.520 m/s` |
+| 风速大小 $\lVert\mathbf{U}\rVert$ | `2.188 m/s` | `2.408 m/s` | `2.520 m/s` |
 | 空气温度 $T$ | `30.043 °C` | `30.387 °C` | `30.705 °C` |
 | 水汽比湿 $w$ | `0.010005 kg/kg` | `0.010049 kg/kg` | `0.010088 kg/kg` |
 | 相对湿度 $\text{RH}$ | `36.57%` | `37.10%` | `37.68%` |
 | 空间 $\text{UTCI}$ | `30.11 °C` | `30.56 °C` | `31.11 °C` |
 
-| 沿程区段 | 点数 | 平均 $\|\mathbf{U}\|$ | 平均 $T$ | 平均 $w$ | 平均 $\text{RH}$ | 平均 $\text{UTCI}$ |
+| 沿程区段 | 点数 | 平均 $\lVert\mathbf{U}\rVert$ | 平均 $T$ | 平均 $w$ | 平均 $\text{RH}$ | 平均 $\text{UTCI}$ |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | 上游区 | `100` | `2.512 m/s` | `30.097 °C` | `0.010012 kg/kg` | `37.59%` | `30.15 °C` |
 | 中游区 | `120` | `2.460 m/s` | `30.403 °C` | `0.010051 kg/kg` | `37.08%` | `30.50 °C` |

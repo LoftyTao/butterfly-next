@@ -14,23 +14,23 @@
 
 计算域为单室房间，尺寸为 $4.0\text{ m} \times 4.0\text{ m} \times 3.0\text{ m}$，包络毛容积为 $48.0000\text{ m}^3$。
 
-南墙 $y = 0\text{ m}$ 贴近地板处设有门底泄压缝 `door_bottom_gap`，宽 $1.20\text{ m}$、高 $0.15\text{ m}$，占据 $x \in [0.1, 1.3]\text{ m}$ 与 $z \in [0.0, 0.15]\text{ m}$。该缝隙面积为 $0.180\text{ m}^2$，作为零表压参考锚点，满足 $p_{\text{rgh}} = 0\text{ Pa}$。
+南墙 $y = 0\text{ m}$ 贴近地板处设有门底泄压缝 `door_bottom_gap`，宽 $1.20\text{ m}$、高 $0.15\text{ m}$，占据 $x \in [0.1, 1.3]\text{ m}$ 与 $z \in [0.0, 0.15]\text{ m}$。该缝隙面积为 $0.180\text{ m}^2$，作为零表压参考锚点，满足 $p _ {\text{rgh}} = 0\text{ Pa}$。
 
-房间南侧偏东放置落地式分体空调室内柜机 `ac`，空间范围为 $x \in [2.5, 3.1]\text{ m}$、$y \in [0.2, 0.5]\text{ m}$、$z \in [0.0, 2.0]\text{ m}$。柜机距南墙预留 $0.20\text{ m}$ 背面间隙，扣除固体体积 $0.3600\text{ m}^3$。
+房间南侧偏东放置落地式分体空调室内柜机 `ac`，空间范围为 $x \in [2.5, 3.1]\text{ m}$、 $y \in [0.2, 0.5]\text{ m}$、 $z \in [0.0, 2.0]\text{ m}$。柜机距南墙预留 $0.20\text{ m}$ 背面间隙，扣除固体体积 $0.3600\text{ m}^3$。
 
 柜机前表面位于 $y = 0.5\text{ m}$，上下对称开设两处面积均为 $0.240\text{ m}^2$ 的矩形风口，即 $0.48\text{ m} \times 0.50\text{ m}$。
 
 上部送风口 `ac_supply` 位于 $x \in [2.56, 3.04]\text{ m}$ 与 $z \in [1.4, 1.9]\text{ m}$，沿 $+Y$ 方向以 $0.80\text{ m/s}$ 送出冷射流。下部回风口 `ac_return` 位于 $x \in [2.56, 3.04]\text{ m}$ 与 $z \in [0.1, 0.6]\text{ m}$，沿 $-Y$ 方向以 $-0.80\text{ m/s}$ 抽取室内空气。
 
-分体柜机名义循环风量为 $\dot{V}_{\text{AC}} = 0.192\text{ m}^3/\text{s}$，折合 $691.2\text{ m}^3/\text{h}$。等效内循环次数为 $14.53\text{ h}^{-1}$，循环周转时间常数 $\tau_{\text{recirc}} = 247.7\text{ s}$。
+分体柜机名义循环风量为 $\dot{V} _ {\text{AC}} = 0.192\text{ m}^3/\text{s}$，折合 $691.2\text{ m}^3/\text{h}$。等效内循环次数为 $14.53\text{ h}^{-1}$，循环周转时间常数 $\tau _ {\text{recirc}} = 247.7\text{ s}$。
 
 空调柜机正前方放置一名坐姿简化人体 LOD0 Manikin，方位角 $180^\circ$，朝向 $-Y$ 方向。脚部基准点为 $(2.80, 3.10, 0.20)\text{ m}$，肩宽 $0.40\text{ m}$、胸厚 $0.20\text{ m}$、坐姿总高 $1.055\text{ m}$，占据 $z \in [0.20, 1.255]\text{ m}$。
 
-人体扣除固体体积 $0.0844\text{ m}^3$，体表恒温 $34.4\ ^\circ\text{C}$。综合扣除柜机与人体后，室内净空气域体积为 $V_{\text{fluid}} = 47.5556\text{ m}^3$，即 $48.0000 - 0.3600 - 0.0844\text{ m}^3$。
+人体扣除固体体积 $0.0844\text{ m}^3$，体表恒温 $34.4\ ^\circ\text{C}$。综合扣除柜机与人体后，室内净空气域体积为 $V _ {\text{fluid}} = 47.5556\text{ m}^3$，即 $48.0000 - 0.3600 - 0.0844\text{ m}^3$。
 
 人体嘴部中心距头顶 $0.17\text{ m}$，位于 $(2.80, 3.00, 1.085)\text{ m}$。嘴部与分体柜机中轴 $X = 2.80\text{ m}$ 共面，水平正对距离 $2.50\text{ m}$。
 
-参照 Persily 与 De Jonge (2017)，分钟通气量取 $\dot{V}_E = 7.2\text{ L/min}$，即 $1.2 \times 10^{-4}\text{ m}^3/\text{s}$。呼气温度为 $36.9\ ^\circ\text{C}$，呼出二氧化碳浓度为 $46{,}667\text{ ppm}$，呼吸频率为 $12.0\text{ bpm}$，即 $0.20\text{ Hz}$，单周期 $5.0\text{ s}$。
+参照 Persily 与 De Jonge (2017)，分钟通气量取 $\dot{V} _ E = 7.2\text{ L/min}$，即 $1.2 \times 10^{-4}\text{ m}^3/\text{s}$。呼气温度为 $36.9\ ^\circ\text{C}$，呼出二氧化碳浓度为 $46{,}667\text{ ppm}$，呼吸频率为 $12.0\text{ bpm}$，即 $0.20\text{ Hz}$，单周期 $5.0\text{ s}$。
 
 六面围护壁面与空调柜机外壳均设为 $22.0\ ^\circ\text{C}$ 恒温无滑移壁面，表面发射率为 $0.98$。初始时刻全室空气静止，初始气温 $T_0 = 28.0\ ^\circ\text{C}$，对应 $301.15\text{ K}$，初始二氧化碳浓度为 $800\text{ ppm}$。
 
@@ -38,7 +38,7 @@
 
 底层采用 OpenFOAM Foundation v13 可压缩多组分浮力求解器 `multicomponentFluid`，在 PIMPLE 框架下联立求解干空气与二氧化碳二元理想气体混合物。
 
-干空气摩尔质量为 $28.9647\text{ g/mol}$，二氧化碳为 $44.01\text{ g/mol}$。求解变量包含质量、动量、显焓、组分质量分数 $Y_{\text{CO}_2}$ 与 P1 辐射强度 $G$，湍流封闭选用 RNG $k\text{-}\varepsilon$ 模型，取 $Pr_t = 0.85$ 与 $Sc_t = 0.7$。
+干空气摩尔质量为 $28.9647\text{ g/mol}$，二氧化碳为 $44.01\text{ g/mol}$。求解变量包含质量、动量、显焓、组分质量分数 $Y _ {\text{CO} _ 2}$ 与 P1 辐射强度 $G$，湍流封闭选用 RNG $k\text{-}\varepsilon$ 模型，取 $Pr_t = 0.85$ 与 $Sc_t = 0.7$。
 
 $$\frac{\partial \rho}{\partial t} + \nabla \cdot (\rho \mathbf{u}) = 0$$
 
@@ -46,28 +46,28 @@ $$\frac{\partial (\rho \mathbf{u})}{\partial t} + \nabla \cdot (\rho \mathbf{u}\
 
 $$\frac{\partial (\rho Y_{\text{CO}_2})}{\partial t} + \nabla \cdot (\rho \mathbf{u} Y_{\text{CO}_2}) = \nabla \cdot \left[\left(\rho D_{\text{CO}_2} + \frac{\mu_t}{\text{Sc}_t}\right)\nabla Y_{\text{CO}_2}\right]$$
 
-按二元气体摩尔质量关系换算，初始背景 $800\text{ ppm}$ 对应 $Y_{\text{CO}_2,0} = 1.21504 \times 10^{-3}$，呼气 $46{,}667\text{ ppm}$ 对应 $Y_{\text{CO}_2,\text{exh}} = 6.92294 \times 10^{-2}$。
+按二元气体摩尔质量关系换算，初始背景 $800\text{ ppm}$ 对应 $Y _ {\text{CO} _ 2,0} = 1.21504 \times 10^{-3}$，呼气 $46{,}667\text{ ppm}$ 对应 $Y _ {\text{CO} _ 2,\text{exh}} = 6.92294 \times 10^{-2}$。
 
 分体空调内循环耦合体现在 `ac_supply` 与 `ac_return` 配对边界上。对于温度，`ac_supply` 相对初始室温施加制冷温降 $-10.0\text{ K}$，维持恒定送风温度 $18.0\ ^\circ\text{C}$，即 $291.15\text{ K}$。
 
 对于 `CO2` 与 `air` 组分场，`ac_supply` 采用 OpenFOAM v13 原生零编译 `outletMappedUniformInlet` 边界。每个时间步将配对回风口 `ac_return` 上的质量通量加权平均组分质量分数均匀映射至送风口，以数值方式保障回流气体组分守恒。
 
-$$Y_{\text{CO}_2,\text{sup}}(t) = \frac{\sum_{f \in \Gamma_{\text{ret}}} \phi_f \, Y_{\text{CO}_2,f}(t)}{\sum_{f \in \Gamma_{\text{ret}}} \phi_f}$$
+$$Y_{\text{CO}_2,\text{sup}}(t) = \frac{\sum_{f \in \Gamma_{\text{ret}}} \phi_f \thinspace Y_{\text{CO}_2,f}(t)}{\sum_{f \in \Gamma_{\text{ret}}} \phi_f}$$
 
-人体嘴部 `occupant_1_mouth` 使用 OpenFOAM v13 原生 `flowRateInletVelocity` 与正弦波形函数。振幅取 $\dot{V}_{\text{peak}} = \pi \dot{V}_E = 3.770 \times 10^{-4}\text{ m}^3/\text{s}$，前半周期呼气相时间平均流量等于分钟通气量 $\dot{V}_E$。后半周期吸气相由 `inletOutlet` 自动切换为零梯度抽吸室内空气。
+人体嘴部 `occupant_1_mouth` 使用 OpenFOAM v13 原生 `flowRateInletVelocity` 与正弦波形函数。振幅取 $\dot{V} _ {\text{peak}} = \pi \dot{V} _ E = 3.770 \times 10^{-4}\text{ m}^3/\text{s}$，前半周期呼气相时间平均流量等于分钟通气量 $\dot{V} _ E$。后半周期吸气相由 `inletOutlet` 自动切换为零梯度抽吸室内空气。
 
 $$\dot{V}_{\text{mouth}}(t) = \pi \dot{V}_E \sin(2\pi f t) = 3.770 \times 10^{-4} \sin(0.4\pi t)\ \text{m}^3/\text{s}$$
 
 ### 零新风箱式累积基准
 
-在无新风补给的理想密闭充分混合箱式模型下，分体空调内循环不改变房间二氧化碳总量。室内浓度仅受人员净呼出源项 $\dot{V}_E (C_{\text{exh}} - C(t))$ 驱动。
+在无新风补给的理想密闭充分混合箱式模型下，分体空调内循环不改变房间二氧化碳总量。室内浓度仅受人员净呼出源项 $\dot{V} _ E (C _ {\text{exh}} - C(t))$ 驱动。
 
 $$\frac{\mathrm{d}C}{\mathrm{d}t} = \frac{\dot{V}_E \left(C_{\text{exh}} - C(t)\right)}{V_{\text{fluid}}}, \qquad \left.\frac{\mathrm{d}C}{\mathrm{d}t}\right|_{C_0 = 800\text{ ppm}} = \frac{1.2 \times 10^{-4} \times (46{,}667 - 800)}{47.5556} = 0.1157\text{ ppm/s}$$
 
-据此推算，理想零新风密闭房间在 $30\text{ s}$、$60\text{ s}$、$120\text{ s}$ 与 $180\text{ s}$ 处的理论二氧化碳浓度分别为 $803.5\text{ ppm}$、$806.9\text{ ppm}$、$813.9\text{ ppm}$ 与 $820.8\text{ ppm}$，三分钟累计净增 $+20.8\text{ ppm}$。
+据此推算，理想零新风密闭房间在 $30\text{ s}$、 $60\text{ s}$、 $120\text{ s}$ 与 $180\text{ s}$ 处的理论二氧化碳浓度分别为 $803.5\text{ ppm}$、 $806.9\text{ ppm}$、 $813.9\text{ ppm}$ 与 $820.8\text{ ppm}$，三分钟累计净增 $+20.8\text{ ppm}$。
 
 > [!NOTE]
-> 在可压缩理想气体模型下，全室空气在三分钟内由 $28.0\ ^\circ\text{C}$ 冷却至约 $21.8\ ^\circ\text{C}$，引发约 $2\%$ 以上的气体密度收缩。零表压门底缝 `door_bottom_gap` 会自动发生微量质量交换以维持静压平衡。
+> 在可压缩理想气体模型下，全室空气在三分钟内由 $28.0\ ^\circ\text{C}$ 冷却至约 $21.8\ ^\circ\text{C}$，引发约 $2$% 以上的气体密度收缩。零表压门底缝 `door_bottom_gap` 会自动发生微量质量交换以维持静压平衡。
 
 ## 2. Grasshopper 建模与边界配置
 
@@ -212,7 +212,7 @@ $$\frac{\mathrm{d}C}{\mathrm{d}t} = \frac{\dot{V}_E \left(C_{\text{exh}} - C(t)\
 
 后期 `120` 至 `180 s` 密度蓄积速率降至 `+0.00162 kg/s`，低于送回风质量差 `+0.00283 kg/s`。门底缝反转为向外泄压，末帧为 `+0.001182 kg/s`，占循环质量流量的 `0.515%`。
 
-对末周期 `[175.00, 179.96] s` 进行全域可压缩质量守恒核算，房间内质量蓄积速率 $V_{\text{fluid}}\,\Delta\bar{\rho}/\Delta t = +0.001662\text{ kg/s}$。四处开放边界净流入质量流量均值为 `+0.001663 kg/s`，包含嘴部 `+2.23e-05 kg/s` 的瞬时脉动，闭合误差低于 `0.001%`。
+对末周期 `[175.00, 179.96] s` 进行全域可压缩质量守恒核算，房间内质量蓄积速率 $V _ {\text{fluid}}\thinspace\Delta\bar{\rho}/\Delta t = +0.001662\text{ kg/s}$。四处开放边界净流入质量流量均值为 `+0.001663 kg/s`，包含嘴部 `+2.23e-05 kg/s` 的瞬时脉动，闭合误差低于 `0.001%`。
 
 ### 全室降温与无新风二氧化碳累积对照
 

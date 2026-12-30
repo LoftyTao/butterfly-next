@@ -8,19 +8,19 @@
 
 ### 办公间几何、通风口与人员呼吸源
 
-算例研究一座净尺寸为 $4.0 \times 4.0 \times 3.0\text{ m}$ 的南向单区办公间，空间范围覆盖 $x \in [0.0, 4.0]\text{ m}$、$y \in [0.0, 4.0]\text{ m}$ 与 $z \in [0.0, 3.0]\text{ m}$，建筑空腔容积为 $48.0\text{ m}^3$。南向围护墙 $y = 0.0\text{ m}$ 上开设一扇宽 $2.8\text{ m}$、高 $1.5\text{ m}$ 的固定采光外窗 `south_window`，覆盖 $x \in [0.6, 3.4]\text{ m}$、$z \in [0.9, 2.4]\text{ m}$，窗面积为 $4.2\text{ m}^2$，南向窗墙比为 `35%`。
+算例研究一座净尺寸为 $4.0 \times 4.0 \times 3.0\text{ m}$ 的南向单区办公间，空间范围覆盖 $x \in [0.0, 4.0]\text{ m}$、 $y \in [0.0, 4.0]\text{ m}$ 与 $z \in [0.0, 3.0]\text{ m}$，建筑空腔容积为 $48.0\text{ m}^3$。南向围护墙 $y = 0.0\text{ m}$ 上开设一扇宽 $2.8\text{ m}$、高 $1.5\text{ m}$ 的固定采光外窗 `south_window`，覆盖 $x \in [0.6, 3.4]\text{ m}$、 $z \in [0.9, 2.4]\text{ m}$，窗面积为 $4.2\text{ m}^2$，南向窗墙比为 `35%`。
 
-机械通风采用符合常规办公吊顶尺度的局部散流器与回风口，从顶棚 $z = 3.0\text{ m}$ 平面挖除两处边长 `0.4 m` 的正方形开孔，面积均为 $0.16\text{ m}^2$。冷风送风口 `hvac_supply` 布置于靠近南窗区域的 $x \in [1.8, 2.2]\text{ m}$、$y \in [0.6, 1.0]\text{ m}$，以垂直向下风速 $U_z = -0.35\text{ m/s}$ 送入温度 $19.0\,^\circ\text{C}$、二氧化碳浓度 `400 ppm` 的空调新风，送风体积流量为 $Q_{\text{sup}} = 0.16 \times 0.35 = 0.056\text{ m}^3/\text{s}$ 即 `56.0 L/s`，对应房间换气次数 `4.2 ACH`。回风口 `hvac_return` 位于北侧 $x \in [1.8, 2.2]\text{ m}$、$y \in [3.0, 3.4]\text{ m}$，施加零参考表压与防回流出口边界 `PressureOutletBC`。
+机械通风采用符合常规办公吊顶尺度的局部散流器与回风口，从顶棚 $z = 3.0\text{ m}$ 平面挖除两处边长 `0.4 m` 的正方形开孔，面积均为 $0.16\text{ m}^2$。冷风送风口 `hvac_supply` 布置于靠近南窗区域的 $x \in [1.8, 2.2]\text{ m}$、 $y \in [0.6, 1.0]\text{ m}$，以垂直向下风速 $U_z = -0.35\text{ m/s}$ 送入温度 $19.0\thinspace^\circ\text{C}$、二氧化碳浓度 `400 ppm` 的空调新风，送风体积流量为 $Q _ {\text{sup}} = 0.16 \times 0.35 = 0.056\text{ m}^3/\text{s}$ 即 `56.0 L/s`，对应房间换气次数 `4.2 ACH`。回风口 `hvac_return` 位于北侧 $x \in [1.8, 2.2]\text{ m}$、 $y \in [3.0, 3.4]\text{ m}$，施加零参考表压与防回流出口边界 `PressureOutletBC`。
 
-室内人员热源与二氧化碳源由 `BF Carbonfly Manikin` 生成的坐姿 LOD0 水密人体 `occupant_1` 承担，脚底中心位于 $(2.0, 2.0, 0.0)\text{ m}$ 并面向南侧外窗即 `-Y` 方向。人体肩宽 `0.40 m`、坐姿总高 `1.35 m`、体重 `70.0 kg`，Du Bois 体表面积为 `1.5312 m²`，躯干九个外表面维持 `34.0 °C` 恒温壁面边界以激发自然对流热羽流。口鼻局部补丁 `occupant_1_mouth` 中心位于呼吸高度 $z = 1.18\text{ m}$，肺通气量取轻度办公活动水平 $\dot{V}_E = 7.2\text{ L/min}$，在保持呼气体积流量守恒的前提下按 `mouth_scale = 8.0` 放大口部几何截面积至 $A_m = 9.6 \times 10^{-4}\text{ m}^2$ 以保证贴体网格完整分辨，对应质量守恒呼气速度由下式决定，呼气温度取 `36.0 °C`，呼出二氧化碳浓度取 `38,000 ppm`。
+室内人员热源与二氧化碳源由 `BF Carbonfly Manikin` 生成的坐姿 LOD0 水密人体 `occupant_1` 承担，脚底中心位于 $(2.0, 2.0, 0.0)\text{ m}$ 并面向南侧外窗即 `-Y` 方向。人体肩宽 `0.40 m`、坐姿总高 `1.35 m`、体重 `70.0 kg`，Du Bois 体表面积为 `1.5312 m²`，躯干九个外表面维持 `34.0 °C` 恒温壁面边界以激发自然对流热羽流。口鼻局部补丁 `occupant_1_mouth` 中心位于呼吸高度 $z = 1.18\text{ m}$，肺通气量取轻度办公活动水平 $\dot{V} _ E = 7.2\text{ L/min}$，在保持呼气体积流量守恒的前提下按 `mouth_scale = 8.0` 放大口部几何截面积至 $A_m = 9.6 \times 10^{-4}\text{ m}^2$ 以保证贴体网格完整分辨，对应质量守恒呼气速度由下式决定，呼气温度取 `36.0 °C`，呼出二氧化碳浓度取 `38,000 ppm`。
 
-$$U_m = \frac{\dot{V}_E}{60000\,A_m} = \frac{7.2}{60000 \times 9.6 \times 10^{-4}} = 0.125\text{ m/s}$$
+$$U_m = \frac{\dot{V}_E}{60000\thinspace A_m} = \frac{7.2}{60000 \times 9.6 \times 10^{-4}} = 0.125\text{ m/s}$$
 
 ### 围护热耦合与多组分浮力辐射控制方程
 
 上游 Honeybee Energy 按北京 TMYx 气象文件与 ASHRAE `2019::MediumOffice::ClosedOffice` 办公作息，在 IdealAir 空调维持室内空气 `24.0 °C` 制冷设定点的条件下，模拟 7 月 15 日至 7 月 21 日夏季设计周，并提取 7 月 21 日 15 时即 `HOY = 4839` 的逐面内表面温度写入 CFD 壁面边界。
 
-流体求解采用 OpenFOAM Foundation v13 原生多组分可压缩浮力求解器 `foamRun -solver multicomponentFluid`，联立求解空气与二氧化碳两组分质量分数 $Y_{\text{CO}_2}$、动量、显焓 $h$、`RNGkEpsilon` 湍流模型以及 P1 热辐射输运方程。其中 $\rho$ 为由理想气体状态方程决定的混合气体密度，$\mathbf{g}$ 为重力加速度，$G$ 为入射辐射通量，$a$ 为吸收系数。
+流体求解采用 OpenFOAM Foundation v13 原生多组分可压缩浮力求解器 `foamRun -solver multicomponentFluid`，联立求解空气与二氧化碳两组分质量分数 $Y _ {\text{CO} _ 2}$、动量、显焓 $h$、`RNGkEpsilon` 湍流模型以及 P1 热辐射输运方程。其中 $\rho$ 为由理想气体状态方程决定的混合气体密度， $\mathbf{g}$ 为重力加速度， $G$ 为入射辐射通量， $a$ 为吸收系数。
 
 $$\nabla \cdot (\rho \mathbf{u}) = 0, \qquad \nabla \cdot (\rho \mathbf{u}\mathbf{u}) = -\nabla p_{\text{rgh}} - (\mathbf{g} \cdot \mathbf{x})\nabla \rho + \nabla \cdot \boldsymbol{\tau}_{\text{eff}}$$
 
@@ -30,9 +30,9 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 ### 空气品质与 Gagge 双节点热舒适评价
 
-后处理通过 `BF Carbonfly IAQ Comfort` 将多组分质量分数 $Y_{\text{CO}_2}$ 按空气与二氧化碳摩尔质量比换算为体积分数浓度 $\text{ppm}_v$，并依据 EN 16798-1 标准以室内外浓度差 $\Delta C = C - C_{\text{out}}$ 划分四级室内空气品质，室外基准浓度取 $C_{\text{out}} = 400\text{ ppm}$。$\Delta C \le 550\text{ ppm}$ 对应 `Category I`，$550 < \Delta C \le 800\text{ ppm}$ 对应 `Category II`，$800 < \Delta C \le 1350\text{ ppm}$ 对应 `Category III`，$\Delta C > 1350\text{ ppm}$ 对应 `Category IV`。
+后处理通过 `BF Carbonfly IAQ Comfort` 将多组分质量分数 $Y _ {\text{CO} _ 2}$ 按空气与二氧化碳摩尔质量比换算为体积分数浓度 $\text{ppm} _ v$，并依据 EN 16798-1 标准以室内外浓度差 $\Delta C = C - C _ {\text{out}}$ 划分四级室内空气品质，室外基准浓度取 $C _ {\text{out}} = 400\text{ ppm}$。 $\Delta C \le 550\text{ ppm}$ 对应 `Category I`， $550 < \Delta C \le 800\text{ ppm}$ 对应 `Category II`， $800 < \Delta C \le 1350\text{ ppm}$ 对应 `Category III`， $\Delta C > 1350\text{ ppm}$ 对应 `Category IV`。
 
-热舒适方面，组件同步执行 Gagge 双节点人体热调节模型，在静坐代谢率 `1.2 met`、夏季办公服装热阻 `0.5 clo` 与相对湿度 `50%` 条件下，结合 CFD 逐点风速与气温求解核心体温 $T_{\text{core}}$、皮肤温度 $T_{\text{skin}}$、标准有效温度 $\text{SET}$ 与 Gagge 预测平均投票数 $\text{PMV}_{\text{Gagge}}$。其他室内多组分与瞬态呼吸案例参见 [机械通风与 LOD0 人体稳态求解](Case-Carbonfly-02b-Mech-Vent-Human-Steady.md) 与 [12 bpm 正弦周期动态呼吸](Case-Carbonfly-05-Dynamic-Respiration.md)。
+热舒适方面，组件同步执行 Gagge 双节点人体热调节模型，在静坐代谢率 `1.2 met`、夏季办公服装热阻 `0.5 clo` 与相对湿度 `50%` 条件下，结合 CFD 逐点风速与气温求解核心体温 $T _ {\text{core}}$、皮肤温度 $T _ {\text{skin}}$、标准有效温度 $\text{SET}$ 与 Gagge 预测平均投票数 $\text{PMV} _ {\text{Gagge}}$。其他室内多组分与瞬态呼吸案例参见 [机械通风与 LOD0 人体稳态求解](Case-Carbonfly-02b-Mech-Vent-Human-Steady.md) 与 [12 bpm 正弦周期动态呼吸](Case-Carbonfly-05-Dynamic-Respiration.md)。
 
 ## 2. Honeybee Energy 建筑热模型与能耗模拟
 
@@ -42,7 +42,7 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 画布左上角由原生 `Domain Box` 生成覆盖 $[0, 4] \times [0, 4] \times [0, 3]\text{ m}$ 的闭合房间体块 `Office Box`，连入 `HB Room from Solid` 的 `_geo` 端口。面板 `office_room` 接入 `_name_`，面板 `2019::MediumOffice::ClosedOffice` 接入 `_program_` 赋予典型独立办公室人员、照明、设备内热源及空调温控设定，开关 `Conditioned = True` 接入 `conditioned_` 启用理想空调系统。
 
-下方南向采光窗由原生 `XZ Plane`、`Rectangle` 与 `Boundary Surfaces` 在 $y = 0.0\text{ m}$ 平面构建 $x \in [0.6, 3.4]\text{ m}$、$z \in [0.9, 2.4]\text{ m}$ 的矩形窗面，连入 `HB Aperture` 的 `_geo` 端口，命名 `south_window` 并将 `operable_` 设为 `False` 表示空调季闭窗运行。随后 `HB Add Subface` 将窗体嵌入南墙并送入 `HB Model` 封装为 `office_hb_energy`。
+下方南向采光窗由原生 `XZ Plane`、`Rectangle` 与 `Boundary Surfaces` 在 $y = 0.0\text{ m}$ 平面构建 $x \in [0.6, 3.4]\text{ m}$、 $z \in [0.9, 2.4]\text{ m}$ 的矩形窗面，连入 `HB Aperture` 的 `_geo` 端口，命名 `south_window` 并将 `operable_` 设为 `False` 表示空调季闭窗运行。随后 `HB Add Subface` 将窗体嵌入南墙并送入 `HB Model` 封装为 `office_hb_energy`。
 
 中下方三条输出开关 `Zone Energy`、`Comfort Out` 与 `Surface Temp` 全部置为 `True` 接入 `HB Simulation Output`，确保 EnergyPlus 在结果数据库中完整写出 `Surface Inside Face Temperature` 与 `Zone Mean Air Temperature`。`LB Analysis Period` 设定 7 月 15 日至 7 月 21 日夏季设计周并与 `sim_output` 一同汇入 `HB Simulation Parameter`。右侧 `HB Model to OSM` 接收 `HB Model`、北京 TMYx 气象文件路径 `Beijing EPW` 与模拟参数 `sim_par`，将 `Write OSM` 与 `Run EnergyPlus` 切换为 `True` 后即可在约 `0.6 s` 内完成 EnergyPlus 计算并从 `sql` 端口输出 `eplusout.sql`。
 
@@ -142,9 +142,9 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 | $U_x$ | `6.29e-02` | `1.94e-02` | `7.85e-03` | `3.57e-03` |
 | $U_y$ | `6.26e-02` | `1.79e-02` | `7.54e-03` | `3.14e-03` |
 | $U_z$ | `1.35e-01` | `1.66e-02` | `7.43e-03` | `4.87e-03` |
-| $p_{\text{rgh}}$ | `3.96e-01` | `7.17e-02` | `3.74e-02` | `1.37e-02` |
+| $p _ {\text{rgh}}$ | `3.96e-01` | `7.17e-02` | `3.74e-02` | `1.37e-02` |
 | $h$ | `4.32e-02` | `1.53e-02` | `1.08e-02` | `6.78e-03` |
-| $Y_{\text{CO}_2}$ | `7.16e-02` | `1.47e-02` | `1.20e-03` | `1.45e-03` |
+| $Y _ {\text{CO} _ 2}$ | `7.16e-02` | `1.47e-02` | `1.20e-03` | `1.45e-03` |
 | $G$ | `6.94e-03` | `6.82e-04` | `8.47e-04` | `1.17e-03` |
 | $k$ | `5.99e-02` | `2.22e-02` | `1.26e-02` | `8.14e-03` |
 | $\varepsilon$ | `5.96e-02` | `1.27e-02` | `5.42e-03` | `3.23e-03` |
@@ -159,14 +159,14 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 | 采样切片与物理量 | 最小值 | 平均值 | 95 分位或最大值 |
 | :--- | :---: | :---: | :---: |
-| 中心竖向剖面风速 $\|\mathbf{U}\|$ | `0.0064 m/s` | `0.1490 m/s` | `0.4420 m/s` |
+| 中心竖向剖面风速 $\lVert\mathbf{U}\rVert$ | `0.0064 m/s` | `0.1490 m/s` | `0.4420 m/s` |
 | 中心竖向剖面气温 $T_a$ | `19.05 °C` | `25.93 °C` | `32.88 °C` |
 | 中心竖向剖面二氧化碳 $C$ | `399.7 ppm` | `416.8 ppm` | `457.1 / 2718.8 ppm` |
-| 呼吸带水平面风速 $\|\mathbf{U}\|$ | `0.0014 m/s` | `0.1053 m/s` | `0.2763 m/s` |
+| 呼吸带水平面风速 $\lVert\mathbf{U}\rVert$ | `0.0014 m/s` | `0.1053 m/s` | `0.2763 m/s` |
 | 呼吸带水平面气温 $T_a$ | `24.72 °C` | `26.00 °C` | `26.80 °C` |
 | 呼吸带水平面二氧化碳 $C$ | `399.6 ppm` | `407.3 ppm` | `425.7 / 812.9 ppm` |
 | 呼吸带 Gagge 标准有效温度 $\text{SET}$ | `23.41 °C` | `25.27 °C` | `26.07 °C` |
-| 呼吸带 Gagge $\text{PMV}_{\text{Gagge}}$ | `+0.10` | `+0.54` | `+0.74` |
+| 呼吸带 Gagge $\text{PMV} _ {\text{Gagge}}$ | `+0.10` | `+0.54` | `+0.74` |
 
 ### 竖向中心剖面流场、热分层与二氧化碳呼气羽流
 

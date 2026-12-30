@@ -25,15 +25,15 @@ $$\nabla \cdot \mathbf{u} = 0$$
 
 $$(\mathbf{u} \cdot \nabla)\mathbf{u} = -\nabla p + \nu \nabla^2 \mathbf{u}$$
 
-入口截面 $x = 0$ 施加充分发展平行板层流抛物线速度剖面，截面平均流速 $\bar{U} = 0.2\text{ m/s}$，中线峰值流速 $U_{\max} = 1.5\bar{U} = 0.3\text{ m/s}$，竖向速度与法向压力梯度均为零。
+入口截面 $x = 0$ 施加充分发展平行板层流抛物线速度剖面，截面平均流速 $\bar{U} = 0.2\text{ m/s}$，中线峰值流速 $U _ {\max} = 1.5\bar{U} = 0.3\text{ m/s}$，竖向速度与法向压力梯度均为零。
 
-$$u_x(0, y) = \bar{U}\left(\frac{6}{H}y - \frac{6}{H^2}y^2\right) = 2.92682926829\, y - 7.13860797145\, y^2, \quad u_y = 0, \quad \frac{\partial p}{\partial n} = 0$$
+$$u_x(0, y) = \bar{U}\left(\frac{6}{H}y - \frac{6}{H^2}y^2\right) = 2.92682926829\thinspace y - 7.13860797145\thinspace y^2, \quad u_y = 0, \quad \frac{\partial p}{\partial n} = 0$$
 
 出口截面 $x = 2.2\text{ m}$ 给定参考静压 $p = 0$，上下槽道壁与方柱四面施加无滑移条件 $\mathbf{u} = \mathbf{0}$。以方柱边长 $D$ 和入口平均流速 $\bar{U}$ 定义的雷诺数为 20。
 
 $$Re = \frac{\bar{U}D}{\nu} = \frac{0.2 \times 0.1}{0.001} = 20$$
 
-对于阻塞比 $\beta = D/H \approx 0.244$ 的槽道方柱绕流，周期脱涡临界雷诺数高于 50，因此 $Re = 20$ 位于稳态附着双涡区。作用在方柱表面 `body` 上的阻力 $F_D$ 与 $+Y$ 方向升力 $F_L$ 依据迎风投影面积 $A_{\text{ref}} = D d_z = 0.001\text{ m}^2$ 与平均流速 $\bar{U} = 0.2\text{ m/s}$ 归一化如下。
+对于阻塞比 $\beta = D/H \approx 0.244$ 的槽道方柱绕流，周期脱涡临界雷诺数高于 50，因此 $Re = 20$ 位于稳态附着双涡区。作用在方柱表面 `body` 上的阻力 $F_D$ 与 $+Y$ 方向升力 $F_L$ 依据迎风投影面积 $A _ {\text{ref}} = D d_z = 0.001\text{ m}^2$ 与平均流速 $\bar{U} = 0.2\text{ m/s}$ 归一化如下。
 
 $$C_D = \frac{2F_D}{\rho \bar{U}^2 A_{\text{ref}}}, \qquad C_L = \frac{2F_L}{\rho \bar{U}^2 A_{\text{ref}}}$$
 
@@ -133,9 +133,9 @@ ParaView 无头渲染 `Surface With Edges` 平行投影视图如下，四块梯�
 
 ### 收敛历程与圆柱绕流对比
 
-`Run CFD` 切为 `True` 后，残差从第 5 步的 $U_x = 7.30 \times 10^{-2}$、$U_y = 1.67 \times 10^{-1}$ 与 $p = 7.12 \times 10^{-1}$ 单调下降。
+`Run CFD` 切为 `True` 后，残差从第 5 步的 $U_x = 7.30 \times 10^{-2}$、 $U_y = 1.67 \times 10^{-1}$ 与 $p = 7.12 \times 10^{-1}$ 单调下降。
 
-至第 553 步残差收敛于 $U_x = 4.76 \times 10^{-8}$、$U_y = 9.91 \times 10^{-8}$ 与 $p = 5.31 \times 10^{-8}$ 并停止。末段连续五步阻力与升力系数已稳定至小数点后六位。
+至第 553 步残差收敛于 $U_x = 4.76 \times 10^{-8}$、 $U_y = 9.91 \times 10^{-8}$ 与 $p = 5.31 \times 10^{-8}$ 并停止。末段连续五步阻力与升力系数已稳定至小数点后六位。
 
 右侧 `BF Read Forces` 输出稳态阻力系数 $C_D = 7.335029$ 与升力系数 $C_L = 0.099561$。下表将关键流动指标与同通道、同雷诺数 $Re = 20$、同网格规模的 [稳态圆柱绕流](Case-Benchmark-01-Cylinder-Steady.md) 并列对比。
 

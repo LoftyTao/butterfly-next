@@ -14,15 +14,15 @@
 
 计算域为长 $L_x = 3.5\text{ m}$、宽 $L_y = 3.5\text{ m}$、高 $L_z = 3.0\text{ m}$ 的室内房间，几何包络容积 $36.75\text{ m}^3$。天花板 $z = 3.0\text{ m}$ 对称开设两处 $0.70\text{ m} \times 0.70\text{ m}$ 的方形风口，单口面积 $0.49\text{ m}^2$。
 
-送风口位于 $x \in [1.75, 2.45]\text{ m}$、$y \in [0.35, 1.05]\text{ m}$，以竖直向下速度 $(0, 0, -0.2)\text{ m/s}$ 送入 $20.0\ ^\circ\text{C}$、$400\text{ ppm}$ 新风。回风口位于 $x \in [1.75, 2.45]\text{ m}$、$y \in [2.10, 2.80]\text{ m}$，施加零表压出口条件 $p_{\text{rgh}} = 0\text{ Pa}$。六面围护壁面设为 $22.0\ ^\circ\text{C}$ 恒温无滑移壁面，热辐射表面发射率为 $0.98$。
+送风口位于 $x \in [1.75, 2.45]\text{ m}$、 $y \in [0.35, 1.05]\text{ m}$，以竖直向下速度 $(0, 0, -0.2)\text{ m/s}$ 送入 $20.0\ ^\circ\text{C}$、 $400\text{ ppm}$ 新风。回风口位于 $x \in [1.75, 2.45]\text{ m}$、 $y \in [2.10, 2.80]\text{ m}$，施加零表压出口条件 $p _ {\text{rgh}} = 0\text{ Pa}$。六面围护壁面设为 $22.0\ ^\circ\text{C}$ 恒温无滑移壁面，热辐射表面发射率为 $0.98$。
 
 房间偏北侧放置一名面向南侧 $-Y$ 方向的坐姿简化人体 LOD0 Manikin。脚部基准点位于 $(2.0, 2.2, 0.2)\text{ m}$，肩宽 $W = 0.34\text{ m}$，胸厚 $D = 0.5W = 0.17\text{ m}$，总高 $H = 1.08\text{ m}$，占据高度区间 $z \in [0.20, 1.28]\text{ m}$，体表恒温 $34.7\ ^\circ\text{C}$。人体扣除体积为 $0.0624\text{ m}^3$，室内净流体体积为 $V = 36.6876\text{ m}^3$。
 
-嘴部中心距头顶 $0.17\text{ m}$，世界坐标 $(2.0, 2.115, 1.11)\text{ m}$。呼吸分钟通气量为 $\dot{V}_E = 7.2\text{ L/min} = 1.2 \times 10^{-4}\text{ m}^3/\text{s}$，呼出气体温度 $36.0\ ^\circ\text{C}$，二氧化碳浓度 $46{,}000\text{ ppm}$。初始时刻全室静止，空气初始温度 $26.85\ ^\circ\text{C}$，即 $300.0\text{ K}$，初始二氧化碳浓度为 $1{,}000\text{ ppm}$。
+嘴部中心距头顶 $0.17\text{ m}$，世界坐标 $(2.0, 2.115, 1.11)\text{ m}$。呼吸分钟通气量为 $\dot{V} _ E = 7.2\text{ L/min} = 1.2 \times 10^{-4}\text{ m}^3/\text{s}$，呼出气体温度 $36.0\ ^\circ\text{C}$，二氧化碳浓度 $46{,}000\text{ ppm}$。初始时刻全室静止，空气初始温度 $26.85\ ^\circ\text{C}$，即 $300.0\text{ K}$，初始二氧化碳浓度为 $1{,}000\text{ ppm}$。
 
 ### 1.2 多组分控制方程与单区箱式基准
 
-OpenFOAM v13 `multicomponentFluid` 求解器将空气建模为干空气与二氧化碳的理想气体二元混合物，摩尔质量分别为 $M_{\text{air}} = 28.9647\text{ g/mol}$ 与 $M_{\text{CO2}} = 44.01\text{ g/mol}$。求解器联立 RNG $k\text{-}\varepsilon$ 湍流模型与 P1 辐射模型求解质量、动量、显焓、组分质量分数 $Y_{\text{CO2}}$ 及入射辐射强度 $G$ 的耦合瞬态方程。
+OpenFOAM v13 `multicomponentFluid` 求解器将空气建模为干空气与二氧化碳的理想气体二元混合物，摩尔质量分别为 $M _ {\text{air}} = 28.9647\text{ g/mol}$ 与 $M _ {\text{CO2}} = 44.01\text{ g/mol}$。求解器联立 RNG $k\text{-}\varepsilon$ 湍流模型与 P1 辐射模型求解质量、动量、显焓、组分质量分数 $Y _ {\text{CO2}}$ 及入射辐射强度 $G$ 的耦合瞬态方程。
 
 $$\frac{\partial \rho}{\partial t} + \nabla \cdot (\rho \mathbf{u}) = 0$$
 
@@ -30,11 +30,11 @@ $$\frac{\partial (\rho \mathbf{u})}{\partial t} + \nabla \cdot (\rho \mathbf{u}\
 
 $$\frac{\partial (\rho Y_{\text{CO2}})}{\partial t} + \nabla \cdot (\rho \mathbf{u} Y_{\text{CO2}}) = \nabla \cdot \left[\left(\rho D_{\text{CO2}} + \frac{\mu_t}{\text{Sc}_t}\right)\nabla Y_{\text{CO2}}\right]$$
 
-式中湍流施密特数 $\text{Sc}_t = 0.7$，湍流普朗特数 $\text{Pr}_t = 0.85$，重力加速度 $\mathbf{g} = (0, 0, -9.81)\text{ m/s}^2$。体积分数 $x_{\text{CO2}}$ 换算至质量分数 $Y_{\text{CO2}}$ 遵循摩尔质量加权关系。送风 $400\text{ ppm}$ 对应 $Y_{\text{CO2}} = 6.077 \times 10^{-4}$，室内初始 $1{,}000\text{ ppm}$ 对应 $1.5186 \times 10^{-3}$，人体呼气 $46{,}000\text{ ppm}$ 对应 $6.8263 \times 10^{-2}$。
+式中湍流施密特数 $\text{Sc} _ t = 0.7$，湍流普朗特数 $\text{Pr} _ t = 0.85$，重力加速度 $\mathbf{g} = (0, 0, -9.81)\text{ m/s}^2$。体积分数 $x _ {\text{CO2}}$ 换算至质量分数 $Y _ {\text{CO2}}$ 遵循摩尔质量加权关系。送风 $400\text{ ppm}$ 对应 $Y _ {\text{CO2}} = 6.077 \times 10^{-4}$，室内初始 $1{,}000\text{ ppm}$ 对应 $1.5186 \times 10^{-3}$，人体呼气 $46{,}000\text{ ppm}$ 对应 $6.8263 \times 10^{-2}$。
 
 $$Y_{\text{CO2}} = \frac{x_{\text{CO2}} M_{\text{CO2}}}{x_{\text{CO2}} M_{\text{CO2}} + (1 - x_{\text{CO2}}) M_{\text{air}}}$$
 
-单区充分混合箱式模型用于提供全局稀释基准。送风体积流量为 $\dot{V}_{\text{sup}} = 0.49 \times 0.2 = 0.098\text{ m}^3/\text{s}$，换气次数 $\text{ACH} = 3600\dot{V}_{\text{sup}}/V \approx 9.60\text{ h}^{-1}$，名义时间常数 $\tau = V / \dot{V}_{\text{sup}} \approx 375.0\text{ s}$。将呼吸视为净排放率 $\dot{V}_{\text{CO2}} = \dot{V}_E x_{\text{exh}}$ 的持续源项，稳态平衡浓度 $C_\infty$ 与瞬态稀释曲线 $C(t)$ 如下。
+单区充分混合箱式模型用于提供全局稀释基准。送风体积流量为 $\dot{V} _ {\text{sup}} = 0.49 \times 0.2 = 0.098\text{ m}^3/\text{s}$，换气次数 $\text{ACH} = 3600\dot{V} _ {\text{sup}}/V \approx 9.60\text{ h}^{-1}$，名义时间常数 $\tau = V / \dot{V} _ {\text{sup}} \approx 375.0\text{ s}$。将呼吸视为净排放率 $\dot{V} _ {\text{CO2}} = \dot{V} _ E x _ {\text{exh}}$ 的持续源项，稳态平衡浓度 $C _ \infty$ 与瞬态稀释曲线 $C(t)$ 如下。
 
 $$C_\infty = C_{\text{sup}} + \frac{\dot{V}_{\text{CO2}}}{\dot{V}_{\text{sup}}} = 400 + \frac{1.2 \times 10^{-4} \times 46{,}000}{0.098} \approx 456.33\text{ ppm}$$
 
@@ -68,7 +68,7 @@ $$C(t) = C_\infty + (C_0 - C_\infty)\exp\left(-\frac{t}{\tau}\right)$$
 
 `_angle_` 设为 `180.0`，使面部朝向由默认 $+Y$ 转向 $-Y$。热学与呼吸输入包括 `_body_temp_c_ = 34.7`、`_exhale_temp_c_ = 36.0`、`_exhale_co2_ = 46000`、`_breath_rate_ = 7.2` 与 `_weight_kg_ = 60.0`。
 
-重体力活动基准口腔面积仅 $2.5 \times 10^{-4}\text{ m}^2$，在室内粗网格下易被切割吞并。画布将 `_activity_` 设为 `heavy`，`_mouth_scale_` 设为 `10.0`。组件保持呼气体积流量 $\dot{V}_E = 7.2\text{ L/min}$ 守恒，按宽高比 $1.5$ 将嘴部放大至 $0.0025\text{ m}^2$，宽 $0.0612\text{ m}$、高 $0.0408\text{ m}$，自动换算平均呼气风速 $U_{\text{mouth}} = \dot{V}_E / A_{\text{mouth}} = 0.048\text{ m/s}$。Du Bois 体表面积经验式与几何躯干表面积对照如下。
+重体力活动基准口腔面积仅 $2.5 \times 10^{-4}\text{ m}^2$，在室内粗网格下易被切割吞并。画布将 `_activity_` 设为 `heavy`，`_mouth_scale_` 设为 `10.0`。组件保持呼气体积流量 $\dot{V} _ E = 7.2\text{ L/min}$ 守恒，按宽高比 $1.5$ 将嘴部放大至 $0.0025\text{ m}^2$，宽 $0.0612\text{ m}$、高 $0.0408\text{ m}$，自动换算平均呼气风速 $U _ {\text{mouth}} = \dot{V} _ E / A _ {\text{mouth}} = 0.048\text{ m/s}$。Du Bois 体表面积经验式与几何躯干表面积对照如下。
 
 $$\text{BSA} = 0.007184 \times H_{\text{cm}}^{0.725} \times W_{\text{kg}}^{0.425} = 0.007184 \times 108^{0.725} \times 60^{0.425} = 1.2199\text{ m}^2$$
 
@@ -84,7 +84,7 @@ $$\text{BSA} = 0.007184 \times H_{\text{cm}}^{0.725} \times W_{\text{kg}}^{0.425
 | 呼气 CO₂ 质量分数 | `0.068263` |
 
 > [!NOTE]
-> 画布上接入 `_transient_` 端口的 `Sinusoidal Breath` 开关默认为 `False`，但 `BF Carbonfly Manikin` 同时写入了默认呼吸频率元数据 `15.0 bpm`，即 $f = 0.25\text{ Hz}$、周期 $4.0\text{ s}$。下游启用 `transient` 瞬态模式时，写出器自动为 `occupant_1_mouth` 生成 OpenFOAM v13 `flowRateInletVelocity` 正弦入口，瞬时流量振幅为 $\pi \dot{V}_E = 3.770 \times 10^{-4}\text{ m}^3/\text{s}$。在 $2.0\text{ s}$ 呼气半周期积分并除以 $4.0\text{ s}$ 后，时间平均流量仍等于 $7.2\text{ L/min}$。在 $2.0\text{ s}$ 吸气半周期内，`CO2` 与 `T` 的 `inletOutlet` 自动切为零梯度吸入周围空气。显式周期呼吸配置参见 [正弦周期动态呼吸](Case-Carbonfly-05-Dynamic-Respiration.md)。
+> 画布上接入 `_transient_` 端口的 `Sinusoidal Breath` 开关默认为 `False`，但 `BF Carbonfly Manikin` 同时写入了默认呼吸频率元数据 `15.0 bpm`，即 $f = 0.25\text{ Hz}$、周期 $4.0\text{ s}$。下游启用 `transient` 瞬态模式时，写出器自动为 `occupant_1_mouth` 生成 OpenFOAM v13 `flowRateInletVelocity` 正弦入口，瞬时流量振幅为 $\pi \dot{V} _ E = 3.770 \times 10^{-4}\text{ m}^3/\text{s}$。在 $2.0\text{ s}$ 呼气半周期积分并除以 $4.0\text{ s}$ 后，时间平均流量仍等于 $7.2\text{ L/min}$。在 $2.0\text{ s}$ 吸气半周期内，`CO2` 与 `T` 的 `inletOutlet` 自动切为零梯度吸入周围空气。显式周期呼吸配置参见 [正弦周期动态呼吸](Case-Carbonfly-05-Dynamic-Respiration.md)。
 
 组件右侧 `faces` 端口输出 10 个补丁，与 `wall faces`、`inlet face` 及 `outlet face` 经 `Merge` 汇总为 `All Faces`，共计 18 个独立边界面。
 
@@ -162,7 +162,7 @@ ParaView 无头渲染的 `Surface With Edges` 平行投影模式切取过人体�
 
 ### 4.2 全室稀释演化与单区箱式对照
 
-下表对比 `0` 至 `300 s` 期间单区箱式解析解 $C_\infty = 456.33\text{ ppm}$、$\tau = 375.0\text{ s}$ 与三维瞬态全室体积均值及中轴切片统计值。
+下表对比 `0` 至 `300 s` 期间单区箱式解析解 $C _ \infty = 456.33\text{ ppm}$、 $\tau = 375.0\text{ s}$ 与三维瞬态全室体积均值及中轴切片统计值。
 
 | 时刻 / s | 单区箱式 CO₂ / ppm | 全室体平均 CO₂ / ppm | 切片平均 CO₂ / ppm | 切片峰值 CO₂ / ppm | 全室体平均气温 / °C |
 | :---: | :---: | :---: | :---: | :---: | :---: |

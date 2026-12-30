@@ -12,47 +12,47 @@
 
 ### 1.1 几何尺度与多区域配置
 
-本案例构建沿南北方向延伸 `50.0 m` 的街谷。西楼 `bldg_west` 占据 $x \in [50.0, 60.0]\text{ m}$、$y \in [100.0, 150.0]\text{ m}$、$z \in [0.0, 10.0]\text{ m}$。东楼 `bldg_east` 占据 $x \in [70.0, 80.0]\text{ m}$、$y \in [100.0, 150.0]\text{ m}$、$z \in [0.0, 10.0]\text{ m}$。
+本案例构建沿南北方向延伸 `50.0 m` 的街谷。西楼 `bldg_west` 占据 $x \in [50.0, 60.0]\text{ m}$、 $y \in [100.0, 150.0]\text{ m}$、 $z \in [0.0, 10.0]\text{ m}$。东楼 `bldg_east` 占据 $x \in [70.0, 80.0]\text{ m}$、 $y \in [100.0, 150.0]\text{ m}$、 $z \in [0.0, 10.0]\text{ m}$。
 
-两楼高度 $H = 10.0\text{ m}$，街谷净宽 $W = 10.0\text{ m}$，高宽比 $H/W = 1.0$。空气域 `air` 覆盖 $x \in [0.0, 230.0]\text{ m}$、$y \in [0.0, 250.0]\text{ m}$、$z \in [0.0, 60.0]\text{ m}$，采用 28 块共形结构化六面体网格。
+两楼高度 $H = 10.0\text{ m}$，街谷净宽 $W = 10.0\text{ m}$，高宽比 $H/W = 1.0$。空气域 `air` 覆盖 $x \in [0.0, 230.0]\text{ m}$、 $y \in [0.0, 250.0]\text{ m}$、 $z \in [0.0, 60.0]\text{ m}$，采用 28 块共形结构化六面体网格。
 
 街谷核心区挂载三个多孔固体域与一个树冠域。背风墙 `leeward` 位于 $x \in [59.91, 60.0]\text{ m}$，迎风墙 `windward` 位于 $x \in [70.0, 70.09]\text{ m}$。
 
-两墙均为 `0.09 m` 厚 `10` 层 `Hamstad5Brick`，$\rho = 1{,}600\text{ kg/m}^3$、$c_p = 1{,}000\text{ J/(kg}\cdot\text{K)}$、$\lambda_1 = 0.682\text{ W/(m}\cdot\text{K)}$。外表面反照率 `0.4`、发射率 `0.9`，内表面经 $h_{\text{in}} = 0.405\text{ W/(m}^2\cdot\text{K)}$ 连至 $T_{\text{in}} = 20.0\text{ °C}$ 室内空气，合 `293.15 K`。
+两墙均为 `0.09 m` 厚 `10` 层 `Hamstad5Brick`， $\rho = 1{,}600\text{ kg/m}^3$、 $c_p = 1{,}000\text{ J/(kg}\cdot\text{K)}$、 $\lambda_1 = 0.682\text{ W/(m}\cdot\text{K)}$。外表面反照率 `0.4`、发射率 `0.9`，内表面经 $h _ {\text{in}} = 0.405\text{ W/(m}^2\cdot\text{K)}$ 连至 $T _ {\text{in}} = 20.0\text{ °C}$ 室内空气，合 `293.15 K`。
 
-路面固体域 `street` 占据 $x \in [60.0, 70.0]\text{ m}$、$y \in [100.0, 150.0]\text{ m}$、$z \in [-2.0, 0.0]\text{ m}$。
+路面固体域 `street` 占据 $x \in [60.0, 70.0]\text{ m}$、 $y \in [100.0, 150.0]\text{ m}$、 $z \in [-2.0, 0.0]\text{ m}$。
 
-表层为 `0.10 m` 厚 `10` 层 `Hamstad5Brick` 砖层，下卧 `1.90 m` 厚 `12` 层 `Soil` 土壤层，$\rho = 1{,}150\text{ kg/m}^3$、$c_p = 650\text{ J/(kg}\cdot\text{K)}$、$\lambda_1 = 1.5\text{ W/(m}\cdot\text{K)}$。底面与侧面绝热隔湿。
+表层为 `0.10 m` 厚 `10` 层 `Hamstad5Brick` 砖层，下卧 `1.90 m` 厚 `12` 层 `Soil` 土壤层， $\rho = 1{,}150\text{ kg/m}^3$、 $c_p = 650\text{ J/(kg}\cdot\text{K)}$、 $\lambda_1 = 1.5\text{ W/(m}\cdot\text{K)}$。底面与侧面绝热隔湿。
 
-架空树冠体积 `Tree Canopy` 位于 $x \in [64.0, 66.0]\text{ m}$、$y \in [120.0, 130.0]\text{ m}$、$z \in [4.0, 8.0]\text{ m}$。冠宽 `2.0 m`、长 `10.0 m`、冠厚 `4.0 m`，冠下留出 `4.0 m` 行人净空。体积叶面积密度 $\text{LAD} = 1.0\text{ m}^2/\text{m}^3$，短波消光系数 $k_c = 0.5$。
+架空树冠体积 `Tree Canopy` 位于 $x \in [64.0, 66.0]\text{ m}$、 $y \in [120.0, 130.0]\text{ m}$、 $z \in [4.0, 8.0]\text{ m}$。冠宽 `2.0 m`、长 `10.0 m`、冠厚 `4.0 m`，冠下留出 `4.0 m` 行人净空。体积叶面积密度 $\text{LAD} = 1.0\text{ m}^2/\text{m}^3$，短波消光系数 $k_c = 0.5$。
 
 ### 1.2 边界条件与多孔树冠控制方程
 
-入口 `inlet` 位于 $x = 0\text{ m}$，施加 `270°` 中性边界层对数剖面。$Z_{\text{ref}} = 10.0\text{ m}$ 处风速 $U_{\text{ref}} = 5.0\text{ m/s}$，粗糙长度 $z_0 = 0.03\text{ m}$。
+入口 `inlet` 位于 $x = 0\text{ m}$，施加 `270°` 中性边界层对数剖面。 $Z _ {\text{ref}} = 10.0\text{ m}$ 处风速 $U _ {\text{ref}} = 5.0\text{ m/s}$，粗糙长度 $z_0 = 0.03\text{ m}$。
 
-逐时气温、比湿、直射辐射 $I_{\text{DN}}$、散射辐射 $I_{\text{dif}}$ 与太阳矢量由苏黎世夏季 24 小时气象序列驱动。
+逐时气温、比湿、直射辐射 $I _ {\text{DN}}$、散射辐射 $I _ {\text{dif}}$ 与太阳矢量由苏黎世夏季 24 小时气象序列驱动。
 
-求解器 `bfUrbanHAM` 在每个小时步内分区迭代求解可压缩浮力流动、标准 $k$-$\varepsilon$ 湍流、`heRhoThermo` 热物性、多孔树冠叶温与蒸腾、视角因子长短波辐射及多孔固体瞬态热湿迁移（Kubilay 等，2018）。空气域 `air` 的控制方程包含树冠多孔体积源项。
+求解器 `bfUrbanHAM` 在每个小时步内分区迭代求解可压缩浮力流动、标准 $k\text{-}\varepsilon$ 湍流、`heRhoThermo` 热物性、多孔树冠叶温与蒸腾、视角因子长短波辐射及多孔固体瞬态热湿迁移（Kubilay 等，2018）。空气域 `air` 的控制方程包含树冠多孔体积源项。
 
 $$\nabla \cdot (\rho \mathbf{u}) = 0$$
 
-$$\nabla \cdot (\rho \mathbf{u}\mathbf{u}) = -\nabla p_{\text{rgh}} - (\mathbf{g} \cdot \mathbf{x})\nabla \rho + \nabla \cdot \left[\mu_{\text{eff}}\left(\nabla \mathbf{u} + (\nabla \mathbf{u})^T - \frac{2}{3}(\nabla \cdot \mathbf{u})\mathbf{I}\right)\right] - C_d\,\text{LAD}\,\rho|\mathbf{u}|\mathbf{u}$$
+$$\nabla \cdot (\rho \mathbf{u}\mathbf{u}) = -\nabla p_{\text{rgh}} - (\mathbf{g} \cdot \mathbf{x})\nabla \rho + \nabla \cdot \left[\mu_{\text{eff}}\left(\nabla \mathbf{u} + (\nabla \mathbf{u})^T - \frac{2}{3}(\nabla \cdot \mathbf{u})\mathbf{I}\right)\right] - C_d\thinspace\text{LAD}\thinspace\rho|\mathbf{u}|\mathbf{u}$$
 
 $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h) + Q_{\text{sen}}, \qquad \nabla \cdot (\rho \mathbf{u} w) = \nabla \cdot (D_{\text{eff}} \nabla w) + E_{\text{veg}}$$
 
-在 `LAD > 0` 树冠单元内，`calcLAI` 沿 25 个太阳光线方向积分叶面积密度，输出光学厚度 $k_c\,\text{LAI}$ 与体积短波吸收散度 $\nabla \cdot q_{r,\text{sw}}$。
+在 `LAD > 0` 树冠单元内，`calcLAI` 沿 25 个太阳光线方向积分叶面积密度，输出光学厚度 $k_c\thinspace\text{LAI}$ 与体积短波吸收散度 $\nabla \cdot q _ {r,\text{sw}}$。
 
-结合辐射子域 `vegetation` 在 `air_to_vegetation` 界面求得的净长波通量积分，体积净辐射 $R_n$、叶温 $T_l$、阻力 $r_a$ 与 $r_s$、蒸腾率 $E_{\text{veg}}$、潜热 $Q_{\text{lat}}$ 与显热 $Q_{\text{sen}}$ 按下式求解（Manickathan 等，2018）。
+结合辐射子域 `vegetation` 在 `air_to_vegetation` 界面求得的净长波通量积分，体积净辐射 $R_n$、叶温 $T_l$、阻力 $r_a$ 与 $r_s$、蒸腾率 $E _ {\text{veg}}$、潜热 $Q _ {\text{lat}}$ 与显热 $Q _ {\text{sen}}$ 按下式求解（Manickathan 等，2018）。
 
-$$R_n = -\nabla \cdot q_{r,\text{sw}} + \frac{1}{V_{\text{veg}}}\int_{A_{\text{veg}}} q_r\,\mathrm{d}A, \qquad R_g = -\frac{\nabla \cdot q_{r,\text{sw}}}{\text{LAD}}$$
+$$R_n = -\nabla \cdot q_{r,\text{sw}} + \frac{1}{V_{\text{veg}}}\int_{A_{\text{veg}}} q_r\thinspace\mathrm{d}A, \qquad R_g = -\frac{\nabla \cdot q_{r,\text{sw}}}{\text{LAD}}$$
 
-$$r_a = C\sqrt{\frac{l}{|\mathbf{u}|}}, \qquad r_s = r_{s,\min}\,f_1(R_g)\,f_2(\text{VPD})$$
+$$r_a = C\sqrt{\frac{l}{|\mathbf{u}|}}, \qquad r_s = r_{s,\min}\thinspace f_1(R_g)\thinspace f_2(\text{VPD})$$
 
-$$E_{\text{veg}} = H(R_g)\,\frac{n_{\text{evap}}\,\text{LAD}\,\rho_a\,(q_{\text{sat}}(T_l) - w)}{r_a + r_s}, \qquad Q_{\text{lat}} = \lambda E_{\text{veg}}, \qquad Q_{\text{sen}} = \frac{2\rho_a c_{p,a}\,\text{LAD}\,(T_l - T)}{r_a}$$
+$$E_{\text{veg}} = H(R_g)\thinspace\frac{n_{\text{evap}}\thinspace\text{LAD}\thinspace\rho_a\thinspace(q_{\text{sat}}(T_l) - w)}{r_a + r_s}, \qquad Q_{\text{lat}} = \lambda E_{\text{veg}}, \qquad Q_{\text{sen}} = \frac{2\rho_a c_{p,a}\thinspace\text{LAD}\thinspace(T_l - T)}{r_a}$$
 
-式中默认 $C_d = 0.2$、$C = 131.035\text{ s}^{1/2}/\text{m}$、特征叶宽 $l = 0.1\text{ m}$、最小气孔阻力 $r_{s,\min} = 150\text{ s/m}$、$n_{\text{evap}} = 1$、潜热 $\lambda = 2.5 \times 10^6\text{ J/kg}$。
+式中默认 $C_d = 0.2$、 $C = 131.035\text{ s}^{1/2}/\text{m}$、特征叶宽 $l = 0.1\text{ m}$、最小气孔阻力 $r _ {s,\min} = 150\text{ s/m}$、 $n _ {\text{evap}} = 1$、潜热 $\lambda = 2.5 \times 10^6\text{ J/kg}$。
 
-阶跃因子 $H(R_g)$ 对应昼夜生理开关。夜间 $R_g = 0$ 时气孔闭合使 $E_{\text{veg}} = 0$，白昼获得短波辐照时气孔开放并产生潜热冷却。
+阶跃因子 $H(R_g)$ 对应昼夜生理开关。夜间 $R_g = 0$ 时气孔闭合使 $E _ {\text{veg}} = 0$，白昼获得短波辐照时气孔开放并产生潜热冷却。
 
 三个多孔固体域以毛细压力 $p_c$ 与固体温度 $T_s$ 为主变量，在初始步 `6 s`、上限 `_max_step_ = 30 s` 的自适应子步下求解，并在 `air_to_street`、`air_to_leeward` 与 `air_to_windward` 界面满足对流、辐射与导热能量平衡。
 
@@ -66,7 +66,7 @@ $$\frac{\partial w_s}{\partial p_c}\frac{\partial p_c}{\partial t} = \nabla \cdo
 
 左上与左中泳道中，滑块 `Roof (m) = 10.0` 范围 `6.0` 至 `20.0 m`，接入两个下界为 `0` 的 `Construct Domain`，联动控制 `Building West` 与 `Building East`。
 
-西楼范围 $X \in [50, 60]$、$Y \in [100, 150]$，东楼范围 $X \in [70, 80]$、$Y \in [100, 150]$。两实体接入 `BF Room` 命名为 `bldg_west` 与 `bldg_east`，再经 `Merge` 组件 `Canyon Rooms` 汇合。
+西楼范围 $X \in [50, 60]$、 $Y \in [100, 150]$，东楼范围 $X \in [70, 80]$、 $Y \in [100, 150]$。两实体接入 `BF Room` 命名为 `bldg_west` 与 `bldg_east`，再经 `Merge` 组件 `Canyon Rooms` 汇合。
 
 `Canyon Rooms` 右侧名为 `Room HAM Set` 的 `BF HAM Set` 将房间列表接入 `objs_` 端口。`_preset_` 设为 `StreetCanyon`，滑块 `Indoor T (C) = 20.0` 范围 `16.0` 至 `28.0 °C` 设定室内温度。
 
@@ -87,7 +87,7 @@ $$\frac{\partial w_s}{\partial p_c}\frac{\partial p_c}{\partial t} = \nabla \cdo
 
 暖橙色建筑内侧镶嵌 `0.09 m` 厚 `leeward` 与 `windward` 砖墙。街谷底部下沉 `2.0 m` 为 `0.10 m` 砖层与 `1.90 m` 土壤叠合的 `street` 地基。
 
-翠绿色树冠 `Tree Canopy` 悬于 $x \in [64, 66]\text{ m}$、$y \in [120, 130]\text{ m}$、$z \in [4, 8]\text{ m}$，距地面 `4.0 m`。蓝色框标示 `70` 乘 `25` 采样切片，覆盖 $x \in [30, 100]\text{ m}$、$z \in [0, 25]\text{ m}$，沿 $y = 125.0\text{ m}$ 纵穿树冠中心。
+翠绿色树冠 `Tree Canopy` 悬于 $x \in [64, 66]\text{ m}$、 $y \in [120, 130]\text{ m}$、 $z \in [4, 8]\text{ m}$，距地面 `4.0 m`。蓝色框标示 `70` 乘 `25` 采样切片，覆盖 $x \in [30, 100]\text{ m}$、 $z \in [0, 25]\text{ m}$，沿 $y = 125.0\text{ m}$ 纵穿树冠中心。
 
 ## 3. 三维树冠植被与逐时气象配置
 
@@ -123,7 +123,7 @@ $$\frac{\partial w_s}{\partial p_c}\frac{\partial p_c}{\partial t} = \nabla \cdo
 
 ![街谷内部多孔树冠单元区与墙地共形网格局部放大 ParaView 渲染图](assets/umcf-tutorial-04-streetcanyon-cfdham-veg/mesh_zoom.png)
 
-绿色高亮的 `2` 乘 `4` 共 `8` 个剖面单元对应三维 `trees` 单元区的 `16` 个六面体单元，包络为 $x \in [63.92, 66.08]\text{ m}$、$y \in [120.86, 129.14]\text{ m}$、$z \in [3.92, 7.80]\text{ m}$。
+绿色高亮的 `2` 乘 `4` 共 `8` 个剖面单元对应三维 `trees` 单元区的 `16` 个六面体单元，包络为 $x \in [63.92, 66.08]\text{ m}$、 $y \in [120.86, 129.14]\text{ m}$、 $z \in [3.92, 7.80]\text{ m}$。
 
 树冠单元嵌于 `air` 域内部。底部 `street` 表层 `0.10 m` 砖层加密 `10` 层，下方为 `1.90 m` 土壤 `12` 层。两侧 `0.09 m` 砖墙与空气域经映射面衔接。
 
@@ -148,7 +148,7 @@ $$\frac{\partial w_s}{\partial p_c}\frac{\partial p_c}{\partial t} = \nabla \cdo
 
 空气域中，`topoSet` 选取中心落于 `[64, 66] × [120, 130] × [4, 8] m` 的 `16` 个单元组成 `trees` 单元区，`setFields` 赋值为 `LAD = 1.0 m²/m³`。`splitMeshRegions` 将该 `16` 个单元从 `62,032` 个空气单元中剥离，得到 `62,016` 单元的 `vegetation` 辐射网格与 `40` 个 `air_to_vegetation` 包络面。
 
-- `calcLAI -region air` 在 `1.48 s` 内完成双向插值，参数为 `minCellSizeFactor = 10`、`minCellL = 5.773 m`。工具追踪 `25` 个整点太阳方向，在 `16` 个白昼方向上检测到树冠截光，`vegLocalCoarseCf = 200`，写出 `constant/vegetation/kcLAIboundary` 与 `constant/air/divqrsw`。正午 `12:00` 与 `13:00` 时，`289` 个粗化面中有 `37` 个面产生部分衰减，另 `63` 个为建筑完全阴影面。单面最大光学厚度 $k_c\,\text{LAI}$ 达 `2.397`，最低透射率 `9.1%`，削减率 `90.9%`。`13:00` 时 `16` 个树冠单元体积短波吸收散度均值 `-58.74 W/m³`，峰值 `-94.93 W/m³`。下午 `15:00` 斜射穿过对角长路径时，峰值 $k_c\,\text{LAI}$ 增至 `2.838`，削减率 `94.1%`。
+- `calcLAI -region air` 在 `1.48 s` 内完成双向插值，参数为 `minCellSizeFactor = 10`、`minCellL = 5.773 m`。工具追踪 `25` 个整点太阳方向，在 `16` 个白昼方向上检测到树冠截光，`vegLocalCoarseCf = 200`，写出 `constant/vegetation/kcLAIboundary` 与 `constant/air/divqrsw`。正午 `12:00` 与 `13:00` 时，`289` 个粗化面中有 `37` 个面产生部分衰减，另 `63` 个为建筑完全阴影面。单面最大光学厚度 $k_c\thinspace\text{LAI}$ 达 `2.397`，最低透射率 `9.1%`，削减率 `90.9%`。`13:00` 时 `16` 个树冠单元体积短波吸收散度均值 `-58.74 W/m³`，峰值 `-94.93 W/m³`。下午 `15:00` 斜射穿过对角长路径时，峰值 $k_c\thinspace\text{LAI}$ 增至 `2.838`，削减率 `94.1%`。
 - `viewFactorsGen -region vegetation` 基于 `289` 个粗化面生成长波视角因子矩阵 `F`，文件大小 `116.6 KB`，以及 `skyViewCoeff`。
 - `solarRayTracingGen -region vegetation` 针对 `6` 个实体与树冠补丁的 `220` 个粗化面生成 `sunViewCoeff` 与 `solarLoadFineFaces`。
 
@@ -159,7 +159,7 @@ $$\frac{\partial w_s}{\partial p_c}\frac{\partial p_c}{\partial t} = \nabla \cdo
 | $U_x$ | `1.00e+00` | `3.07e-03` | `1.88e-03` | `1.53e-03` | `1.25e-03` |
 | $U_y$ | `1.00e+00` | `1.67e-02` | `1.02e-02` | `8.28e-03` | `7.58e-03` |
 | $U_z$ | `1.00e+00` | `2.20e-02` | `1.39e-02` | `1.10e-02` | `1.10e-02` |
-| $p_{\text{rgh}}$ | `9.27e-01` | `4.14e-02` | `2.89e-02` | `2.50e-02` | `1.48e-02` |
+| $p _ {\text{rgh}}$ | `9.27e-01` | `4.14e-02` | `2.89e-02` | `2.50e-02` | `1.48e-02` |
 | $h$ | `2.57e-02` | `1.16e-02` | `8.50e-03` | `7.70e-03` | `3.85e-03` |
 | $w$ | `1.00e+00` | `7.61e-03` | `1.36e-02` | `1.10e-02` | `1.41e-02` |
 | $k$ | `1.00e+00` | `1.48e-02` | `1.39e-02` | `4.49e-03` | `1.96e-03` |
@@ -191,7 +191,7 @@ $$\frac{\partial w_s}{\partial p_c}\frac{\partial p_c}{\partial t} = \nabla \cdo
 
 12 小时计算耗时 `359.27 s`，写出 `3600 s` 至 `43200 s` 共 12 帧。正午时刻入口流量 `-102,081.14 kg/s`，出口流量 `+102,080.96 kg/s`，相对质量守恒误差 `0.000174%`。
 
-以下三张 $y = 125.0\text{ m}$ 正午切片图对齐画布 `LB Color Range` 索引 `0` 与 `color_mode_ = 1`。两栋建筑内的 `200` 个采样单元留白，绿色虚线框标示树冠 $x \in [64, 66]\text{ m}$、$z \in [4, 8]\text{ m}$。
+以下三张 $y = 125.0\text{ m}$ 正午切片图对齐画布 `LB Color Range` 索引 `0` 与 `color_mode_ = 1`。两栋建筑内的 `200` 个采样单元留白，绿色虚线框标示树冠 $x \in [64, 66]\text{ m}$、 $z \in [4, 8]\text{ m}$。
 
 ![街谷中心纵剖面 Y 等于 125 米正午速度幅值分布切片图](assets/umcf-tutorial-04-streetcanyon-cfdham-veg/field_U.svg)
 
@@ -201,7 +201,7 @@ $$\frac{\partial w_s}{\partial p_c}\frac{\partial p_c}{\partial t} = \nabla \cdo
 
 正午 `12:00` 沿 $y = 125.0\text{ m}$ 纵剖面各功能分区的统计汇总见下表。
 
-| 纵剖面功能分区（有效点数） | 平均 $\|\mathbf{U}\|$ | 平均 $U_x$ | 平均 $U_z$ | 平均 $T$ | 平均 $w$ |
+| 纵剖面功能分区（有效点数） | 平均 $\lVert\mathbf{U}\rVert$ | 平均 $U_x$ | 平均 $U_z$ | 平均 $T$ | 平均 $w$ |
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | 全切片范围（`1,550`） | `3.561 m/s` | `+3.274 m/s` | `+0.468 m/s` | `17.23 °C` | `0.008298 kg/kg` |
 | 上游近地来流区（`200`） | `2.346 m/s` | `+2.190 m/s` | `+0.472 m/s` | `17.55 °C` | `0.008297 kg/kg` |
@@ -216,13 +216,13 @@ $$\frac{\partial w_s}{\partial p_c}\frac{\partial p_c}{\partial t} = \nabla \cdo
 
 ### 6.1 冠层阻滞与昼夜蒸腾羽流
 
-西风越过 `bldg_west` 屋顶后形成剪切层，全切片最大风速 `6.526 m/s`，剪切层均值 `2.032 m/s`。街谷内受阻力源 $-C_d\,\text{LAD}\,\rho|\mathbf{u}|\mathbf{u}$ 耗散影响，气流穿过树冠后由背风间隙 `0.797 m/s` 降至冠内 `0.545 m/s` 及迎风间隙 `0.400 m/s`。冠下净空均速压低至 `0.353 m/s`，最低 `0.101 m/s`。
+西风越过 `bldg_west` 屋顶后形成剪切层，全切片最大风速 `6.526 m/s`，剪切层均值 `2.032 m/s`。街谷内受阻力源 $-C_d\thinspace\text{LAD}\thinspace\rho|\mathbf{u}|\mathbf{u}$ 耗散影响，气流穿过树冠后由背风间隙 `0.797 m/s` 降至冠内 `0.545 m/s` 及迎风间隙 `0.400 m/s`。冠下净空均速压低至 `0.353 m/s`，最低 `0.101 m/s`。
 
 与夜间 `t = 3600 s` 街谷均速 `1.789 m/s`、冠内 `2.023 m/s` 相比，正午日照引发的浮力与风速重分布使街谷转为低速上升流，平均 $U_z = +0.440\text{ m/s}$。
 
-在夜间 `01:00` 时，$I_{\text{DN}} = I_{\text{dif}} = 0\text{ W/m}^2$，气孔阻力升至 `1,727.3` 至 `1,749.2 s/m`，超过最小气孔阻力 `150 s/m` 的 `11.5` 倍。$H(R_g) = 0$ 使蒸腾为零，空气域比湿保持 `0.007448 kg/kg`。
+在夜间 `01:00` 时， $I _ {\text{DN}} = I _ {\text{dif}} = 0\text{ W/m}^2$，气孔阻力升至 `1,727.3` 至 `1,749.2 s/m`，超过最小气孔阻力 `150 s/m` 的 `11.5` 倍。 $H(R_g) = 0$ 使蒸腾为零，空气域比湿保持 `0.007448 kg/kg`。
 
-进入正午 `12:00` 时，$I_{\text{DN}} = 868.2\text{ W/m}^2$、$I_{\text{dif}} = 116.3\text{ W/m}^2$。`16` 个树冠单元气孔阻力降至 `183.95` 至 `426.01 s/m`，均值 `276.91 s/m`，叶温稳定于 `18.97` 至 `19.35 °C`，均值 `19.18 °C`。
+进入正午 `12:00` 时， $I _ {\text{DN}} = 868.2\text{ W/m}^2$、 $I _ {\text{dif}} = 116.3\text{ W/m}^2$。`16` 个树冠单元气孔阻力降至 `183.95` 至 `426.01 s/m`，均值 `276.91 s/m`，叶温稳定于 `18.97` 至 `19.35 °C`，均值 `19.18 °C`。
 
 在 `field_w.svg` 中，比湿由上游 `0.008297 kg/kg` 升至树冠内部切片均值 `0.008340 kg/kg`，切片峰值 `0.008351 kg/kg`。三维冠心峰值达 `0.008368 kg/kg`，增湿 `+0.0710 g/kg`，并向迎风间隙 `0.008320 kg/kg` 与冠顶 `0.008316 kg/kg` 扩散。
 
@@ -230,7 +230,7 @@ $$\frac{\partial w_s}{\partial p_c}\frac{\partial p_c}{\partial t} = \nabla \cdo
 
 ### 6.2 街谷路面昼夜辐射反转
 
-下图双联云图对比正午 `12:00` 与夜间 `01:00` 街谷路面 `street_to_air` 的表面温度分布，覆盖 $y \in [100, 150]\text{ m}$、$x \in [60, 70]\text{ m}$。绿色虚线框标出树冠地面正投影区域。
+下图双联云图对比正午 `12:00` 与夜间 `01:00` 街谷路面 `street_to_air` 的表面温度分布，覆盖 $y \in [100, 150]\text{ m}$、 $x \in [60, 70]\text{ m}$。绿色虚线框标出树冠地面正投影区域。
 
 ![正午短波树荫降温与夜间长波天空遮蔽保温街谷路面温度昼夜对照图](assets/umcf-tutorial-04-streetcanyon-cfdham-veg/field_solid_T.svg)
 
@@ -253,7 +253,7 @@ $$\frac{\partial w_s}{\partial p_c}\frac{\partial p_c}{\partial t} = \nabla \cdo
 
 冠下均温 `14.91 °C`，比开敞路段 `12.64 °C` 高 `+2.27 °C`。两侧砖墙中段较街口高 `0.45 °C` 至 `0.76 °C`，内表面维持 `25.36` 至 `25.42 °C`，跨墙温差约 `12.0 °C`。
 
-正午 `12:00` 时，太阳位于正南偏东高空，苏黎世 `sunPosVector = (0.109, -0.401, 0.910)`，树荫向北偏投至 $x \in [64, 66]\text{ m}$、$y \in [120, 134]\text{ m}$。经 `calcLAI` 衰减后，树荫核心短波吸收由开敞中轴 `595.5 W/m²` 降至 `195.4 W/m²`，降幅 `67.2%`，局部最低 `168.4 W/m²`，全补丁最低 `104.8 W/m²`。
+正午 `12:00` 时，太阳位于正南偏东高空，苏黎世 `sunPosVector = (0.109, -0.401, 0.910)`，树荫向北偏投至 $x \in [64, 66]\text{ m}$、 $y \in [120, 134]\text{ m}$。经 `calcLAI` 衰减后，树荫核心短波吸收由开敞中轴 `595.5 W/m²` 降至 `195.4 W/m²`，降幅 `67.2%`，局部最低 `168.4 W/m²`，全补丁最低 `104.8 W/m²`。
 
 铺装表面均温在树荫核心压低至 `39.05 °C`，最低 `27.00 °C`，比开敞中轴 `60.58 °C` 低 `-21.53 °C`，比两侧低风日照带均温 `82.96 °C` 低逾 `43.9 °C`。湿迁移方面，`street` 含 `1.90 m` 土壤层，体平均含湿量保持 `21.309 kg/m³`，两面砖墙保持 `7.85` 至 `7.97 kg/m³`。
 

@@ -12,19 +12,19 @@
 
 本算例构建了一座位于地面 $z = 0\text{ m}$ 的 U 形半围合城市庭院。北翼 `bldg_north` 与南翼 `bldg_south` 尺寸均为 `32 m` 乘 `12 m` 乘 `12 m`，水平范围均为 $x \in [0, 32]\text{ m}$，展向分别占据 $y \in [26, 38]\text{ m}$ 与 $y \in [0, 12]\text{ m}$。西翼高楼 `bldg_west` 尺寸为 `10 m` 乘 `14 m` 乘 `16 m`，覆盖 $x \in [0, 10]\text{ m}$ 与 $y \in [12, 26]\text{ m}$。
 
-三栋体块围合出一处长 `22 m`、宽 `14 m` 且向东开口的中心庭院，范围为 $x \in [10, 32]\text{ m}$ 与 $y \in [12, 26]\text{ m}$。庭院西侧布置 `8 m` 乘 `8 m` 水池 `courtyard_pond`，坐标覆盖 $x \in [12, 20]\text{ m}$、$y \in [15, 23]\text{ m}$，厚度 `0.65 m`。
+三栋体块围合出一处长 `22 m`、宽 `14 m` 且向东开口的中心庭院，范围为 $x \in [10, 32]\text{ m}$ 与 $y \in [12, 26]\text{ m}$。庭院西侧布置 `8 m` 乘 `8 m` 水池 `courtyard_pond`，坐标覆盖 $x \in [12, 20]\text{ m}$、 $y \in [15, 23]\text{ m}$，厚度 `0.65 m`。
 
-东侧布置 `9 m` 乘 `10 m` 草坪 `courtyard_lawn`，覆盖 $x \in [22, 31]\text{ m}$、$y \in [14, 24]\text{ m}$，厚度同样为 `0.65 m`。草坪上方设置 `4 m` 乘 `4 m` 乘 `4 m` 悬空树冠 `courtyard_tree`，净空 `3.0 m`，覆盖 $x \in [25, 29]\text{ m}$、$y \in [17, 21]\text{ m}$ 与 $z \in [3, 7]\text{ m}$。
+东侧布置 `9 m` 乘 `10 m` 草坪 `courtyard_lawn`，覆盖 $x \in [22, 31]\text{ m}$、 $y \in [14, 24]\text{ m}$，厚度同样为 `0.65 m`。草坪上方设置 `4 m` 乘 `4 m` 乘 `4 m` 悬空树冠 `courtyard_tree`，净空 `3.0 m`，覆盖 $x \in [25, 29]\text{ m}$、 $y \in [17, 21]\text{ m}$ 与 $z \in [3, 7]\text{ m}$。
 
 依据 COST 732 准则 Franke 等（2007），针对最大建筑高度 $H = 16.0\text{ m}$，风洞自动取下游长度 $15H = 240.0\text{ m}$ 与顶高 $6H = 96.0\text{ m}$。建筑群迎风包围盒宽 `38.0 m`、高 `16.0 m`，截面积 `608.0 m²`。
 
-为将阻塞率控制在 `3.0%` 上限以内，侧向与迎风净空外扩至 `86.56 m`。最终风洞覆盖 $x \in [-86.56, 272.0]\text{ m}$、$y \in [-86.56, 124.56]\text{ m}$ 与 $z \in [0, 96.0]\text{ m}$，总尺寸为 `358.56 m` 乘 `211.11 m` 乘 `96.0 m`，入口横截面积 `20,266.71 m²`，阻塞率为 `3.00%`。
+为将阻塞率控制在 `3.0%` 上限以内，侧向与迎风净空外扩至 `86.56 m`。最终风洞覆盖 $x \in [-86.56, 272.0]\text{ m}$、 $y \in [-86.56, 124.56]\text{ m}$ 与 $z \in [0, 96.0]\text{ m}$，总尺寸为 `358.56 m` 乘 `211.11 m` 乘 `96.0 m`，入口横截面积 `20,266.71 m²`，阻塞率为 `3.00%`。
 
-入口 `inlet_xmin` 施加正西风对数律大气边界层剖面，风向 `270°`，沿 $+X$ 方向吹入。参考高度 $Z_{\text{ref}} = 10.0\text{ m}$ 处风速 $U_{\text{ref}} = 4.0\text{ m/s}$，粗糙长度 $z_0 = 0.1\text{ m}$。基准来流气温 $T_{\text{in}} = 30.0\text{ °C}$，即 `303.15 K`，初始水汽比湿 $w_0 = 0.0085\text{ kg}_v/\text{kg}_a$，对应相对湿度约 `31.8%`。
+入口 `inlet_xmin` 施加正西风对数律大气边界层剖面，风向 `270°`，沿 $+X$ 方向吹入。参考高度 $Z _ {\text{ref}} = 10.0\text{ m}$ 处风速 $U _ {\text{ref}} = 4.0\text{ m/s}$，粗糙长度 $z_0 = 0.1\text{ m}$。基准来流气温 $T _ {\text{in}} = 30.0\text{ °C}$，即 `303.15 K`，初始水汽比湿 $w_0 = 0.0085\text{ kg} _ v/\text{kg} _ a$，对应相对湿度约 `31.8%`。
 
 ### 控制方程与水体边界
 
-单区域求解器 `urbanMicroclimate` 采用 `heRhoThermo` 与 `incompressiblePerfectGas` 浮力热物性，湍流模型采用含粗糙壁面函数的标准 $k$-$\varepsilon$ 模型。稳态工况下联立求解连续性、动量、显焓 $h$ 与水汽比湿 $w$ 输运方程。
+单区域求解器 `urbanMicroclimate` 采用 `heRhoThermo` 与 `incompressiblePerfectGas` 浮力热物性，湍流模型采用含粗糙壁面函数的标准 $k\text{-}\varepsilon$ 模型。稳态工况下联立求解连续性、动量、显焓 $h$ 与水汽比湿 $w$ 输运方程。
 
 $$\nabla \cdot (\rho \mathbf{u}) = 0$$
 
@@ -34,21 +34,21 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 水体子模型 `waterSurfaceModel` 采用 `fixedTemperature` 模式，在 `courtyard_pond` 补丁施加定温 $T_w = 21.0\text{ °C}$ 即 `294.15 K` 及表面平衡比湿 $w_w = 0.0155\text{ kg/kg}$ 的狄利克雷边界。
 
-短波辐射模型 `solarLoadModel` 采用 `metadata` 模式，向 `courtyard_lawn` 与三栋建筑注入 `650.0 W/m²`，向 `courtyard_tree` 注入 `700.0 W/m²`，对应近壁热功率 $I_{\text{solar}} A_f$。
+短波辐射模型 `solarLoadModel` 采用 `metadata` 模式，向 `courtyard_lawn` 与三栋建筑注入 `650.0 W/m²`，向 `courtyard_tree` 注入 `700.0 W/m²`，对应近壁热功率 $I _ {\text{solar}} A_f$。
 
 ### 草坪蒸散与树冠阻力模型
 
-草坪蒸散模型 `simpleGrass` 作用于接收正值短波负荷的 `courtyard_lawn` 近壁单元。参数设定草高 $H_g = 0.1\text{ m}$、叶面积指数 $\text{LAI}_g = 2.5$、土壤含水率 $\theta_s = 0.65$ 与气孔阻力 $r_s = 200\text{ s/m}$。空气动力学阻力为 $r_a = 131.035\sqrt{H_g / |\mathbf{u}|}$，汽化潜热 $\lambda = 2.5 \times 10^6\text{ J/kg}$。蒸散水汽源项 $\dot{m}_{v,g}$ 与潜热吸收项 $-\lambda \dot{m}_{v,g}$ 按下式计算。
+草坪蒸散模型 `simpleGrass` 作用于接收正值短波负荷的 `courtyard_lawn` 近壁单元。参数设定草高 $H_g = 0.1\text{ m}$、叶面积指数 $\text{LAI} _ g = 2.5$、土壤含水率 $\theta_s = 0.65$ 与气孔阻力 $r_s = 200\text{ s/m}$。空气动力学阻力为 $r_a = 131.035\sqrt{H_g / |\mathbf{u}|}$，汽化潜热 $\lambda = 2.5 \times 10^6\text{ J/kg}$。蒸散水汽源项 $\dot{m} _ {v,g}$ 与潜热吸收项 $-\lambda \dot{m} _ {v,g}$ 按下式计算。
 
-$$h_{cm} = \frac{\rho_a R_a}{p R_v (r_a + r_s)}, \qquad \dot{m}_{v,g} = \frac{1}{2}\,\theta_s\,\text{LAI}_g\,h_{cm}\,\max(p_{v,\text{sat}}(T) - p_v,\, 0)\,A_f$$
+$$h_{cm} = \frac{\rho_a R_a}{p R_v (r_a + r_s)}, \qquad \dot{m}_{v,g} = \frac{1}{2}\thinspace\theta_s\thinspace\text{LAI}_g\thinspace h_{cm}\thinspace\max(p_{v,\text{sat}}(T) - p_v,\thinspace 0)\thinspace A_f$$
 
-乔木冠层模型 `simplifiedVegetation` 映射至施加滑移壁面条件 `no_slip = False` 的 `courtyard_tree` 补丁。模型在邻近单元引入多孔拖曳动量阻力 $\mathbf{S}_U = -C_d \,\text{LAD}\,\rho |\mathbf{u}|\mathbf{u}$，其中默认 $C_d = 0.2$，叶面积密度 $\text{LAD} = \text{LAI}_t / H_t = 3.2 / 4.0 = 0.8\text{ m}^2/\text{m}^3$。依据默认消光系数 $k_c = 0.6$ 的比尔-朗伯定律，冠层吸收率 $f_{\text{abs}} = 1 - e^{-0.6\,\text{LAI}_t} \approx 0.8534$。水分可用率 $m_a = 0.8$ 决定显热释放与蒸腾潜热吸收比例。
+乔木冠层模型 `simplifiedVegetation` 映射至施加滑移壁面条件 `no_slip = False` 的 `courtyard_tree` 补丁。模型在邻近单元引入多孔拖曳动量阻力 $\mathbf{S} _ U = -C_d \thinspace\text{LAD}\thinspace\rho |\mathbf{u}|\mathbf{u}$，其中默认 $C_d = 0.2$，叶面积密度 $\text{LAD} = \text{LAI} _ t / H_t = 3.2 / 4.0 = 0.8\text{ m}^2/\text{m}^3$。依据默认消光系数 $k_c = 0.6$ 的比尔-朗伯定律，冠层吸收率 $f _ {\text{abs}} = 1 - e^{-0.6\thinspace\text{LAI} _ t} \approx 0.8534$。水分可用率 $m_a = 0.8$ 决定显热释放与蒸腾潜热吸收比例。
 
-$$S_{h,\text{tree}} = (1 - m_a)\,f_{\text{abs}}\,I_{\text{solar}}\,A_f - \lambda\,\dot{m}_{v,t}$$
+$$S_{h,\text{tree}} = (1 - m_a)\thinspace f_{\text{abs}}\thinspace I_{\text{solar}}\thinspace A_f - \lambda\thinspace\dot{m}_{v,t}$$
 
 ### 室外空间 UTCI 换算
 
-后处理采用 Bröde 等（2012）六阶多项式模型计算室外空间 UTCI。各点相对湿度 $\text{RH}$ 由比湿 $w$ 与气温 $T_a$ 经 WMO 饱和水汽压公式换算。距地 `1.5 m` 处风速按系数 `1.5` 折算至 `10 m` 高度，即 $v_{10} = \max(0.5,\, 1.5\,|\mathbf{u}|)$。平均辐射温度取高辐射背景值 $\text{MRT} = 46.0\text{ °C}$。
+后处理采用 Bröde 等（2012）六阶多项式模型计算室外空间 UTCI。各点相对湿度 $\text{RH}$ 由比湿 $w$ 与气温 $T_a$ 经 WMO 饱和水汽压公式换算。距地 `1.5 m` 处风速按系数 `1.5` 折算至 `10 m` 高度，即 $v _ {10} = \max(0.5,\thinspace 1.5\thinspace|\mathbf{u}|)$。平均辐射温度取高辐射背景值 $\text{MRT} = 46.0\text{ °C}$。
 
 ## 2. 庭院几何分组与边界设定
 
@@ -78,7 +78,7 @@ $$S_{h,\text{tree}} = (1 - m_a)\,f_{\text{abs}}\,I_{\text{solar}}\,A_f - \lambda
 
 ![蓝绿庭院总平面功能分区与中轴剖面位置拓扑图](assets/umcf-03-urbancourtyard-bluegreen-utci/geom_site_plan.svg)
 
-图中 `16 m` 高西翼与 `12 m` 高南北翼围合出向东开口的庭院。水池占据 $x \in [12, 20]\text{ m}$、$y \in [15, 23]\text{ m}$，草坪占据 $x \in [22, 31]\text{ m}$、$y \in [14, 24]\text{ m}$，悬空树冠覆于草坪中段 $x \in [25, 29]\text{ m}$、$y \in [17, 21]\text{ m}$ 上空。规格 `55` 乘 `34` 的行人采样网 `grid_z1.5m` 自迎风侧 $x = -5\text{ m}$ 延伸至东侧尾流区 $x = 50\text{ m}$。
+图中 `16 m` 高西翼与 `12 m` 高南北翼围合出向东开口的庭院。水池占据 $x \in [12, 20]\text{ m}$、 $y \in [15, 23]\text{ m}$，草坪占据 $x \in [22, 31]\text{ m}$、 $y \in [14, 24]\text{ m}$，悬空树冠覆于草坪中段 $x \in [25, 29]\text{ m}$、 $y \in [17, 21]\text{ m}$ 上空。规格 `55` 乘 `34` 的行人采样网 `grid_z1.5m` 自迎风侧 $x = -5\text{ m}$ 延伸至东侧尾流区 $x = 50\text{ m}$。
 
 ## 3. 自动建域与蓝绿特征装配
 
@@ -186,7 +186,7 @@ $$S_{h,\text{tree}} = (1 - m_a)\,f_{\text{abs}}\,I_{\text{solar}}\,A_f - \lambda
 | $U_x$ | `1.00e+00` | `1.13e-02` | `4.48e-03` |
 | $U_y$ | `1.00e+00` | `3.35e-02` | `1.44e-02` |
 | $U_z$ | `1.00e+00` | `1.39e-01` | `4.60e-02` |
-| $p_{\text{rgh}}$ | `8.09e-01` | `3.49e-01` | `2.46e-02` |
+| $p _ {\text{rgh}}$ | `8.09e-01` | `3.49e-01` | `2.46e-02` |
 | $h$ | `1.00e+00` | `2.06e-02` | `1.08e-02` |
 | $w$ | `1.00e+00` | `3.02e-04` | `1.81e-04` |
 | $k$ | `1.00e+00` | `2.04e-02` | `8.25e-03` |
@@ -232,14 +232,14 @@ $$S_{h,\text{tree}} = (1 - m_a)\,f_{\text{abs}}\,I_{\text{solar}}\,A_f - \lambda
 
 | 全平面行人高度物理量 | 最小值 | 平均值 | 最大值 |
 | :--- | :---: | :---: | :---: |
-| 水平风速 $U_{xy}$ | `0.048 m/s` | `0.675 m/s` | `2.267 m/s` |
-| 三维风速大小 $\|\mathbf{U}\|$ | `0.063 m/s` | `0.749 m/s` | `2.375 m/s` |
+| 水平风速 $U _ {xy}$ | `0.048 m/s` | `0.675 m/s` | `2.267 m/s` |
+| 三维风速大小 $\lVert\mathbf{U}\rVert$ | `0.063 m/s` | `0.749 m/s` | `2.375 m/s` |
 | 空气温度 $T$ | `29.957 °C` | `31.181 °C` | `37.461 °C` |
 | 水汽比湿 $w$ | `0.00850 kg/kg` | `0.00855 kg/kg` | `0.00895 kg/kg` |
 | 相对湿度 $\text{RH}$ | `21.65%` | `30.29%` | `33.69%` |
 | 空间 $\text{UTCI}$ | `32.49 °C` | `33.92 °C` | `38.80 °C` |
 
-| 功能分区 | 有效点数 | 平均 $U_{xy}$ | 平均 $T$ | 平均 $w$ | 平均 $\text{RH}$ | 平均 $\text{UTCI}$ |
+| 功能分区 | 有效点数 | 平均 $U _ {xy}$ | 平均 $T$ | 平均 $w$ | 平均 $\text{RH}$ | 平均 $\text{UTCI}$ |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | 外围迎风参考区 | `136` | `1.110 m/s` | `31.411 °C` | `0.00850 kg/kg` | `29.68%` | `33.66 °C` |
 | 西翼背风静风区 | `28` | `0.213 m/s` | `33.877 °C` | `0.00880 kg/kg` | `26.98%` | `36.10 °C` |
@@ -275,7 +275,7 @@ $$S_{h,\text{tree}} = (1 - m_a)\,f_{\text{abs}}\,I_{\text{solar}}\,A_f - \lambda
 因此水池上方取得庭院内部最低 `UTCI` 均值 `33.45 °C`，分布区间 `33.31 °C` 至 `33.71 °C`，低于迎风参考区均值 `33.66 °C`。全平面极小值 `32.49 °C` 出现在迎风角点高速区。东侧开口尾流区均值为 `33.73 °C`，草坪区与树冠下方分别为 `34.17 °C` 与 `34.51 °C`。
 
 > [!NOTE]
-> 本算例默认 `EndTime = 60` 步，第 `60` 步时比湿 $w$ 与 $\varepsilon$ 残差已降至 `1.81e-04` 与 `3.33e-03`，而 $U_z$ 与 $p_{\text{rgh}}$ 残差仍处于 `2.46e-02` 至 `4.60e-02` 量级。算例对地坪与墙体施加均匀 `650.0 W/m²` 短波热源，并在 `BF Spatial UTCI` 中使用全局统一常数 `MRT = 46.0 °C`，未计入树冠遮阴导致的局地辐照度与平均辐射温度衰减。逐点阴影辐射耦合见 [室外 UMCF 与 Honeybee Radiance 耦合](Case-Workflow-03-Outdoor-UMCF-HB-Radiance.md)，固体土壤导热耦合见 [多区域空气土壤共轭传热](Case-UMCF-04-MultiRegion-CHT.md)。
+> 本算例默认 `EndTime = 60` 步，第 `60` 步时比湿 $w$ 与 $\varepsilon$ 残差已降至 `1.81e-04` 与 `3.33e-03`，而 $U_z$ 与 $p _ {\text{rgh}}$ 残差仍处于 `2.46e-02` 至 `4.60e-02` 量级。算例对地坪与墙体施加均匀 `650.0 W/m²` 短波热源，并在 `BF Spatial UTCI` 中使用全局统一常数 `MRT = 46.0 °C`，未计入树冠遮阴导致的局地辐照度与平均辐射温度衰减。逐点阴影辐射耦合见 [室外 UMCF 与 Honeybee Radiance 耦合](Case-Workflow-03-Outdoor-UMCF-HB-Radiance.md)，固体土壤导热耦合见 [多区域空气土壤共轭传热](Case-UMCF-04-MultiRegion-CHT.md)。
 
 ## 参考文献
 

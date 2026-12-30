@@ -12,11 +12,11 @@
 
 ### 1.1 几何尺度与阻塞率
 
-算例模拟置于开阔大气边界层中的双栋平行矩形街谷。西侧上游建筑 `bldg_west` 占据 $x \in [50, 60]\text{ m}$、$y \in [100, 150]\text{ m}$、$z \in [0, 10]\text{ m}$。东侧下游建筑 `bldg_east` 占据 $x \in [70, 80]\text{ m}$、$y \in [100, 150]\text{ m}$、$z \in [0, 10]\text{ m}$。
+算例模拟置于开阔大气边界层中的双栋平行矩形街谷。西侧上游建筑 `bldg_west` 占据 $x \in [50, 60]\text{ m}$、 $y \in [100, 150]\text{ m}$、 $z \in [0, 10]\text{ m}$。东侧下游建筑 `bldg_east` 占据 $x \in [70, 80]\text{ m}$、 $y \in [100, 150]\text{ m}$、 $z \in [0, 10]\text{ m}$。
 
 两栋建筑高度均为 $H = 10.0\text{ m}$，顺风向厚度 `10.0 m`，沿街谷轴向展长 $L = 50.0\text{ m}$。中间围合净宽 $W = 10.0\text{ m}$ 的对称街谷，高宽比 $H/W = 1.0$，长高比 $L/H = 5.0$。较大的展向长高比削弱了两端绕流对中轴面 $y = 125.0\text{ m}$ 的三维端壁干扰。
 
-空气计算域覆盖 $x \in [0, 230]\text{ m}$、$y \in [0, 250]\text{ m}$、$z \in [0, 60]\text{ m}$。上游发展段为 $5H = 50.0\text{ m}$，下游尾流段为 $15H = 150.0\text{ m}$。
+空气计算域覆盖 $x \in [0, 230]\text{ m}$、 $y \in [0, 250]\text{ m}$、 $z \in [0, 60]\text{ m}$。上游发展段为 $5H = 50.0\text{ m}$，下游尾流段为 $15H = 150.0\text{ m}$。
 
 展向两侧净空各为 $10H = 100.0\text{ m}$，域顶高度为 $6H = 60.0\text{ m}$。建筑迎风投影面积为 `500.0 m²`，横截面积为 `15,000.0 m²`，截面阻塞率为 `3.33%`。
 
@@ -24,13 +24,13 @@
 
 入口补丁 `inlet` 位于 $x = 0\text{ m}$ 处，气象风向取 `270°`，即正西风沿 $+X$ 方向垂直吹向街谷。
 
-入口施加对数律大气边界层速度与湍流剖面。屋顶高度 $Z_{\text{ref}} = 10.0\text{ m}$ 处风速 $U_{\text{ref}} = 5.0\text{ m/s}$，粗糙长度 $z_0 = 0.03\text{ m}$，地面高程 $z_{\text{ground}} = 0.0\text{ m}$。
+入口施加对数律大气边界层速度与湍流剖面。屋顶高度 $Z _ {\text{ref}} = 10.0\text{ m}$ 处风速 $U _ {\text{ref}} = 5.0\text{ m/s}$，粗糙长度 $z_0 = 0.03\text{ m}$，地面高程 $z _ {\text{ground}} = 0.0\text{ m}$。
 
-$$u(z) = \frac{u_*}{\kappa}\ln\!\left(\frac{z + z_0}{z_0}\right), \qquad u_* = \frac{\kappa U_{\text{ref}}}{\ln\!\left((Z_{\text{ref}} + z_0)/z_0\right)}, \qquad k = \frac{u_*^2}{\sqrt{C_\mu}}, \qquad \varepsilon(z) = \frac{u_*^3}{\kappa(z + z_0)}$$
+$$u(z) = \frac{u_\ast}{\kappa}\ln\left(\frac{z + z_0}{z_0}\right), \qquad u_\ast = \frac{\kappa U_{\text{ref}}}{\ln\left((Z_{\text{ref}} + z_0)/z_0\right)}, \qquad k = \frac{u_\ast^2}{\sqrt{C_\mu}}, \qquad \varepsilon(z) = \frac{u_\ast^3}{\kappa(z + z_0)}$$
 
-式中冯卡门常数 $\kappa = 0.41$，湍流常数 $C_\mu = 0.09$。顶部 `top` 与两侧 `side1`、`side2` 施加自由滑移 `slip` 边界。
+式中冯卡门常数 $\kappa = 0.41$，湍流常数 $C _ \mu = 0.09$。顶部 `top` 与两侧 `side1`、`side2` 施加自由滑移 `slip` 边界。
 
-出口 `outlet` 位于 $x = 230\text{ m}$，施加参考静压 $p_{\text{rgh}} = 1.0 \times 10^5\text{ Pa}$ 与 `inletOutlet` 条件。地面 `ground` 施加粗糙壁面函数 `nutkAtmRoughWallFunction` 与零梯度温湿条件。
+出口 `outlet` 位于 $x = 230\text{ m}$，施加参考静压 $p _ {\text{rgh}} = 1.0 \times 10^5\text{ Pa}$ 与 `inletOutlet` 条件。地面 `ground` 施加粗糙壁面函数 `nutkAtmRoughWallFunction` 与零梯度温湿条件。
 
 在未挂载多孔固体域时，`bfUrbanHAM` 仍沿用逐时气象表驱动机制，内置苏黎世夏季晴日 `24` 小时强迫序列。入口气温 `Tambient` 与比湿 `wambient` 通过 `uniformFixedValue` 查表更新。
 
@@ -43,9 +43,9 @@ $$u(z) = \frac{u_*}{\kappa}\ln\!\left(\frac{z + z_0}{z_0}\right), \qquad u_* = \
 
 ### 1.3 纯空气域控制方程
 
-在单小时推进步内，`bfUrbanHAM` 采用稳态 SIMPLE 迭代联立求解质量、动量、显焓 $h$、比湿 $w$ 与标准 $k$-$\varepsilon$ 方程。
+在单小时推进步内，`bfUrbanHAM` 采用稳态 SIMPLE 迭代联立求解质量、动量、显焓 $h$、比湿 $w$ 与标准 $k\text{-}\varepsilon$ 方程。
 
-热物性采用不可压理想气体模型 `incompressiblePerfectGas`。参考压力 $p_{\text{ref}} = 10^5\text{ Pa}$，定压比热 $c_p = 1000\text{ J/(kg}\cdot\text{K)}$，动力黏度 $\mu = 1.8 \times 10^{-5}\text{ Pa}\cdot\text{s}$，普朗特数 $\text{Pr} = 0.7$。
+热物性采用不可压理想气体模型 `incompressiblePerfectGas`。参考压力 $p _ {\text{ref}} = 10^5\text{ Pa}$，定压比热 $c_p = 1000\text{ J/(kg}\cdot\text{K)}$，动力黏度 $\mu = 1.8 \times 10^{-5}\text{ Pa}\cdot\text{s}$，普朗特数 $\text{Pr} = 0.7$。
 
 $$\nabla \cdot (\rho \mathbf{u}) = 0$$
 
@@ -53,7 +53,7 @@ $$\nabla \cdot (\rho \mathbf{u}\mathbf{u}) = -\nabla p_{\text{rgh}} - (\mathbf{g
 
 $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h), \qquad \nabla \cdot (\rho \mathbf{u} w) = \nabla \cdot \left[\left(\rho D_m + \frac{\rho \nu_t}{\text{Sc}_t}\right)\nabla w\right]$$
 
-重力加速度矢量取 $\mathbf{g} = (0,\, 0,\, -9.81)\text{ m/s}^2$。在第 `1` 小时求解前，准备流程执行静水压力初始化命令 `hydrostatic air 100000 1.2 -9.81`。该步使初始压强场与垂向密度重力柱保持平衡，避免启动初期出现虚假垂直浮力震荡。
+重力加速度矢量取 $\mathbf{g} = (0,\thinspace 0,\thinspace -9.81)\text{ m/s}^2$。在第 `1` 小时求解前，准备流程执行静水压力初始化命令 `hydrostatic air 100000 1.2 -9.81`。该步使初始压强场与垂向密度重力柱保持平衡，避免启动初期出现虚假垂直浮力震荡。
 
 ## 2. 参数化街谷建筑与标准模型装配
 
@@ -65,7 +65,7 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 上方支路将区间面板 `50 To 60`、`100 To 150` 与 `Z Dom W` 连入名为 `Building West` 的 `Domain Box`。闭合建筑盒送入 `BF Room` 的 `_geo` 端口并命名为 `bldg_west`。
 
-下方支路将 `70 To 80`、`100 To 150` 与 `Z Dom E` 连入名为 `Building East` 的 `Domain Box`，经第二枚 `BF Room` 命名为 `bldg_east`。调整 `Roof (m)` 可同步改变高宽比 $H/W$，并更新 28 块网格分割面与参考高度 $Z_{\text{ref}}$。
+下方支路将 `70 To 80`、`100 To 150` 与 `Z Dom E` 连入名为 `Building East` 的 `Domain Box`，经第二枚 `BF Room` 命名为 `bldg_east`。调整 `Roof (m)` 可同步改变高宽比 $H/W$，并更新 28 块网格分割面与参考高度 $Z _ {\text{ref}}$。
 
 两枚 `BF Room` 的 `room` 输出经 `Merge` 组件 `Canyon Rooms` 合并，接入 `BF Model` 开启 `Flatten` 的 `rooms_` 端口。
 
@@ -79,7 +79,7 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 ![过街谷中轴面的 28 块结构化分区拓扑与采样切片范围示意图](assets/umcf-tutorial-01-streetcanyon-cfd/geom_section_xz.svg)
 
-在纵剖分区拓扑图中，$X$ 方向由 `0`、`50`、`60`、`70`、`80` 与 `230 m` 划分为 `5` 段。$Y$ 方向由 `0`、`100`、`150` 与 `250 m` 划分为 `3` 段，$Z$ 方向由 `0`、`10` 与 `60 m` 划分为 `2` 段。默认教学网格模式下，三向每段单元数分别为 `nx = [10, 14, 14, 14, 12]`、`ny = [12, 22, 12]` 与 `nz = [14, 10]`。
+在纵剖分区拓扑图中， $X$ 方向由 `0`、`50`、`60`、`70`、`80` 与 `230 m` 划分为 `5` 段。 $Y$ 方向由 `0`、`100`、`150` 与 `250 m` 划分为 `3` 段， $Z$ 方向由 `0`、`10` 与 `60 m` 划分为 `2` 段。默认教学网格模式下，三向每段单元数分别为 `nx = [10, 14, 14, 14, 12]`、`ny = [12, 22, 12]` 与 `nz = [14, 10]`。
 
 网格在近壁面与屋顶高度 `Z = 10 m` 两侧施加双向几何加密渐变率。两处建筑灰块不生成流体单元，暴露壁面经 `createPatch` 汇总为 `buildings`。
 
@@ -114,7 +114,7 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 ### 4.1 贴体结构化网格质量核查
 
-以下两张图为 ParaView 无头管线在街谷中轴面 $y = 125.0\text{ m}$ 导出的全计算域 `XZ` 纵剖网格，以及覆盖 $x \in [30, 100]\text{ m}$、$z \in [0, 25]\text{ m}$ 的近建筑局部放大视图。
+以下两张图为 ParaView 无头管线在街谷中轴面 $y = 125.0\text{ m}$ 导出的全计算域 `XZ` 纵剖网格，以及覆盖 $x \in [30, 100]\text{ m}$、 $z \in [0, 25]\text{ m}$ 的近建筑局部放大视图。
 
 ![过街谷中轴面的全计算域 28 块结构化 XZ 纵剖网格 ParaView 无头渲染图](assets/umcf-tutorial-01-streetcanyon-cfd/mesh_full.png)
 
@@ -165,13 +165,13 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 | $U_x$ | `1.00e+00` | `3.05e-03` | `1.87e-03` | `1.26e-03` |
 | $U_y$ | `1.00e+00` | `1.63e-02` | `1.02e-02` | `7.64e-03` |
 | $U_z$ | `1.00e+00` | `2.21e-02` | `1.39e-02` | `1.11e-02` |
-| $p_{\text{rgh}}$ | `9.27e-01` | `4.14e-02` | `2.89e-02` | `1.49e-02` |
+| $p _ {\text{rgh}}$ | `9.27e-01` | `4.14e-02` | `2.89e-02` | `1.49e-02` |
 | $h$ | `2.57e-02` | `1.15e-02` | `8.48e-03` | `3.89e-03` |
 | $w$ | `1.00e+00` | `3.71e-03` | `1.19e-03` | `4.68e-04` |
 | $k$ | `1.00e+00` | `1.48e-02` | `1.39e-02` | `1.97e-03` |
 | $\varepsilon$ | `9.65e-01` | `2.90e-03` | `1.73e-03` | `6.59e-04` |
 
-第 `120` 步时，动量分量 $U_x$、显焓 $h$、比湿 $w$ 与湍流耗散率 $\varepsilon$ 初始残差已降至 `4.68e-04` 至 `3.89e-03`。垂向速度 $U_z$ 与压强 $p_{\text{rgh}}$ 残差仍处于 `1.11e-02` 至 `1.49e-02` 量级。
+第 `120` 步时，动量分量 $U_x$、显焓 $h$、比湿 $w$ 与湍流耗散率 $\varepsilon$ 初始残差已降至 `4.68e-04` 至 `3.89e-03`。垂向速度 $U_z$ 与压强 $p _ {\text{rgh}}$ 残差仍处于 `1.11e-02` 至 `1.49e-02` 量级。
 
 全计算域进出口质量通量 `phi` 积分校核显示，入口 `inlet` 净流入为 `-103,720.68 kg/s`，出口 `outlet` 净流出为 `+103,720.74 kg/s`。其余 `8` 个滑移面与无滑移壁面通量总和为 `10⁻¹⁵ kg/s` 机器零量级。进出口净质量守恒相对偏差仅 `5.21e-07`，即 `0.000052%`，瞬时全局连续性误差收敛至 `1.58e-08`。
 
@@ -183,7 +183,7 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 上图上排为原生参数化采样平面构造链。名为 `Slice Origin` 的 `Construct Point` 以面板 `30` 为 `X`、滑块 `Slice Y (m)` 为 `Y`、面板 `0` 为 `Z` 生成原点。`Slice Y (m)` 默认 `125.0`，范围 `100.0` 至 `150.0`。原点接入 `XZ Plane` 建立过街谷中轴的铅垂平面。
 
-`Rectangle` 接受 `0 To 70` 与 `0 To 25` 区间，围成 $x \in [30, 100]\text{ m}$、$z \in [0, 25]\text{ m}$ 矩形。经 `Boundary Surfaces` 转面后接入名为 `Probe Mesh` 的 `Mesh Surface`，按 `U = 70` 与 `V = 25` 细分为 `1,750` 个 `1.0 m` 四边形单元。
+`Rectangle` 接受 `0 To 70` 与 `0 To 25` 区间，围成 $x \in [30, 100]\text{ m}$、 $z \in [0, 25]\text{ m}$ 矩形。经 `Boundary Surfaces` 转面后接入名为 `Probe Mesh` 的 `Mesh Surface`，按 `U = 70` 与 `V = 25` 细分为 `1,750` 个 `1.0 m` 四边形单元。
 
 上图下排将 `Probe Mesh` 连入 `BF Post Probe Grid` 的 `_geo` 端口，设 `_name_ = section` 与 `_fields_` 为 `U`、`T`、`w`。
 
@@ -195,7 +195,7 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 ## 6. 街谷浮力混合对流流场与热湿分布
 
-以下四张过街谷中轴面 $y = 125.0\text{ m}$ 的 `XZ` 纵剖云图覆盖 $x \in [30, 100]\text{ m}$、$z \in [0, 25]\text{ m}$。图件均对齐画布中的 Ladybug 原生色带索引 `0` 与连续着色模式 `color_mode = 1`，经无头管线正立投影导出。
+以下四张过街谷中轴面 $y = 125.0\text{ m}$ 的 `XZ` 纵剖云图覆盖 $x \in [30, 100]\text{ m}$、 $z \in [0, 25]\text{ m}$。图件均对齐画布中的 Ladybug 原生色带索引 `0` 与连续着色模式 `color_mode = 1`，经无头管线正立投影导出。
 
 切片网格共含 `1,750` 个单元中心探针。后置解析器将落入 `bldg_west` 与 `bldg_east` 实体内部的各 `100` 个点位按原始索引置空，在云图中形成白色建筑矩形空腔。其余 `1,550` 个有效流体点对应第 `1` 小时末 $t = 3600\text{ s}$ 的风热湿分布。
 
@@ -207,18 +207,18 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 ![过街谷中轴面的水汽比湿 w 分布切片图](assets/umcf-tutorial-01-streetcanyon-cfd/field_w.svg)
 
-将切片内 `1,550` 个有效流体点划分为上游迎风前区 $x < 50\text{ m},\, z < 10\text{ m}$、街谷内部 $x \in (60, 70)\text{ m},\, z < 10\text{ m}$、下游东建筑尾流区 $x > 80\text{ m},\, z < 10\text{ m}$ 与屋顶上方区 $z > 10\text{ m}$。全切片极值及各分区均值统计如下两表。
+将切片内 `1,550` 个有效流体点划分为上游迎风前区 $x < 50\text{ m},\thinspace z < 10\text{ m}$、街谷内部 $x \in (60, 70)\text{ m},\thinspace z < 10\text{ m}$、下游东建筑尾流区 $x > 80\text{ m},\thinspace z < 10\text{ m}$ 与屋顶上方区 $z > 10\text{ m}$。全切片极值及各分区均值统计如下两表。
 
 | 中轴纵剖面物理量 | 最小值 | 平均值 | 最大值 |
 | :--- | :---: | :---: | :---: |
-| 三维风速大小 $\|\mathbf{U}\|$ | `0.055 m/s` | `3.413 m/s` | `6.261 m/s` |
+| 三维风速大小 $\lVert\mathbf{U}\rVert$ | `0.055 m/s` | `3.413 m/s` | `6.261 m/s` |
 | 流向速度 $U_x$ | `-2.172 m/s` | `2.895 m/s` | `6.218 m/s` |
 | 展向速度 $U_y$ | `-0.169 m/s` | `-0.0001 m/s` | `0.045 m/s` |
 | 垂向速度 $U_z$ | `-0.652 m/s` | `0.727 m/s` | `2.790 m/s` |
 | 空气温度 $T$ | `12.60 °C` | `13.54 °C` | `25.03 °C` |
 | 水汽比湿 $w$ | `0.007448 kg/kg` | `0.007476 kg/kg` | `0.007926 kg/kg` |
 
-| 空间分区（有效点数） | 平均 $\|\mathbf{U}\|$ | 平均 $U_x$ | 平均 $U_z$ | 平均 $T$ | 平均 $w$ |
+| 空间分区（有效点数） | 平均 $\lVert\mathbf{U}\rVert$ | 平均 $U_x$ | 平均 $U_z$ | 平均 $T$ | 平均 $w$ |
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | 上游迎风区（`200`） | `2.346 m/s` | `+2.185 m/s` | `+0.491 m/s` | `13.14 °C` | `0.007468 kg/kg` |
 | 街谷内部（`100`） | `1.844 m/s` | `+0.554 m/s` | `+1.716 m/s` | `14.49 °C` | `0.007509 kg/kg` |
@@ -240,7 +240,7 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 在 `field_Ux.svg` 与 `field_U.svg` 中，西风逼近 `bldg_west` 迎风立面底部时受阻，形成驻点低速区与前缘逆流。上游迎风区最低流向速度为 `-0.931 m/s`。气流越过西建筑前檐后，分离剪切层在两栋建筑屋顶上方形成局部回流泡，屋顶上方最低 $U_x = -0.868\text{ m/s}$。
 
-大尺度逆流结构出现在 `bldg_east` 背风侧下游尾流区 $x \in (80, 100]\text{ m},\, z < 10\text{ m}$。该区 `200` 个流体点中有 `172` 个点为负向流向速度，平均 $U_x$ 为 `-0.951 m/s`。底部回流核心极值为 `-2.172 m/s`，与上方高速剪切层围合成跨度超过 `20 m` 的顺时针尾涡。
+大尺度逆流结构出现在 `bldg_east` 背风侧下游尾流区 $x \in (80, 100]\text{ m},\thinspace z < 10\text{ m}$。该区 `200` 个流体点中有 `172` 个点为负向流向速度，平均 $U_x$ 为 `-0.951 m/s`。底部回流核心极值为 `-2.172 m/s`，与上方高速剪切层围合成跨度超过 `20 m` 的顺时针尾涡。
 
 ### 6.3 气温与比湿羽流的同源分布
 

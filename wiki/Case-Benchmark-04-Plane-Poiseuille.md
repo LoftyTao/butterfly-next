@@ -15,23 +15,23 @@
 
 ### 封闭解析解
 
-在稳态充分发展平行流动中，$u_y = 0$ 且 $\partial u_x / \partial x = 0$，连续性方程自动满足。动量方程退化为压力梯度与黏性扩散项的常微分平衡方程，其中 $p$ 为运动压力，单位为 $\text{m}^2/\text{s}^2$。
+在稳态充分发展平行流动中， $u_y = 0$ 且 $\partial u_x / \partial x = 0$，连续性方程自动满足。动量方程退化为压力梯度与黏性扩散项的常微分平衡方程，其中 $p$ 为运动压力，单位为 $\text{m}^2/\text{s}^2$。
 
 $$\frac{\partial p}{\partial y} = 0, \qquad \nu \frac{d^2 u_x}{d y^2} = \frac{dp}{dx} = \text{const}$$
 
-在上下固壁 $y = 0$ 与 $y = H$ 施加无滑移条件 $u_x(0) = u_x(H) = 0$，沿 $y$ 方向两次积分并结合平均流速 $\bar{U} = \frac{1}{H}\int_0^H u_x(y)\,dy = 0.2\text{ m/s}$，得到速度、峰值速度、压力梯度与通道总压降的解析表达式。
+在上下固壁 $y = 0$ 与 $y = H$ 施加无滑移条件 $u_x(0) = u_x(H) = 0$，沿 $y$ 方向两次积分并结合平均流速 $\bar{U} = \frac{1}{H}\int_0^H u_x(y)\thinspace dy = 0.2\text{ m/s}$，得到速度、峰值速度、压力梯度与通道总压降的解析表达式。
 
-$$u_x(y) = 6\bar{U}\frac{y}{H}\left(1 - \frac{y}{H}\right) = \bar{U}\left(15.0\,y - 37.5\,y^2\right) = 3.0\,y - 7.5\,y^2$$
+$$u_x(y) = 6\bar{U}\frac{y}{H}\left(1 - \frac{y}{H}\right) = \bar{U}\left(15.0\thinspace y - 37.5\thinspace y^2\right) = 3.0\thinspace y - 7.5\thinspace y^2$$
 
-$$U_{\max} = u_x\!\left(\frac{H}{2}\right) = \frac{3}{2}\bar{U} = 0.30\text{ m/s}$$
+$$U_{\max} = u_x\left(\frac{H}{2}\right) = \frac{3}{2}\bar{U} = 0.30\text{ m/s}$$
 
 $$\frac{dp}{dx} = -\frac{12\nu\bar{U}}{H^2} = -\frac{12 \times 0.001 \times 0.2}{0.4^2} = -0.015\text{ m/s}^2, \qquad \Delta p = -\frac{dp}{dx}L = 0.060\text{ m}^2/\text{s}^2$$
 
-出口截面 $x = L = 4.0\text{ m}$ 设定参考运动压力 $p(L) = 0$，因此沿程分布满足 $p(x) = 0.015\,(4.0 - x)$，入口理论压力为 $0.060\text{ m}^2/\text{s}^2$。对速度场求旋度，展向涡量 $\omega_z$ 呈严格线性反对称分布，上下壁面处达到极值 $\mp 3.0\text{ s}^{-1}$，中线 $y = 0.2\text{ m}$ 处为零。
+出口截面 $x = L = 4.0\text{ m}$ 设定参考运动压力 $p(L) = 0$，因此沿程分布满足 $p(x) = 0.015\thinspace(4.0 - x)$，入口理论压力为 $0.060\text{ m}^2/\text{s}^2$。对速度场求旋度，展向涡量 $\omega_z$ 呈严格线性反对称分布，上下壁面处达到极值 $\mp 3.0\text{ s}^{-1}$，中线 $y = 0.2\text{ m}$ 处为零。
 
-$$\omega_z(y) = \frac{\partial u_y}{\partial x} - \frac{\partial u_x}{\partial y} = -6\bar{U}\left(\frac{1}{H} - \frac{2y}{H^2}\right) = -3.0 + 15.0\,y$$
+$$\omega_z(y) = \frac{\partial u_y}{\partial x} - \frac{\partial u_x}{\partial y} = -6\bar{U}\left(\frac{1}{H} - \frac{2y}{H^2}\right) = -3.0 + 15.0\thinspace y$$
 
-按通道高度计算的雷诺数为 $Re_H = \bar{U}H/\nu = 80$，按水力直径 $D_h = 2H = 0.8\text{ m}$ 计算则为 $Re_{D_h} = 160$，远低于转捩临界值。入口 $x = 0$ 直接施加充分发展抛物线剖面，理想状态下全通道各截面速度分布保持一致，理论单宽体积流量为 $Q = \bar{U}H = 0.080\text{ m}^2/\text{s}$。
+按通道高度计算的雷诺数为 $Re_H = \bar{U}H/\nu = 80$，按水力直径 $D_h = 2H = 0.8\text{ m}$ 计算则为 $Re _ {D_h} = 160$，远低于转捩临界值。入口 $x = 0$ 直接施加充分发展抛物线剖面，理想状态下全通道各截面速度分布保持一致，理论单宽体积流量为 $Q = \bar{U}H = 0.080\text{ m}^2/\text{s}$。
 
 ## 2. 参数化通道几何与边界条件搭建
 
@@ -45,7 +45,7 @@ $$\omega_z(y) = \frac{\partial u_y}{\partial x} - \frac{\partial u_x}{\partial y
 
 `Channel Quad` 的 `S` 输出连入 `Deconstruct Brep` 的 `B` 端口，拆解出逆时针排列的四条边列表 `E`。
 
-右侧四个并行 `List Item` 分别以索引 `0`、`2`、`1` 与 `3` 提取底边 `Bottom`、顶边 `Top`、出口边 `Outlet` 与入口边 `Inlet`，位置为 $y = 0$、$y = 0.4\text{ m}$、$x = 4.0\text{ m}$ 与 $x = 0$。底边与顶边经 `Merge` 节点 `Wall Edges` 合并。
+右侧四个并行 `List Item` 分别以索引 `0`、`2`、`1` 与 `3` 提取底边 `Bottom`、顶边 `Top`、出口边 `Outlet` 与入口边 `Inlet`，位置为 $y = 0$、 $y = 0.4\text{ m}$、 $x = 4.0\text{ m}$ 与 $x = 0$。底边与顶边经 `Merge` 节点 `Wall Edges` 合并。
 
 下方 Ladybug Tools 平面拓扑图给出了 `Channel Quad` 与四条拆解边的空间位置，并标注了后续参与网格划分的流向边与展向边。
 
@@ -59,7 +59,7 @@ $$\omega_z(y) = \frac{\partial u_y}{\partial x} - \frac{\partial u_x}{\partial y
 
 第三条入口支路先构造抛物线剖面。面板 `0.2` 连入原生 `Unit X` 节点 `U_in` 的 `F` 端口，生成 `(0.2, 0, 0)` 接入 `BF Inlet` 的 `_velocity` 端口，等温工况下 `_temperature_c_` 留空。随后 `BF Inlet` 的 `bc` 输出连入 `BF Velocity Profile` 的 `_inlet` 端口，原生 `Unit Y` 节点 `Profile Axis` 连入 `_axis` 端口。
 
-多行面板 `Parabola Poly` 提供二次多项式无量纲系数 `0`、`15.0` 与 `-37.5`，分别对应 $0$、$6/0.4$ 与 $-6/0.4^2$，接入 `_factors` 端口。
+多行面板 `Parabola Poly` 提供二次多项式无量纲系数 `0`、`15.0` 与 `-37.5`，分别对应 $0$、 $6/0.4$ 与 $-6/0.4^2$，接入 `_factors` 端口。
 
 > [!NOTE]
 > `positions_` 与 `origin_` 保持留空，表示以 $y = 0$ 为原点启用解析多项式模式。若改变通道高度 `Height (m)`，`Parabola Poly` 中的一次项与二次项系数须按 $6/H$ 与 $-6/H^2$ 同步匹配，否则截面平均流速不再等于 `U_in`。
@@ -132,11 +132,11 @@ ParaView 无头渲染 `Surface With Edges` 平行投影视图如下，网格线�
 
 `time_step_`、`interval_`、`keep_`、`turbulence_` 与 `forces_` 均留空，按稳态层流 SIMPLE 算法运行并保留终态结果。底部 `Write Only` 与 `Run CFD` 分别接入 `_write_` 与 `run_`，右侧 `Solver Report` 展示执行摘要。
 
-`Run CFD` 切为 `True` 后执行 800 步迭代。初始残差由第 5 步的 $U_x = 5.67 \times 10^{-2}$、$U_y = 1.81 \times 10^{-1}$ 与 $p = 5.78 \times 10^{-2}$ 下降。
+`Run CFD` 切为 `True` 后执行 800 步迭代。初始残差由第 5 步的 $U_x = 5.67 \times 10^{-2}$、 $U_y = 1.81 \times 10^{-1}$ 与 $p = 5.78 \times 10^{-2}$ 下降。
 
 第 200 步降至 $U_x = 1.36 \times 10^{-5}$ 与 $p = 8.56 \times 10^{-6}$，第 400 步降至 $U_x = 1.68 \times 10^{-8}$ 与 $p = 1.28 \times 10^{-8}$。
 
-第 800 步终态残差为 $U_x = 2.40 \times 10^{-11}$、$U_y = 4.87 \times 10^{-7}$ 与 $p = 1.01 \times 10^{-8}$，全局连续性误差为 $1.39 \times 10^{-12}$。
+第 800 步终态残差为 $U_x = 2.40 \times 10^{-11}$、 $U_y = 4.87 \times 10^{-7}$ 与 $p = 1.01 \times 10^{-8}$，全局连续性误差为 $1.39 \times 10^{-12}$。
 
 ### 与 Poiseuille 解析解的定量误差
 
@@ -155,7 +155,7 @@ ParaView 无头渲染 `Surface With Edges` 平行投影视图如下，网格线�
 
 中段与出口探针速度剖面的 $L_2$ 相对误差均约 `0.071%`，原始计算网格中心上的 $L_2$ 误差为 `0.036%`，全通道横向速度最大值仅 `5.00e-05 m/s`。对 80 列探针断面平均压力作最小二乘线性回归，拟合斜率 `-0.014987 m/s²` 相对理论值 `-0.015000 m/s²` 的误差为 `0.0840%`，决定系数 $R^2 = 0.9999995$，截面内横向压力极差中位数为 `2.56e-09 m²/s²`。
 
-在涡量方面，`80` 乘 `20` 规则探针网格距壁面最近的两行面心位于 $y = 0.01\text{ m}$ 与 $y = 0.39\text{ m}$，对应理论值 $\mp 2.85000\text{ s}^{-1}$。中段与出口实测极值为 $\mp 2.84745\text{ s}^{-1}$ 与 $\mp 2.84746\text{ s}^{-1}$，$L_2$ 相对误差为 `0.0891%`。
+在涡量方面，`80` 乘 `20` 规则探针网格距壁面最近的两行面心位于 $y = 0.01\text{ m}$ 与 $y = 0.39\text{ m}$，对应理论值 $\mp 2.85000\text{ s}^{-1}$。中段与出口实测极值为 $\mp 2.84745\text{ s}^{-1}$ 与 $\mp 2.84746\text{ s}^{-1}$， $L_2$ 相对误差为 `0.0891%`。
 
 在流量守恒方面，直接积分进出口两个 41 面物理边界得到的单宽流量均为 `0.08002380 m²/s`，相对守恒误差为 `7.5e-08%`。较连续解析值 `0.08000000 m²/s` 高出的 `2.38e-05 m²/s`，等于 41 格中点法对二次抛物线的离散截断项 $\frac{1}{12}\Delta y^2 \cdot |u''| \cdot H$。
 
@@ -200,7 +200,7 @@ ParaView 无头渲染 `Surface With Edges` 平行投影视图如下，网格线�
 ## 7. 计算假设与局限
 
 > [!NOTE]
-> 本案例在入口直接施加充分发展抛物线速度剖面，且 `BF Incompressible Recipe` 的 `turbulence_` 端口留空以按层流求解。该设定不涉及入口边界层发展段长度 $L_e \approx 0.05\,Re_H H$ 的演化过程，也不适用于超过转捩临界雷诺数的流动状态。
+> 本案例在入口直接施加充分发展抛物线速度剖面，且 `BF Incompressible Recipe` 的 `turbulence_` 端口留空以按层流求解。该设定不涉及入口边界层发展段长度 $L_e \approx 0.05\thinspace Re_H H$ 的演化过程，也不适用于超过转捩临界雷诺数的流动状态。
 
 同样采用纯原生参数化建模并引入变截面收缩扩张的通道算例见 [弧壁收缩通道](Case-Benchmark-05-Constricted-Duct.md)。
 

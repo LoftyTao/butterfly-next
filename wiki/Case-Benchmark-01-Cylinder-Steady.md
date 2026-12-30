@@ -23,17 +23,17 @@ $$\nabla \cdot \mathbf{u} = 0$$
 
 $$(\mathbf{u} \cdot \nabla)\mathbf{u} = -\nabla p + \nu \nabla^2 \mathbf{u}$$
 
-入口截面 $x = 0$ 施加充分发展平行板层流抛物线速度剖面，分布形式与 [平行板层流通道](Case-Benchmark-04-Plane-Poiseuille.md) 一致。截面平均流速为 $\bar{U} = 0.2\text{ m/s}$，槽道中线峰值流速为 $U_{\max} = 1.5\bar{U} = 0.3\text{ m/s}$，竖向速度与法向压力梯度均为零。
+入口截面 $x = 0$ 施加充分发展平行板层流抛物线速度剖面，分布形式与 [平行板层流通道](Case-Benchmark-04-Plane-Poiseuille.md) 一致。截面平均流速为 $\bar{U} = 0.2\text{ m/s}$，槽道中线峰值流速为 $U _ {\max} = 1.5\bar{U} = 0.3\text{ m/s}$，竖向速度与法向压力梯度均为零。
 
-$$u_x(0, y) = \bar{U}\left(\frac{6}{H}y - \frac{6}{H^2}y^2\right) = 2.92682926829\, y - 7.13860797145\, y^2, \quad u_y = 0, \quad \frac{\partial p}{\partial n} = 0$$
+$$u_x(0, y) = \bar{U}\left(\frac{6}{H}y - \frac{6}{H^2}y^2\right) = 2.92682926829\thinspace y - 7.13860797145\thinspace y^2, \quad u_y = 0, \quad \frac{\partial p}{\partial n} = 0$$
 
 出口截面 $x = 2.2\text{ m}$ 给定参考静压 $p = 0$，上下槽道壁与圆柱表面均施加无滑移条件 $\mathbf{u} = \mathbf{0}$。以圆柱直径和截面平均流速计算的雷诺数为 20。
 
 $$Re = \frac{\bar{U}D}{\nu} = \frac{0.2 \times 0.1}{0.001} = 20$$
 
-该雷诺数远低于圆柱绕流转入周期脱涡的临界值 $Re_{\text{crit}} \approx 47$，因此本案例采用稳态层流求解，不引入湍流模型。
+该雷诺数远低于圆柱绕流转入周期脱涡的临界值 $Re _ {\text{crit}} \approx 47$，因此本案例采用稳态层流求解，不引入湍流模型。
 
-圆柱表面 `body` 上的阻力 $F_D$ 沿 $+X$ 方向，升力 $F_L$ 沿 $+Y$ 方向。依据参考投影面积 $A_{\text{ref}} = D d_z = 0.001\text{ m}^2$ 与特征速度 $\bar{U} = 0.2\text{ m/s}$，归一化阻力系数 $C_D$ 与升力系数 $C_L$ 定义如下。
+圆柱表面 `body` 上的阻力 $F_D$ 沿 $+X$ 方向，升力 $F_L$ 沿 $+Y$ 方向。依据参考投影面积 $A _ {\text{ref}} = D d_z = 0.001\text{ m}^2$ 与特征速度 $\bar{U} = 0.2\text{ m/s}$，归一化阻力系数 $C_D$ 与升力系数 $C_L$ 定义如下。
 
 $$C_D = \frac{2F_D}{\rho \bar{U}^2 A_{\text{ref}}}, \qquad C_L = \frac{2F_L}{\rho \bar{U}^2 A_{\text{ref}}}$$
 
@@ -49,7 +49,7 @@ $$C_D = \frac{2F_D}{\rho \bar{U}^2 A_{\text{ref}}}, \qquad C_L = \frac{2F_L}{\rh
 
 随后 `BF Inlet` 的 `bc` 输出连入 `BF Velocity Profile` 的 `_inlet` 端口。下方原生 `Unit Y` 输出轴向矢量 `(0, 1, 0)` 连入 `_axis` 端口，指定速度随 $y$ 坐标分布。
 
-多行面板 `Parabola Poly` 提供二次多项式的三个无量纲因子 `0`、`14.6341463415` 与 `-35.6930398572`，分别对应 $0$、$6/0.41$ 与 $-6/0.41^2$，接入 `_factors` 端口。
+多行面板 `Parabola Poly` 提供二次多项式的三个无量纲因子 `0`、`14.6341463415` 与 `-35.6930398572`，分别对应 $0$、 $6/0.41$ 与 $-6/0.41^2$，接入 `_factors` 端口。
 
 > [!NOTE]
 > `BF Velocity Profile` 的 `positions_` 与 `origin_` 端口保持留空，表示启用解析多项式模式且坐标原点位于 $y = 0$。写出边界字典时，组件自动将三个无量纲因子与基准流速 `0.2` 相乘，生成 `fixedProfile polynomial` 抛物线入口。
@@ -145,9 +145,9 @@ $$C_D = \frac{2F_D}{\rho \bar{U}^2 A_{\text{ref}}}, \qquad C_L = \frac{2F_L}{\rh
 
 ### 收敛历程与基准对比
 
-将 `Run CFD` 切换为 `True` 后，组件执行建网、`checkMesh` 检验与稳态迭代。第 5 步初始残差为 $U_x = 8.48 \times 10^{-2}$、$U_y = 2.14 \times 10^{-1}$ 与 $p = 2.76 \times 10^{-1}$。
+将 `Run CFD` 切换为 `True` 后，组件执行建网、`checkMesh` 检验与稳态迭代。第 5 步初始残差为 $U_x = 8.48 \times 10^{-2}$、 $U_y = 2.14 \times 10^{-1}$ 与 $p = 2.76 \times 10^{-1}$。
 
-残差随后单调下降，至第 550 步收敛于 $U_x = 4.15 \times 10^{-8}$、$U_y = 9.85 \times 10^{-8}$ 与 $p = 5.31 \times 10^{-8}$，达到阈值后自动写盘停止。
+残差随后单调下降，至第 550 步收敛于 $U_x = 4.15 \times 10^{-8}$、 $U_y = 9.85 \times 10^{-8}$ 与 $p = 5.31 \times 10^{-8}$，达到阈值后自动写盘停止。
 
 右侧 `BF Read Forces` 从 `case_dir` 读取升阻力时程，在 `drag` 与 `lift` 端口输出收敛后的气动力系数。下表将本算例结果与 Schäfer 与 Turek（1996）2D-1 基准区间逐项对照。
 
@@ -213,7 +213,7 @@ $$C_D = \frac{2F_D}{\rho \bar{U}^2 A_{\text{ref}}}, \qquad C_L = \frac{2F_L}{\rh
 ## 7. 计算假设与局限
 
 > [!NOTE]
-> 本算例基于 14,000 单元单套 O-Grid 网格完成稳态层流求解，未开展多套连续加密网格的网格独立性检验。当前留空 `time_step_` 的稳态配置仅适用于雷诺数低于临界脱涡阈值 $Re_{\text{crit}} \approx 47$ 的流动区间。
+> 本算例基于 14,000 单元单套 O-Grid 网格完成稳态层流求解，未开展多套连续加密网格的网格独立性检验。当前留空 `time_step_` 的稳态配置仅适用于雷诺数低于临界脱涡阈值 $Re _ {\text{crit}} \approx 47$ 的流动区间。
 
 相同几何拓扑在 $Re = 100$ 下的瞬态周期脱涡算例见 [非稳态圆柱脱涡](Case-Benchmark-02-Cylinder-Shedding.md)。
 

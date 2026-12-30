@@ -10,25 +10,25 @@
 
 ### 室内外一体化计算域
 
-外部流场包围盒覆盖 $x \in [-1.75, 5.25]\text{ m}$、$y \in [-7.0, 7.0]\text{ m}$ 与 $z \in [0.0, 7.5]\text{ m}$。其总尺寸为 $7.0\text{ m} \times 14.0\text{ m} \times 7.5\text{ m}$，名义总容积为 $735.0\text{ m}^3$。南侧迎风入口 `boundingBoxIn` 位于 $y = -7.0\text{ m}$，沿 $+Y$ 方向以低风速 $\mathbf{u}_{\text{in}} = (0, 0.1, 0)\text{ m/s}$ 送入室外新风。进风温度为 $T_{\text{out}} = 12.0\,^\circ\text{C}$ 即 $285.15\text{ K}$，二氧化碳浓度为 $400\text{ ppm}$。北侧出口 `boundingBoxOut` 位于 $y = 7.0\text{ m}$，设为零表压自由出口。东、西、地面与顶面四面外盒壁面维持 $12.0\,^\circ\text{C}$ 恒温无滑移边界。
+外部流场包围盒覆盖 $x \in [-1.75, 5.25]\text{ m}$、 $y \in [-7.0, 7.0]\text{ m}$ 与 $z \in [0.0, 7.5]\text{ m}$。其总尺寸为 $7.0\text{ m} \times 14.0\text{ m} \times 7.5\text{ m}$，名义总容积为 $735.0\text{ m}^3$。南侧迎风入口 `boundingBoxIn` 位于 $y = -7.0\text{ m}$，沿 $+Y$ 方向以低风速 $\mathbf{u} _ {\text{in}} = (0, 0.1, 0)\text{ m/s}$ 送入室外新风。进风温度为 $T _ {\text{out}} = 12.0\thinspace^\circ\text{C}$ 即 $285.15\text{ K}$，二氧化碳浓度为 $400\text{ ppm}$。北侧出口 `boundingBoxOut` 位于 $y = 7.0\text{ m}$，设为零表压自由出口。东、西、地面与顶面四面外盒壁面维持 $12.0\thinspace^\circ\text{C}$ 恒温无滑移边界。
 
 包围盒中部设置壁厚 $0.20\text{ m}$ 的实体房间壳体 `wall`。其外轮廓为 $[-0.20, 3.70] \times [-0.20, 3.70] \times [0.0, 3.20]\text{ m}$，室内净空腔为 $[0.0, 3.50] \times [0.0, 3.50] \times [0.20, 3.00]\text{ m}$，名义室内容积为 $34.30\text{ m}^3$。南墙开设净宽 $1.40\text{ m}$、净高 $1.20\text{ m}$ 的矩形窗洞，范围为 $x \in [1.20, 2.60]\text{ m}$ 与 $z \in [1.10, 2.30]\text{ m}$，开口面积为 $1.68\text{ m}^2$。
 
-窗洞内侧布置厚 $0.08\text{ m}$ 的平开窗扇 `window`。初始包络为 $[1.28, 2.52] \times [0.10, 0.18] \times [1.18, 2.22]\text{ m}$，四周保留 $0.08\text{ m}$ 间隙以免贴体网格畸变。窗扇绕西侧铰链轴 $(1.28, 0.14, 1.18)$ 沿 $+Z$ 轴向室内旋转开启 $36^\circ$。厚墙壳体与窗扇表面均维持 $T_{\text{wall}} = 22.0\,^\circ\text{C}$ 即 $295.15\text{ K}$ 等温无滑移边界，红外发射率为 $0.98$。
+窗洞内侧布置厚 $0.08\text{ m}$ 的平开窗扇 `window`。初始包络为 $[1.28, 2.52] \times [0.10, 0.18] \times [1.18, 2.22]\text{ m}$，四周保留 $0.08\text{ m}$ 间隙以免贴体网格畸变。窗扇绕西侧铰链轴 $(1.28, 0.14, 1.18)$ 沿 $+Z$ 轴向室内旋转开启 $36^\circ$。厚墙壳体与窗扇表面均维持 $T _ {\text{wall}} = 22.0\thinspace^\circ\text{C}$ 即 $295.15\text{ K}$ 等温无滑移边界，红外发射率为 $0.98$。
 
 ### 人体边界与初始条件
 
 室内距南窗 $2.20\text{ m}$ 处放置坐姿 LOD0 呼吸人体 `occupant_1`。足底基点为 $(2.0, 2.2, 0.25)\text{ m}$，高出地板 $z = 0.20\text{ m}$ 处 $0.05\text{ m}$。肩宽为 $0.34\text{ m}$，胸厚为 $0.17\text{ m}$，总高为 $1.08\text{ m}$，头顶至口中心距为 $0.17\text{ m}$。朝向角为 $180^\circ$，面朝 $-Y$ 方向正对南窗。
 
-体表温度维持 $34.7\,^\circ\text{C}$ 即 $307.85\text{ K}$。重体力基准口面积放大 `10` 倍后为 $0.0025\text{ m}^2$。分钟通气量保持 $7.2\text{ L/min}$ 即 $1.2 \times 10^{-4}\text{ m}^3/\text{s}$，对应质量守恒呼气速度 $0.048\text{ m/s}$。呼气温度为 $36.0\,^\circ\text{C}$，二氧化碳浓度为 $46,000\text{ ppm}$。扣除厚墙 $14.036\text{ m}^3$、窗扇 $0.1032\text{ m}^3$ 与人体 $0.0624\text{ m}^3$ 后，理论流体总容积为 $720.7984\text{ m}^3$，其中室内有效流体容积为 $34.1344\text{ m}^3$。
+体表温度维持 $34.7\thinspace^\circ\text{C}$ 即 $307.85\text{ K}$。重体力基准口面积放大 `10` 倍后为 $0.0025\text{ m}^2$。分钟通气量保持 $7.2\text{ L/min}$ 即 $1.2 \times 10^{-4}\text{ m}^3/\text{s}$，对应质量守恒呼气速度 $0.048\text{ m/s}$。呼气温度为 $36.0\thinspace^\circ\text{C}$，二氧化碳浓度为 $46,000\text{ ppm}$。扣除厚墙 $14.036\text{ m}^3$、窗扇 $0.1032\text{ m}^3$ 与人体 $0.0624\text{ m}^3$ 后，理论流体总容积为 $720.7984\text{ m}^3$，其中室内有效流体容积为 $34.1344\text{ m}^3$。
 
-初始时刻 $t = 0\text{ s}$ 全域空气静止。初始温度为 $T_0 = 26.85\,^\circ\text{C}$ 即 $300.0\text{ K}$，初始二氧化碳浓度为 $C_0 = 1000\text{ ppm}$。结合建筑高度 $H_b = 3.2\text{ m}$、来流风速 $0.1\text{ m/s}$ 与初始温差 $\Delta T = 14.85\text{ K}$，理查森数估算如下。
+初始时刻 $t = 0\text{ s}$ 全域空气静止。初始温度为 $T_0 = 26.85\thinspace^\circ\text{C}$ 即 $300.0\text{ K}$，初始二氧化碳浓度为 $C_0 = 1000\text{ ppm}$。结合建筑高度 $H_b = 3.2\text{ m}$、来流风速 $0.1\text{ m/s}$ 与初始温差 $\Delta T = 14.85\text{ K}$，理查森数估算如下。
 
 $$\text{Ri} = \frac{g \beta \Delta T H_b}{U_{\text{in}}^2} \approx \frac{9.81 \times (1/293) \times 14.85 \times 3.2}{0.1^2} \approx 1.59 \times 10^2 \gg 1$$
 
 ### 瞬态多组分控制方程
 
-计算域处于强浮力主导的混合自然通风区。OpenFOAM Foundation v13 的 `multicomponentFluid` 求解器联立求解可压缩连续性、RNG $k$--$\varepsilon$ 雷诺平均动量、总焓能量、P1 辐射与二元理想气体组分输运方程。
+计算域处于强浮力主导的混合自然通风区。OpenFOAM Foundation v13 的 `multicomponentFluid` 求解器联立求解可压缩连续性、RNG $k\text{-}\varepsilon$ 雷诺平均动量、总焓能量、P1 辐射与二元理想气体组分输运方程。
 
 $$\frac{\partial \rho}{\partial t} + \nabla \cdot (\rho \mathbf{u}) = 0$$
 
@@ -36,7 +36,7 @@ $$\frac{\partial (\rho \mathbf{u})}{\partial t} + \nabla \cdot (\rho \mathbf{u}\
 
 $$\frac{\partial (\rho Y_{\text{CO}_2})}{\partial t} + \nabla \cdot (\rho \mathbf{u} Y_{\text{CO}_2}) = \nabla \cdot \left(\rho \left(D_{\text{CO}_2} + \frac{\nu_t}{Sc_t}\right) \nabla Y_{\text{CO}_2}\right)$$
 
-式中 $p_{\text{rgh}} = p - \rho \mathbf{g} \cdot \mathbf{x}$，湍流施密特数为 $Sc_t = 0.7$，湍流普朗特数为 $Pr_t = 0.85$。后处理按 $M_{\text{air}} = 28.9647\text{ g/mol}$ 与 $M_{\text{CO}_2} = 44.01\text{ g/mol}$ 将质量分数 $Y_{\text{CO}_2}$ 换算为体积分数浓度 $\text{ppmv}$。
+式中 $p _ {\text{rgh}} = p - \rho \mathbf{g} \cdot \mathbf{x}$，湍流施密特数为 $Sc_t = 0.7$，湍流普朗特数为 $Pr_t = 0.85$。后处理按 $M _ {\text{air}} = 28.9647\text{ g/mol}$ 与 $M _ {\text{CO} _ 2} = 44.01\text{ g/mol}$ 将质量分数 $Y _ {\text{CO} _ 2}$ 换算为体积分数浓度 $\text{ppmv}$。
 
 $$C_{\text{ppm}} = \frac{Y_{\text{CO}_2} / M_{\text{CO}_2}}{Y_{\text{CO}_2} / M_{\text{CO}_2} + (1 - Y_{\text{CO}_2}) / M_{\text{air}}} \times 10^6$$
 
@@ -75,7 +75,7 @@ $$C_{\text{ppm}} = \frac{Y_{\text{CO}_2} / M_{\text{CO}_2}}{Y_{\text{CO}_2} / M_
 
 ### 三维轴测与纵剖面拓扑
 
-下游 `BF Visualize by BC` 用于建网前的边界归属预检。下方两张 Ladybug Tools 无头导出图分别展示三维轴测剖切边界与 $X = 2.0\text{ m}$ 纵剖面尺寸拓扑。图中标示了 $7.0 \times 14.0 \times 7.5\text{ m}$ 外盒、绿色一级加密盒 `room_zone`、$0.20\text{ m}$ 厚墙房间、橙色 $36^\circ$ 平开窗扇、朝南人体及紫色 $7.5 \times 4.0\text{ m}$ 采样切片框。
+下游 `BF Visualize by BC` 用于建网前的边界归属预检。下方两张 Ladybug Tools 无头导出图分别展示三维轴测剖切边界与 $X = 2.0\text{ m}$ 纵剖面尺寸拓扑。图中标示了 $7.0 \times 14.0 \times 7.5\text{ m}$ 外盒、绿色一级加密盒 `room_zone`、 $0.20\text{ m}$ 厚墙房间、橙色 $36^\circ$ 平开窗扇、朝南人体及紫色 $7.5 \times 4.0\text{ m}$ 采样切片框。
 
 ![单侧平开窗与室外包围盒三维轴测边界条件 Ladybug Tools 可视化图](assets/carbonfly-03c-nat-vent-boundingbox/geom_bc_iso.svg)
 
@@ -99,13 +99,13 @@ $$C_{\text{ppm}} = \frac{Y_{\text{CO}_2} / M_{\text{CO}_2}}{Y_{\text{CO}_2} / M_
 
 ### 网格分级形态与质量核查
 
-ParaView 平行投影无头渲染以 `Surface With Edges` 模式导出两张剖面网格。全图位于 $X = 2.0\text{ m}$ 纵剖面，局部放大图位于 $Z = 1.24\text{ m}$ 水平剖面。水平剖面同时穿过南墙窗洞、$36^\circ$ 开启窗扇中下部与人体上躯干及口部加密区。
+ParaView 平行投影无头渲染以 `Surface With Edges` 模式导出两张剖面网格。全图位于 $X = 2.0\text{ m}$ 纵剖面，局部放大图位于 $Z = 1.24\text{ m}$ 水平剖面。水平剖面同时穿过南墙窗洞、 $36^\circ$ 开启窗扇中下部与人体上躯干及口部加密区。
 
 ![X 等于 2.0 米室内外全包围盒纵剖贴体网格 ParaView 无头渲染图](assets/carbonfly-03c-nat-vent-boundingbox/mesh_full.png)
 
 ![Z 等于 1.24 米水平剖面南窗洞、36 度平开窗扇与人体局部加密网格 ParaView 放大图](assets/carbonfly-03c-nat-vent-boundingbox/mesh_zoom.png)
 
-室外远场维持 $0.40\text{ m}$ 零级六面体单元。进入 `room_zone` 加密盒即 $y \in [-1.6, 4.2]\text{ m}$、$z \in [0.0, 3.8]\text{ m}$ 后细化为 $0.20\text{ m}$ 一级单元。靠近厚墙壳体过渡至 $0.10\text{ m}$ 二级单元。$Z = 1.24\text{ m}$ 放大图显示 $0.08\text{ m}$ 窗扇周围分布二至三级细密网格，最小边长约 $0.05\text{ m}$。人体前脸口部周围逐级细化至四至五级，边长约 $0.0125\text{ m}$。`checkMesh` 指标与十八个补丁面数汇总如下。
+室外远场维持 $0.40\text{ m}$ 零级六面体单元。进入 `room_zone` 加密盒即 $y \in [-1.6, 4.2]\text{ m}$、 $z \in [0.0, 3.8]\text{ m}$ 后细化为 $0.20\text{ m}$ 一级单元。靠近厚墙壳体过渡至 $0.10\text{ m}$ 二级单元。 $Z = 1.24\text{ m}$ 放大图显示 $0.08\text{ m}$ 窗扇周围分布二至三级细密网格，最小边长约 $0.05\text{ m}$。人体前脸口部周围逐级细化至四至五级，边长约 $0.0125\text{ m}$。`checkMesh` 指标与十八个补丁面数汇总如下。
 
 | 检查指标 | 数值结果 |
 | :--- | :---: |
@@ -150,7 +150,7 @@ ParaView 平行投影无头渲染以 `Surface With Edges` 模式导出两张剖�
 
 瞬态求解采用隐式 PIMPLE 算法，每步含两轮外迭代与两轮压力修正，压力方程采用容限 $10^{-6}$ 的 GAMG 求解器。计算经 `1,798` 个自适应时间步推进至末帧 $t = 599.96\text{ s}$。墙钟耗时 `1,404.2 s`，CPU 耗时 `1,398.3 s`。时间步长位于 `0.060 s` 至 `0.400 s` 之间，末步步长为 `0.299 s`。受口部五级细密单元尺度影响，全局峰值库朗数为 `9.54`，末步最大库朗数为 `8.46`，末步全域平均库朗数为 `0.417`。
 
-末步各方程初始残差分别为 $U_x = 2.40 \times 10^{-3}$、$U_y = 1.05 \times 10^{-3}$、$U_z = 1.44 \times 10^{-3}$、$\text{CO}_2 = 4.18 \times 10^{-4}$、$h = 7.09 \times 10^{-4}$、$G = 3.06 \times 10^{-4}$、$k = 1.53 \times 10^{-4}$ 与 $\varepsilon = 1.10 \times 10^{-4}$。连续性全局误差为 $-2.46 \times 10^{-10}$，累计误差为 $1.07 \times 10^{-4}$。
+末步各方程初始残差分别为 $U_x = 2.40 \times 10^{-3}$、 $U_y = 1.05 \times 10^{-3}$、 $U_z = 1.44 \times 10^{-3}$、 $\text{CO} _ 2 = 4.18 \times 10^{-4}$、 $h = 7.09 \times 10^{-4}$、 $G = 3.06 \times 10^{-4}$、 $k = 1.53 \times 10^{-4}$ 与 $\varepsilon = 1.10 \times 10^{-4}$。连续性全局误差为 $-2.46 \times 10^{-10}$，累计误差为 $1.07 \times 10^{-4}$。
 
 在 $t = 599.96\text{ s}$ 对 `18` 个补丁作质量通量积分。`boundingBoxIn` 净进流为 `-6.412427 kg/s`，与截面 $52.5\text{ m}^2$、风速 $0.1\text{ m/s}$、密度约 $1.221\text{ kg/m}^3$ 乘积一致。`boundingBoxOut` 排出为 `+6.412086 kg/s`，`occupant_1_mouth` 质量通量为 `+3.16e-05 kg/s`，其余 `15` 个固壁通量为零。包围盒进出口相对误差为 `0.0053%`，计入口部源后的全域净相对误差为 `0.0048%`。
 
@@ -194,7 +194,7 @@ ParaView 平行投影无头渲染以 `Surface With Edges` 模式导出两张剖�
 
 ### 统计汇总与切片可视化
 
-下表列出 $t = 599.96\text{ s}$ 时室内 `146` 点与跨界全切片 `423` 点的物理场及热舒适统计。下方四张 $X = 2.0\text{ m}$ 垂直切片对齐画布 `LB Color Range` 索引 `0` 与 `color_mode_ = 1`，叠加厚墙、$36^\circ$ 窗扇截面与人体轮廓。
+下表列出 $t = 599.96\text{ s}$ 时室内 `146` 点与跨界全切片 `423` 点的物理场及热舒适统计。下方四张 $X = 2.0\text{ m}$ 垂直切片对齐画布 `LB Color Range` 索引 `0` 与 `color_mode_ = 1`，叠加厚墙、 $36^\circ$ 窗扇截面与人体轮廓。
 
 | 末帧指标 $t = 599.96\text{ s}$ | 室内最小 | 室内均值 | 室内最大 | 全切片最小 | 全切片均值 | 全切片最大 |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |

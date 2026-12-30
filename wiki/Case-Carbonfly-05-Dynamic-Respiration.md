@@ -10,11 +10,11 @@
 
 ### 计算域与正弦呼吸人体
 
-计算域长 $L_x = 4.0\text{ m}$、宽 $L_y = 4.0\text{ m}$、高 $L_z = 3.0\text{ m}$，包络容积为 $48.00\text{ m}^3$。天花板 $z = 3.0\text{ m}$ 处设有两处边长 $0.60\text{ m}$ 的正方形风口，单口面积 $0.36\text{ m}^2$。送风口位于 $x \in [2.0, 2.6]\text{ m}$ 与 $y \in [0.667, 1.267]\text{ m}$，速度为 $(0, 0, -0.05)\text{ m/s}$，温度 $20.0\ ^\circ\text{C}$，二氧化碳 $400\text{ ppm}$。回风口位于 $x \in [2.0, 2.6]\text{ m}$ 与 $y \in [2.667, 3.267]\text{ m}$，施加零表压 $p_{\text{rgh}} = 0\text{ Pa}$。六面围护壁面均设为 $22.0\ ^\circ\text{C}$ 恒温无滑移，热辐射发射率 $0.98$。
+计算域长 $L_x = 4.0\text{ m}$、宽 $L_y = 4.0\text{ m}$、高 $L_z = 3.0\text{ m}$，包络容积为 $48.00\text{ m}^3$。天花板 $z = 3.0\text{ m}$ 处设有两处边长 $0.60\text{ m}$ 的正方形风口，单口面积 $0.36\text{ m}^2$。送风口位于 $x \in [2.0, 2.6]\text{ m}$ 与 $y \in [0.667, 1.267]\text{ m}$，速度为 $(0, 0, -0.05)\text{ m/s}$，温度 $20.0\ ^\circ\text{C}$，二氧化碳 $400\text{ ppm}$。回风口位于 $x \in [2.0, 2.6]\text{ m}$ 与 $y \in [2.667, 3.267]\text{ m}$，施加零表压 $p _ {\text{rgh}} = 0\text{ Pa}$。六面围护壁面均设为 $22.0\ ^\circ\text{C}$ 恒温无滑移，热辐射发射率 $0.98$。
 
 房间偏北侧布置一名面向南侧 $-Y$ 的坐姿 LOD0 人体。脚部基点位于 $(2.35, 2.80, 0.20)\text{ m}$，肩宽 $W = 0.40\text{ m}$，胸厚 $D = 0.5W = 0.20\text{ m}$，总高 $H = 1.055\text{ m}$，占据 $z \in [0.20, 1.255]\text{ m}$。体表恒温 $34.4\ ^\circ\text{C}$，扣除固体体积 $0.0844\text{ m}^3$ 后净流体容积为 $V = 47.9156\text{ m}^3$。
 
-嘴部中心距头顶 $0.17\text{ m}$，位于 $(2.35, 2.70, 1.085)\text{ m}$。参考 Persily & De Jonge (2017)，分钟通气量取 $\dot{V}_E = 7.2\text{ L/min} = 1.2 \times 10^{-4}\text{ m}^3/\text{s}$，呼气温度 $36.9\ ^\circ\text{C}$，呼出浓度 $46{,}667\text{ ppm}$。呼吸频率设为 $f_{\text{bpm}} = 12.0\text{ bpm}$，即 $f = 0.20\text{ Hz}$，单周期 $T = 5.0\text{ s}$。初始全场静止，室温 $22.0\ ^\circ\text{C}$ 即 $295.15\text{ K}$，初始二氧化碳 $800\text{ ppm}$。
+嘴部中心距头顶 $0.17\text{ m}$，位于 $(2.35, 2.70, 1.085)\text{ m}$。参考 Persily & De Jonge (2017)，分钟通气量取 $\dot{V} _ E = 7.2\text{ L/min} = 1.2 \times 10^{-4}\text{ m}^3/\text{s}$，呼气温度 $36.9\ ^\circ\text{C}$，呼出浓度 $46{,}667\text{ ppm}$。呼吸频率设为 $f _ {\text{bpm}} = 12.0\text{ bpm}$，即 $f = 0.20\text{ Hz}$，单周期 $T = 5.0\text{ s}$。初始全场静止，室温 $22.0\ ^\circ\text{C}$ 即 $295.15\text{ K}$，初始二氧化碳 $800\text{ ppm}$。
 
 ### 瞬态多组分与正弦边界方程
 
@@ -26,18 +26,18 @@ $$\frac{\partial (\rho \mathbf{u})}{\partial t} + \nabla \cdot (\rho \mathbf{u}\
 
 $$\frac{\partial (\rho Y_{\text{CO2}})}{\partial t} + \nabla \cdot (\rho \mathbf{u} Y_{\text{CO2}}) = \nabla \cdot \left[\left(\rho D_{\text{CO2}} + \frac{\mu_t}{\text{Sc}_t}\right)\nabla Y_{\text{CO2}}\right]$$
 
-按 $M_{\text{air}} = 28.9647\text{ g/mol}$ 与 $M_{\text{CO2}} = 44.01\text{ g/mol}$ 换算，送风 $400\text{ ppm}$ 对应质量分数 $6.0765 \times 10^{-4}$，初始 $800\text{ ppm}$ 对应 $1.21504 \times 10^{-3}$，呼气 $46{,}667\text{ ppm}$ 对应 $6.9229 \times 10^{-2}$。
+按 $M _ {\text{air}} = 28.9647\text{ g/mol}$ 与 $M _ {\text{CO2}} = 44.01\text{ g/mol}$ 换算，送风 $400\text{ ppm}$ 对应质量分数 $6.0765 \times 10^{-4}$，初始 $800\text{ ppm}$ 对应 $1.21504 \times 10^{-3}$，呼气 $46{,}667\text{ ppm}$ 对应 $6.9229 \times 10^{-2}$。
 
-嘴部边界 `occupant_1_mouth` 采用 OpenFOAM v13 原生零编译 `flowRateInletVelocity` 配合 `sine` 函数驱动体积流量。振幅取 $\dot{V}_{\text{peak}} = \pi \dot{V}_E = 3.770 \times 10^{-4}\text{ m}^3/\text{s}$。
+嘴部边界 `occupant_1_mouth` 采用 OpenFOAM v13 原生零编译 `flowRateInletVelocity` 配合 `sine` 函数驱动体积流量。振幅取 $\dot{V} _ {\text{peak}} = \pi \dot{V} _ E = 3.770 \times 10^{-4}\text{ m}^3/\text{s}$。
 
 $$\dot{V}_{\text{mouth}}(t) = \pi \dot{V}_E \sin(2\pi f t) = 3.770 \times 10^{-4} \sin(0.4\pi t)\ \text{m}^3/\text{s}$$
 
 > [!NOTE]
-> 在 $5.0\text{ s}$ 呼吸周期内，前半周期 $t \in (0, 2.5)\text{ s}$ 为呼气相，$\dot{V}_{\text{mouth}} > 0$，流体沿 $-Y$ 喷入室内，整周期平均流量恰好等于 $\dot{V}_E = 7.2\text{ L/min}$。后半周期 $t \in (2.5, 5.0)\text{ s}$ 为吸气相，$\dot{V}_{\text{mouth}} < 0$，空气沿 $+Y$ 吸入嘴部。`CO2` 与 `T` 采用 `inletOutlet` 边界，呼气时施加 $46{,}667\text{ ppm}$ 与 $36.9\ ^\circ\text{C}$，吸气时自动切换为零梯度。
+> 在 $5.0\text{ s}$ 呼吸周期内，前半周期 $t \in (0, 2.5)\text{ s}$ 为呼气相， $\dot{V} _ {\text{mouth}} > 0$，流体沿 $-Y$ 喷入室内，整周期平均流量恰好等于 $\dot{V} _ E = 7.2\text{ L/min}$。后半周期 $t \in (2.5, 5.0)\text{ s}$ 为吸气相， $\dot{V} _ {\text{mouth}} < 0$，空气沿 $+Y$ 吸入嘴部。`CO2` 与 `T` 采用 `inletOutlet` 边界，呼气时施加 $46{,}667\text{ ppm}$ 与 $36.9\ ^\circ\text{C}$，吸气时自动切换为零梯度。
 
 ### 单区混合箱式基准
 
-送风流量为 $\dot{V}_{\text{sup}} = 0.36 \times 0.05 = 0.018\text{ m}^3/\text{s}$，换气次数 $\text{ACH} = 3600 \dot{V}_{\text{sup}} / V = 1.352\text{ h}^{-1}$，名义时间常数 $\tau = V / \dot{V}_{\text{sup}} = 2{,}662\text{ s}$。计入吸气半周期抽吸背景浓度带来的净源项 $\dot{V}_E (C_{\text{exh}} - C(t))$ 后，等效时间常数为 $\tau_{\text{eff}} = V / (\dot{V}_{\text{sup}} + \dot{V}_E) = 2{,}644\text{ s}$。长期平衡浓度为 $C_\infty = (\dot{V}_{\text{sup}} C_{\text{sup}} + \dot{V}_E C_{\text{exh}}) / (\dot{V}_{\text{sup}} + \dot{V}_E) = 706.40\text{ ppm}$。
+送风流量为 $\dot{V} _ {\text{sup}} = 0.36 \times 0.05 = 0.018\text{ m}^3/\text{s}$，换气次数 $\text{ACH} = 3600 \dot{V} _ {\text{sup}} / V = 1.352\text{ h}^{-1}$，名义时间常数 $\tau = V / \dot{V} _ {\text{sup}} = 2{,}662\text{ s}$。计入吸气半周期抽吸背景浓度带来的净源项 $\dot{V} _ E (C _ {\text{exh}} - C(t))$ 后，等效时间常数为 $\tau _ {\text{eff}} = V / (\dot{V} _ {\text{sup}} + \dot{V} _ E) = 2{,}644\text{ s}$。长期平衡浓度为 $C _ \infty = (\dot{V} _ {\text{sup}} C _ {\text{sup}} + \dot{V} _ E C _ {\text{exh}}) / (\dot{V} _ {\text{sup}} + \dot{V} _ E) = 706.40\text{ ppm}$。
 
 $$C(t) = C_\infty + (C_0 - C_\infty)\exp\left(-\frac{t}{\tau_{\text{eff}}}\right)$$
 
@@ -65,7 +65,7 @@ $$C(t) = C_\infty + (C_0 - C_\infty)\exp\left(-\frac{t}{\tau_{\text{eff}}}\right
 
 名为 `Dynamic Respiration` 的 `BF Carbonfly Manikin` 负责生成呼吸人体。`Construct Point` 给定基点 `2.35, 2.80, 0.20` 连入 `_base_pt_`，其余 14 项参数逐一绑定。名称 `_name_` 为 `occupant_1`，肩宽 `_width_` 为 `0.40`，身高 `_height_` 为 `1.055`，头顶至嘴距 `_stv_height_` 为 `0.17`，朝向角 `_angle_` 为 `180.0`。
 
-活动等级 `_activity_` 设为 `heavy`。通气量滑块 `Breath (L/min)` 默认 `7.2`，范围 `4.0` 至 `20.0`。放大系数 `_mouth_scale_` 设为 `10.0`，将嘴部等比放大至 $0.0612\text{ m} \times 0.0408\text{ m}$、面积 $0.0025\text{ m}^2$。对应的周期平均呼气速度为 $0.0480\text{ m/s}$，正弦峰值风速为 $\pi U_{\text{avg}} = 0.1508\text{ m/s}$。体表温度 `_body_temp_c_` 为 `34.4`，呼气温度 `_exhale_temp_c_` 为 `36.9`，呼气浓度 `_exhale_co2_` 为 `46667`，体重 `_weight_kg_` 为 `75.0`。
+活动等级 `_activity_` 设为 `heavy`。通气量滑块 `Breath (L/min)` 默认 `7.2`，范围 `4.0` 至 `20.0`。放大系数 `_mouth_scale_` 设为 `10.0`，将嘴部等比放大至 $0.0612\text{ m} \times 0.0408\text{ m}$、面积 $0.0025\text{ m}^2$。对应的周期平均呼气速度为 $0.0480\text{ m/s}$，正弦峰值风速为 $\pi U _ {\text{avg}} = 0.1508\text{ m/s}$。体表温度 `_body_temp_c_` 为 `34.4`，呼气温度 `_exhale_temp_c_` 为 `36.9`，呼气浓度 `_exhale_co2_` 为 `46667`，体重 `_weight_kg_` 为 `75.0`。
 
 开关 `Sinusoidal Breath` 接入 `_transient_` 并设为 `True`。滑块 `Freq (bpm)` 接入 `_breath_bpm_`，默认 `12.0`，范围 `6.0` 至 `24.0`。组件自动输出 9 面躯干补丁与 1 个嘴部补丁，躯干总面积 $1.4235\text{ m}^2$，加密等级 `(2, 3)`，嘴部加密等级 `(4, 5)`。Du Bois & Du Bois (1916) 体表面积为 $\text{BSA} = 0.007184 \times 105.5^{0.725} \times 75.0^{0.425} = 1.3186\text{ m}^2$。右侧 `Merge` 汇总全部 `18` 个边界面送往下游。
 
@@ -151,7 +151,7 @@ ParaView 无头渲染以 `Surface With Edges` 平行投影模式输出 $X = 2.35
 
 末步第二轮 PIMPLE 外迭代终残差分别为 `Ux = 3.20e-08`、`Uy = 2.69e-08`、`Uz = 3.60e-08`、`CO2 = 5.51e-08`、`h = 7.07e-07`、`G = 1.53e-05`、`k = 3.43e-08` 与 `epsilon = 1.79e-08`。全局连续性误差为 `-4.96e-12`，累计误差为 `1.32e-06`。
 
-下表将 `0` 至 `120 s` 的三维体均与中轴切片统计值同单区混合解析解对比，后者参数为 $C_\infty = 706.40\text{ ppm}$ 与 $\tau_{\text{eff}} = 2{,}644\text{ s}$。
+下表将 `0` 至 `120 s` 的三维体均与中轴切片统计值同单区混合解析解对比，后者参数为 $C _ \infty = 706.40\text{ ppm}$ 与 $\tau _ {\text{eff}} = 2{,}644\text{ s}$。
 
 | 时刻 s | 单区箱式 CO₂ ppm | 全室体平均 CO₂ ppm | 切片平均 CO₂ ppm | 切片峰值 CO₂ ppm | 全室体平均气温 °C |
 | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -161,7 +161,7 @@ ParaView 无头渲染以 `Surface With Edges` 平行投影模式输出 $X = 2.35
 | `90.01` | `796.9` | `794.2` | `791.1` | `1939.6` | `22.096` |
 | `119.97` | `795.9` | `792.7` | `795.8` | `2103.8` | `22.117` |
 
-在 $\text{ACH} = 1.352\text{ h}^{-1}$ 下，全室体均二氧化碳浓度两分钟内由 `800.0 ppm` 降至 `792.7 ppm`，低于箱式基准 `3.2 ppm`。人体正上方对应天花板回风口，上升热羽流直接将部分暖呼气卷吸排走，减少向背景区的扩散。因送风冷量较小，即 `-0.05 m/s` 与温差 $2.0\text{ K}$，$34.4\ ^\circ\text{C}$ 人体散热使体均气温从 `22.000 °C` 升至 `22.117 °C`。
+在 $\text{ACH} = 1.352\text{ h}^{-1}$ 下，全室体均二氧化碳浓度两分钟内由 `800.0 ppm` 降至 `792.7 ppm`，低于箱式基准 `3.2 ppm`。人体正上方对应天花板回风口，上升热羽流直接将部分暖呼气卷吸排走，减少向背景区的扩散。因送风冷量较小，即 `-0.05 m/s` 与温差 $2.0\text{ K}$， $34.4\ ^\circ\text{C}$ 人体散热使体均气温从 `22.000 °C` 升至 `22.117 °C`。
 
 ### 末呼吸周期相位波形与脉冲爬升
 

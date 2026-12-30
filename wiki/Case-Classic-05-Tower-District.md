@@ -10,13 +10,13 @@
 
 ### 街区布局与通道尺度
 
-研究街区由一栋中心高层主塔与四栋对称环绕的多层建筑组成，全部立于平坦地面 $z = 0$。中心主塔沿 $X$ 轴长 $16\text{ m}$、沿 $Y$ 轴宽 $10\text{ m}$、高 $H_{\max} = 48\text{ m}$。默认旋转角为 $0^\circ$，迎风正面宽度为 $10\text{ m}$。
+研究街区由一栋中心高层主塔与四栋对称环绕的多层建筑组成，全部立于平坦地面 $z = 0$。中心主塔沿 $X$ 轴长 $16\text{ m}$、沿 $Y$ 轴宽 $10\text{ m}$、高 $H _ {\max} = 48\text{ m}$。默认旋转角为 $0^\circ$，迎风正面宽度为 $10\text{ m}$。
 
 主塔西侧与东侧各留出 $8\text{ m}$ 宽的南北向交叉街道，南侧与北侧分别留出 $5\text{ m}$ 与 $7\text{ m}$ 宽的东西向通道。周边四栋多层建筑高度分别为西南 $18\text{ m}$、东南 $22\text{ m}$、西北 $16\text{ m}$ 与东北 $20\text{ m}$。南窄北宽的非对称通道布局用于对照不同宽度下的狭管加速效应。
 
 ### 控制方程与大气边界层入口
 
-室外行人风环境为常温、不可压缩、高雷诺数三维湍流。稳态雷诺平均 Navier-Stokes 框架下的质量与动量方程如下。式中 $\mathbf{u}$ 为时均速度矢量，$p$ 为运动学压力，单位 $\text{m}^2/\text{s}^2$，$\nu = 1.5 \times 10^{-5}\text{ m}^2/\text{s}$ 为空气运动黏度，$\nu_t$ 为湍流涡黏度。
+室外行人风环境为常温、不可压缩、高雷诺数三维湍流。稳态雷诺平均 Navier-Stokes 框架下的质量与动量方程如下。式中 $\mathbf{u}$ 为时均速度矢量， $p$ 为运动学压力，单位 $\text{m}^2/\text{s}^2$， $\nu = 1.5 \times 10^{-5}\text{ m}^2/\text{s}$ 为空气运动黏度， $\nu_t$ 为湍流涡黏度。
 
 $$\nabla \cdot \mathbf{u} = 0$$
 
@@ -24,17 +24,17 @@ $$(\mathbf{u} \cdot \nabla)\mathbf{u} = -\nabla p + \nabla \cdot \left[(\nu + \n
 
 湍流封闭采用 Realizable $k\text{-}\varepsilon$ 模型。该模型在迎风驻点区域抑制非物理湍动能过度生成，能够刻画建筑角部分离剪切层与狭管射流的曲率演化，为 COST 732 与 AIJ 室外风环境指南中的常用稳态模型。
 
-西侧入口施加 Richards 与 Hoxey（1993）中性大气边界层对数风速剖面与相应的 $k$、$\varepsilon$ 分布。气象来流方向为 $270^\circ$，即正西风沿 $+X$ 方向吹送。参考高度 $Z_{\text{ref}} = 10.0\text{ m}$ 处风速 $U_{\text{ref}} = 5.0\text{ m/s}$，地表粗糙度长度 $z_0 = 0.10\text{ m}$，卡门常数 $\kappa = 0.41$。
+西侧入口施加 Richards 与 Hoxey（1993）中性大气边界层对数风速剖面与相应的 $k$、 $\varepsilon$ 分布。气象来流方向为 $270^\circ$，即正西风沿 $+X$ 方向吹送。参考高度 $Z _ {\text{ref}} = 10.0\text{ m}$ 处风速 $U _ {\text{ref}} = 5.0\text{ m/s}$，地表粗糙度长度 $z_0 = 0.10\text{ m}$，卡门常数 $\kappa = 0.41$。
 
-$$u^* = \frac{\kappa U_{\text{ref}}}{\ln\left(\frac{Z_{\text{ref}} + z_0}{z_0}\right)} = 0.4442\text{ m/s}$$
+$$u^\ast = \frac{\kappa U_{\text{ref}}}{\ln\left(\frac{Z_{\text{ref}} + z_0}{z_0}\right)} = 0.4442\text{ m/s}$$
 
-$$U(z) = \frac{u^*}{\kappa}\ln\left(\frac{z - z_{\text{ground}} + z_0}{z_0}\right), \qquad k(z) = \frac{(u^*)^2}{\sqrt{C_\mu}}, \qquad \varepsilon(z) = \frac{(u^*)^3}{\kappa (z - z_{\text{ground}} + z_0)}$$
+$$U(z) = \frac{u^\ast}{\kappa}\ln\left(\frac{z - z_{\text{ground}} + z_0}{z_0}\right), \qquad k(z) = \frac{(u^\ast)^2}{\sqrt{C_\mu}}, \qquad \varepsilon(z) = \frac{(u^\ast)^3}{\kappa (z - z_{\text{ground}} + z_0)}$$
 
-代入行人呼吸带参考高度 $z = 1.5\text{ m}$，未扰动参考风速为 $U_{\text{ref}}(1.5\text{ m}) = 3.0038\text{ m/s}$。后处理定义局部风速放大系数 $K = |\mathbf{u}(x, y, 1.5)| / U_{\text{ref}}(1.5\text{ m})$。
+代入行人呼吸带参考高度 $z = 1.5\text{ m}$，未扰动参考风速为 $U _ {\text{ref}}(1.5\text{ m}) = 3.0038\text{ m/s}$。后处理定义局部风速放大系数 $K = |\mathbf{u}(x, y, 1.5)| / U _ {\text{ref}}(1.5\text{ m})$。
 
 ### 计算域准则与边界设定
 
-计算域遵循 COST 732（Franke 等 2007）与 AIJ（Tominaga 等 2008）准则构造。上游来流段取 $5 H_{\max} = 240\text{ m}$，下游尾流段取 $15 H_{\max} = 720\text{ m}$，两侧与顶部净空均取 $5 H_{\max} = 240\text{ m}$，风洞总高 $6 H_{\max} = 288\text{ m}$。
+计算域遵循 COST 732（Franke 等 2007）与 AIJ（Tominaga 等 2008）准则构造。上游来流段取 $5 H _ {\max} = 240\text{ m}$，下游尾流段取 $15 H _ {\max} = 720\text{ m}$，两侧与顶部净空均取 $5 H _ {\max} = 240\text{ m}$，风洞总高 $6 H _ {\max} = 288\text{ m}$。
 
 两侧与顶面施加对称边界 `symmetryPlane`，出口施加零参考静压与防回流条件。地面施加与入口一致的粗糙壁面函数 `nutkAtmRoughWallFunction`，取 $z_0 = 0.10\text{ m}$。建筑立面与屋顶施加标准光滑无滑移壁面函数 `nutkWallFunction`。
 
@@ -74,9 +74,9 @@ $$U(z) = \frac{u^*}{\kappa}\ln\left(\frac{z - z_{\text{ground}} + z_0}{z_0}\righ
 
 ![大气边界层入口与自动风洞包络 Grasshopper 局部画布](assets/classic-05-tower-district/gh_snippet_02_abl_wind_tunnel.png)
 
-`BF Face` 输出的 `faces` 接入 `BF Wind Tunnel` 的 `_faces` 端口。左下方 `BF ABL Inlet` 定义气象来流条件。滑块 `Wind (m/s)` 当前值 `5.0`、范围 `1.0` 至 `15.0`，接入 `_wind_speed_`。滑块 `Wind Dir (deg)` 当前值 `270`、范围 `0` 至 `360`，接入 `_wind_dir_`。参考高度 $Z_{\text{ref}} = 10.0\text{ m}$、地表粗糙度 $z_0 = 0.10\text{ m}$、地面标高 $z_{\text{ground}} = 0.0\text{ m}$ 与环境温度 $20^\circ\text{C}$ 均取默认值。
+`BF Face` 输出的 `faces` 接入 `BF Wind Tunnel` 的 `_faces` 端口。左下方 `BF ABL Inlet` 定义气象来流条件。滑块 `Wind (m/s)` 当前值 `5.0`、范围 `1.0` 至 `15.0`，接入 `_wind_speed_`。滑块 `Wind Dir (deg)` 当前值 `270`、范围 `0` 至 `360`，接入 `_wind_dir_`。参考高度 $Z _ {\text{ref}} = 10.0\text{ m}$、地表粗糙度 $z_0 = 0.10\text{ m}$、地面标高 $z _ {\text{ground}} = 0.0\text{ m}$ 与环境温度 $20^\circ\text{C}$ 均取默认值。
 
-`BF ABL Inlet` 的 `bc` 输出接入 `BF Wind Tunnel` 的 `wind_` 端口，面板 `6.0` 接入 `_cell_size_` 设定背景笛卡尔网格尺度。组件读取建筑群包围盒 $x \in [-32, 34]\text{ m}$、$y \in [-24, 26]\text{ m}$ 与 $H_{\max} = 48.0\text{ m}$，按 $5H / 15H / 5H / 5H$ 准则构建矩形风洞。
+`BF ABL Inlet` 的 `bc` 输出接入 `BF Wind Tunnel` 的 `wind_` 端口，面板 `6.0` 接入 `_cell_size_` 设定背景笛卡尔网格尺度。组件读取建筑群包围盒 $x \in [-32, 34]\text{ m}$、 $y \in [-24, 26]\text{ m}$ 与 $H _ {\max} = 48.0\text{ m}$，按 $5H / 15H / 5H / 5H$ 准则构建矩形风洞。
 
 风洞长 $1026\text{ m}$，覆盖 $x \in [-272, 754]\text{ m}$；宽 $530\text{ m}$，覆盖 $y \in [-264, 266]\text{ m}$；高 $288\text{ m}$，覆盖 $z \in [0, 288]\text{ m}$。垂直于来流方向的建筑群包络投影面积为 $50 \times 48 = 2400\text{ m}^2$，风洞横截面积为 $530 \times 288 = 152,640\text{ m}^2$，计算堵塞率 `1.57%`，低于 COST 732 与 AIJ 的 `3%` 上限。组件输出 36 个表面 `faces`、尺寸 $171 \times 89 \times 48$ 的背景块网格 `block_mesh` 与安全内点 `loc_in_mesh (1.0, 1.0, 168.0)`。
 
@@ -95,7 +95,7 @@ $$U(z) = \frac{u^*}{\kappa}\ln\left(\frac{z - z_{\text{ground}} + z_0}{z_0}\righ
 
 ### 计算网格形态与质量评估
 
-建网流程完成 $171 \times 89 \times 48$ 即 `730,512` 单元的背景块网格剖分、锐边特征提取与 `snappyHexMesh` 贴体加密。在 `(2, 3)` 加密级别驱动下，建筑近壁单元由远场 $6.0\text{ m}$ 依次细化至 $3.0\text{ m}$、$1.5\text{ m}$ 与表面的 $0.75\text{ m}$，总单元规模约 79.3 万。
+建网流程完成 $171 \times 89 \times 48$ 即 `730,512` 单元的背景块网格剖分、锐边特征提取与 `snappyHexMesh` 贴体加密。在 `(2, 3)` 加密级别驱动下，建筑近壁单元由远场 $6.0\text{ m}$ 依次细化至 $3.0\text{ m}$、 $1.5\text{ m}$ 与表面的 $0.75\text{ m}$，总单元规模约 79.3 万。
 
 下方两张 ParaView 无头渲染图分别展示过主塔中心 $y = 0$ 的全风洞纵剖八叉树过渡，以及行人高度 $z = 1.55\text{ m}$ 处建筑群周边的贴体局部加密网格。
 
@@ -185,11 +185,11 @@ $$U(z) = \frac{u^*}{\kappa}\ln\left(\frac{z - z_{\text{ground}} + z_0}{z_0}\righ
 
 ### 下洗绕流、狭管加速与尾迹静风
 
-西向来流撞击 $48\text{ m}$ 主塔迎风立面后沿立面下洗，在主塔底部前缘向南北两侧绕流并挤入狭管通道。全场最高风速出现在主塔西南迎风角与 `Block SW` 之间的 $5\text{ m}$ 狭管入口 `(-6.95, -7.15) m`。峰值风速达到 `4.81 m/s`，相对理论参考来流 $U_{\text{ref}}(1.5\text{ m}) = 3.00\text{ m/s}$ 的放大系数为 $K_{\max} = 1.60$。主塔西北角与 `Block NW` 间的 $7\text{ m}$ 通道入口 `(-8.25, 5.85) m` 出现 `4.62 m/s` 的角部射流，$K = 1.54$。
+西向来流撞击 $48\text{ m}$ 主塔迎风立面后沿立面下洗，在主塔底部前缘向南北两侧绕流并挤入狭管通道。全场最高风速出现在主塔西南迎风角与 `Block SW` 之间的 $5\text{ m}$ 狭管入口 `(-6.95, -7.15) m`。峰值风速达到 `4.81 m/s`，相对理论参考来流 $U _ {\text{ref}}(1.5\text{ m}) = 3.00\text{ m/s}$ 的放大系数为 $K _ {\max} = 1.60$。主塔西北角与 `Block NW` 间的 $7\text{ m}$ 通道入口 `(-8.25, 5.85) m` 出现 `4.62 m/s` 的角部射流， $K = 1.54$。
 
 南侧 $5\text{ m}$ 通道平均风速为 `2.76 m/s`，平均 $K = 0.92$；北侧 $7\text{ m}$ 通道平均风速为 `2.57 m/s`，平均 $K = 0.86$。较窄南通道的平均风速高于较宽北通道，体现通道收敛比增大对狭管加速的强化。前排 `Block NW` 西北角与 `Block SW` 西南角形成对称角部加速条带，并沿下排建筑外侧延续。
 
-有效流体区域整体平均风速为 `1.37 m/s`，平均 $K = 0.46$。$K < 0.3$ 即 $U < 0.90\text{ m/s}$ 的低风速区占比为 `34.9%`，$U < 1.0\text{ m/s}$ 占比为 `39.1%`，$K < 0.5$ 遮蔽区占比为 `61.0%`。主塔下游 $x > 8\text{ m}$ 尾流区有 `20.0%` 的采样点存在逆流 $u_x < 0$，尾流轴线最大逆流速度为 `-1.18 m/s`。
+有效流体区域整体平均风速为 `1.37 m/s`，平均 $K = 0.46$。 $K < 0.3$ 即 $U < 0.90\text{ m/s}$ 的低风速区占比为 `34.9%`， $U < 1.0\text{ m/s}$ 占比为 `39.1%`， $K < 0.5$ 遮蔽区占比为 `61.0%`。主塔下游 $x > 8\text{ m}$ 尾流区有 `20.0%` 的采样点存在逆流 $u_x < 0$，尾流轴线最大逆流速度为 `-1.18 m/s`。
 
 ### 行人高度压力场与汇总指标
 
@@ -199,10 +199,10 @@ $$U(z) = \frac{u^*}{\kappa}\ln\left(\frac{z - z_{\text{ground}} + z_0}{z_0}\righ
 
 | 行人高度评估指标 | 数值结果 |
 | :--- | :---: |
-| 理论参考来流风速 $U_{\text{ref}}(1.5\text{ m})$ | `3.0038 m/s` |
+| 理论参考来流风速 $U _ {\text{ref}}(1.5\text{ m})$ | `3.0038 m/s` |
 | 有效流体与建筑内部置空探针数 | `4,137` / `663` |
-| 全场最大风速 $U_{\max}$ | `4.81 m/s` |
-| 全场最大放大系数 $K_{\max}$ | `1.60` |
+| 全场最大风速 $U _ {\max}$ | `4.81 m/s` |
+| 全场最大放大系数 $K _ {\max}$ | `1.60` |
 | 全场平均风速 $\bar{U}$ | `1.37 m/s` |
 | 全场平均放大系数 $\bar{K}$ | `0.46` |
 | 南侧 5 m 狭管均值与峰值风速 | `2.76 m/s` / `4.81 m/s` |

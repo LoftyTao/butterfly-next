@@ -14,23 +14,23 @@
 
 计算域为单室房间，尺寸 $4.0\text{ m} \times 4.0\text{ m} \times 3.0\text{ m}$，包络毛容积 $48.0000\text{ m}^3$。
 
-南墙 $y = 0\text{ m}$ 底边开设贴底矩形泄压缝 `door_bottom_gap`，宽 $1.20\text{ m}$、高 $0.15\text{ m}$，占据 $x \in [0.1, 1.3]\text{ m}$ 与 $z \in [0.0, 0.15]\text{ m}$。其名义面积 $0.180\text{ m}^2$，施加零表压出口条件 $p_{\text{rgh}} = 0\text{ Pa}$。
+南墙 $y = 0\text{ m}$ 底边开设贴底矩形泄压缝 `door_bottom_gap`，宽 $1.20\text{ m}$、高 $0.15\text{ m}$，占据 $x \in [0.1, 1.3]\text{ m}$ 与 $z \in [0.0, 0.15]\text{ m}$。其名义面积 $0.180\text{ m}^2$，施加零表压出口条件 $p _ {\text{rgh}} = 0\text{ Pa}$。
 
-房间南侧偏东放置落地电风扇外壳实体 `fan`，空间范围为 $x \in [2.7, 2.9]\text{ m}$、$y \in [0.8, 1.0]\text{ m}$、$z \in [0.0, 1.2]\text{ m}$。外壳距南墙预留 $0.80\text{ m}$ 背部进风通道，扣除固体体积 $0.0480\text{ m}^3$。
+房间南侧偏东放置落地电风扇外壳实体 `fan`，空间范围为 $x \in [2.7, 2.9]\text{ m}$、 $y \in [0.8, 1.0]\text{ m}$、 $z \in [0.0, 1.2]\text{ m}$。外壳距南墙预留 $0.80\text{ m}$ 背部进风通道，扣除固体体积 $0.0480\text{ m}^3$。
 
 风扇前表面 $y = 1.0\text{ m}$ 开设送风补丁 `fan_supply`，范围 $x \in [2.72, 2.88]\text{ m}$ 与 $z \in [0.2, 1.1]\text{ m}$，名义面积 $0.144\text{ m}^2$，沿 $+Y$ 方向以 $+1.5\text{ m/s}$ 送风。
 
 后表面 $y = 0.8\text{ m}$ 对称位置开设同尺寸吸入口 `fan_return`，同样沿 $+Y$ 方向以 $+1.5\text{ m/s}$ 吸气。
 
-名义内循环风量为 $\dot{V}_{\text{fan}} = 0.2160\text{ m}^3/\text{s}$，折合 $777.6\text{ m}^3/\text{h}$。等效内循环次数 $16.24\text{ h}^{-1}$，循环周转时间常数 $\tau_{\text{fan}} = 221.6\text{ s}$。
+名义内循环风量为 $\dot{V} _ {\text{fan}} = 0.2160\text{ m}^3/\text{s}$，折合 $777.6\text{ m}^3/\text{h}$。等效内循环次数 $16.24\text{ h}^{-1}$，循环周转时间常数 $\tau _ {\text{fan}} = 221.6\text{ s}$。
 
 风扇正前方 $2.00\text{ m}$ 处放置坐姿简化人体 LOD0 Manikin，方位角 $180^\circ$，朝向 $-Y$。脚部基准点为 $(2.80, 3.10, 0.20)\text{ m}$，肩宽 $0.40\text{ m}$、胸厚 $0.20\text{ m}$、坐姿总高 $1.055\text{ m}$，占据 $z \in [0.20, 1.255]\text{ m}$。
 
-扣除固体体积 $0.0844\text{ m}^3$，体表恒温 $34.4\ ^\circ\text{C}$。综合扣除风扇外壳与人体后，净流体体积为 $V_{\text{fluid}} = 47.8676\text{ m}^3$，即 $48.0000 - 0.0480 - 0.0844\text{ m}^3$。
+扣除固体体积 $0.0844\text{ m}^3$，体表恒温 $34.4\ ^\circ\text{C}$。综合扣除风扇外壳与人体后，净流体体积为 $V _ {\text{fluid}} = 47.8676\text{ m}^3$，即 $48.0000 - 0.0480 - 0.0844\text{ m}^3$。
 
 人体嘴部中心距头顶 $0.17\text{ m}$，位于 $(2.80, 3.00, 1.085)\text{ m}$，与落地扇中轴面 $X = 2.80\text{ m}$ 共面。
 
-参照 Persily 与 De Jonge (2017)，分钟通气量取 $\dot{V}_E = 7.2\text{ L/min}$，即 $1.2 \times 10^{-4}\text{ m}^3/\text{s}$。呼气温度 $36.9\ ^\circ\text{C}$，呼出二氧化碳浓度 $46{,}667\text{ ppm}$，正弦呼吸频率 $12.0\text{ bpm}$，即 $0.20\text{ Hz}$，单周期 $5.0\text{ s}$。
+参照 Persily 与 De Jonge (2017)，分钟通气量取 $\dot{V} _ E = 7.2\text{ L/min}$，即 $1.2 \times 10^{-4}\text{ m}^3/\text{s}$。呼气温度 $36.9\ ^\circ\text{C}$，呼出二氧化碳浓度 $46{,}667\text{ ppm}$，正弦呼吸频率 $12.0\text{ bpm}$，即 $0.20\text{ Hz}$，单周期 $5.0\text{ s}$。
 
 六面围护壁面与风扇外壳均设为 $22.0\ ^\circ\text{C}$ 恒温无滑移壁面，表面发射率 $0.98$。初始时刻全室静止，初始气温 $T_0 = 28.0\ ^\circ\text{C}$，对应 $301.15\text{ K}$，初始二氧化碳浓度 $800\text{ ppm}$。
 
@@ -38,7 +38,7 @@
 
 底层由 OpenFOAM Foundation v13 可压缩多组分浮力求解器 `multicomponentFluid` 在 PIMPLE 框架下求解干空气与二氧化碳二元理想气体。
 
-摩尔质量分别为 $28.9647\text{ g/mol}$ 与 $44.01\text{ g/mol}$。求解变量含质量、动量、显焓、$Y_{\text{CO}_2}$ 与 P1 辐射强度 $G$，湍流封闭选用 RNG $k\text{-}\varepsilon$ 模型，取 $Pr_t = 0.85$ 与 $Sc_t = 0.7$。
+摩尔质量分别为 $28.9647\text{ g/mol}$ 与 $44.01\text{ g/mol}$。求解变量含质量、动量、显焓、 $Y _ {\text{CO} _ 2}$ 与 P1 辐射强度 $G$，湍流封闭选用 RNG $k\text{-}\varepsilon$ 模型，取 $Pr_t = 0.85$ 与 $Sc_t = 0.7$。
 
 $$\frac{\partial \rho}{\partial t} + \nabla \cdot (\rho \mathbf{u}) = 0$$
 
@@ -46,27 +46,27 @@ $$\frac{\partial (\rho \mathbf{u})}{\partial t} + \nabla \cdot (\rho \mathbf{u}\
 
 $$\frac{\partial (\rho Y_{\text{CO}_2})}{\partial t} + \nabla \cdot (\rho \mathbf{u} Y_{\text{CO}_2}) = \nabla \cdot \left[\left(\rho D_{\text{CO}_2} + \frac{\mu_t}{\text{Sc}_t}\right)\nabla Y_{\text{CO}_2}\right]$$
 
-初始环境 $800\text{ ppm}$ 对应 $Y_{\text{CO}_2,0} = 1.21504 \times 10^{-3}$，呼气 $46{,}667\text{ ppm}$ 对应 $Y_{\text{CO}_2,\text{exh}} = 6.92294 \times 10^{-2}$。
+初始环境 $800\text{ ppm}$ 对应 $Y _ {\text{CO} _ 2,0} = 1.21504 \times 10^{-3}$，呼气 $46{,}667\text{ ppm}$ 对应 $Y _ {\text{CO} _ 2,\text{exh}} = 6.92294 \times 10^{-2}$。
 
 与 [分体空调回流映射](Case-Carbonfly-06-Split-AC-Recirc-Transient.md) 不同，电风扇无盘管温差，设 $\Delta T = 0\text{ K}$。`fan_supply` 在 `CO2`、`air` 与 `T` 上均写出 `outletMappedUniformInlet`，实时映射 `fan_return` 的通量加权平均温度与浓度。
 
-$$T_{\text{sup}}(t) = \frac{\sum_{f \in \Gamma_{\text{ret}}} \phi_f \, T_f(t)}{\sum_{f \in \Gamma_{\text{ret}}} \phi_f}, \qquad Y_{\text{CO}_2,\text{sup}}(t) = \frac{\sum_{f \in \Gamma_{\text{ret}}} \phi_f \, Y_{\text{CO}_2,f}(t)}{\sum_{f \in \Gamma_{\text{ret}}} \phi_f}$$
+$$T_{\text{sup}}(t) = \frac{\sum_{f \in \Gamma_{\text{ret}}} \phi_f \thinspace T_f(t)}{\sum_{f \in \Gamma_{\text{ret}}} \phi_f}, \qquad Y_{\text{CO}_2,\text{sup}}(t) = \frac{\sum_{f \in \Gamma_{\text{ret}}} \phi_f \thinspace Y_{\text{CO}_2,f}(t)}{\sum_{f \in \Gamma_{\text{ret}}} \phi_f}$$
 
-嘴部 `occupant_1_mouth` 使用原生 `flowRateInletVelocity` 与正弦波形函数，振幅 $\dot{V}_{\text{peak}} = \pi \dot{V}_E = 3.770 \times 10^{-4}\text{ m}^3/\text{s}$。前半周期呼气相时间平均流量等于 $\dot{V}_E$，后半周期吸气相由 `inletOutlet` 切换为零梯度抽吸室内空气。
+嘴部 `occupant_1_mouth` 使用原生 `flowRateInletVelocity` 与正弦波形函数，振幅 $\dot{V} _ {\text{peak}} = \pi \dot{V} _ E = 3.770 \times 10^{-4}\text{ m}^3/\text{s}$。前半周期呼气相时间平均流量等于 $\dot{V} _ E$，后半周期吸气相由 `inletOutlet` 切换为零梯度抽吸室内空气。
 
 $$\dot{V}_{\text{mouth}}(t) = \pi \dot{V}_E \sin(2\pi f t) = 3.770 \times 10^{-4} \sin(0.4\pi t)\ \text{m}^3/\text{s}$$
 
 ### 零新风基准与对流降温估算
 
-在无新风的理想密闭充分混合箱式模型下，纯内循环不改变二氧化碳总量，浓度由人员净排放率 $\dot{V}_E (C_{\text{exh}} - C(t))$ 驱动。
+在无新风的理想密闭充分混合箱式模型下，纯内循环不改变二氧化碳总量，浓度由人员净排放率 $\dot{V} _ E (C _ {\text{exh}} - C(t))$ 驱动。
 
 $$\frac{\mathrm{d}C}{\mathrm{d}t} = \frac{\dot{V}_E \left(C_{\text{exh}} - C(t)\right)}{V_{\text{fluid}}}, \qquad \left.\frac{\mathrm{d}C}{\mathrm{d}t}\right|_{C_0 = 800\text{ ppm}} = \frac{1.2 \times 10^{-4} \times (46{,}667 - 800)}{47.8676} = 0.1150\text{ ppm/s}$$
 
-据此在 $30\text{ s}$、$60\text{ s}$、$120\text{ s}$、$150\text{ s}$ 与 $180\text{ s}$ 处的基准浓度分别为 $803.45\text{ ppm}$、$806.90\text{ ppm}$、$813.80\text{ ppm}$、$817.24\text{ ppm}$ 与 $820.69\text{ ppm}$，三分钟净增 $+20.69\text{ ppm}$。
+据此在 $30\text{ s}$、 $60\text{ s}$、 $120\text{ s}$、 $150\text{ s}$ 与 $180\text{ s}$ 处的基准浓度分别为 $803.45\text{ ppm}$、 $806.90\text{ ppm}$、 $813.80\text{ ppm}$、 $817.24\text{ ppm}$ 与 $820.69\text{ ppm}$，三分钟净增 $+20.69\text{ ppm}$。
 
-依据 Gagge (1986) 双节点理论，对流换热系数按 $h_c = 8.6\,v^{0.53}$ 随风速增长。
+依据 Gagge (1986) 双节点理论，对流换热系数按 $h_c = 8.6\thinspace v^{0.53}$ 随风速增长。
 
-在气温与平均辐射温度均为 $26.5\ ^\circ\text{C}$、代谢率 $1.4\text{ met}$、服装热阻 $0.5\text{ clo}$ 与相对湿度 $50\%$ 坐姿条件下，风速从 $0.10$ 升至 $1.00$ 至 $1.50\text{ m/s}$ 时，`SET` 由 $26.04\ ^\circ\text{C}$ 降至 $23.46$ 至 $22.77\ ^\circ\text{C}$，`PMV` 由 `+0.68` 降至 `+0.22` 至 `+0.08`，对应 $2.6$ 至 $3.3\ ^\circ\text{C}$ 对流降温量级。
+在气温与平均辐射温度均为 $26.5\ ^\circ\text{C}$、代谢率 $1.4\text{ met}$、服装热阻 $0.5\text{ clo}$ 与相对湿度 $50$% 坐姿条件下，风速从 $0.10$ 升至 $1.00$ 至 $1.50\text{ m/s}$ 时，`SET` 由 $26.04\ ^\circ\text{C}$ 降至 $23.46$ 至 $22.77\ ^\circ\text{C}$，`PMV` 由 `+0.68` 降至 `+0.22` 至 `+0.08`，对应 $2.6$ 至 $3.3\ ^\circ\text{C}$ 对流降温量级。
 
 ## 2. Grasshopper 建模与边界配置
 
@@ -108,7 +108,7 @@ $$\frac{\mathrm{d}C}{\mathrm{d}t} = \frac{\dot{V}_E \left(C_{\text{exh}} - C(t)\
 
 ![房间、门底泄压缝、落地电风扇与动态呼吸人体三维轴测边界着色图](assets/carbonfly-09-fan-recirc-transient/geom_bc_iso.svg)
 
-过 $X = 2.80\text{ m}$ 的正立垂直剖面标示了风扇外壳 `[0.8, 1.0] × [0.0, 1.2]` 与坐姿人体 `[3.0, 3.2] × [0.20, 1.255]` 间 $2.00\text{ m}$ 送风走廊、风扇顶部等温等浓度双场映射回路、$Z = 1.085\text{ m}$ 处 `12 bpm` 呼吸边界，以及上部沿 $-Y$ 方向回流至风扇背面的大循环路径。
+过 $X = 2.80\text{ m}$ 的正立垂直剖面标示了风扇外壳 `[0.8, 1.0] × [0.0, 1.2]` 与坐姿人体 `[3.0, 3.2] × [0.20, 1.255]` 间 $2.00\text{ m}$ 送风走廊、风扇顶部等温等浓度双场映射回路、 $Z = 1.085\text{ m}$ 处 `12 bpm` 呼吸边界，以及上部沿 $-Y$ 方向回流至风扇背面的大循环路径。
 
 ![过落地扇与人体中轴垂直剖面尺寸与气流循环拓扑示意图](assets/carbonfly-09-fan-recirc-transient/geom_section_yz.svg)
 
@@ -225,7 +225,7 @@ $$\frac{\mathrm{d}C}{\mathrm{d}t} = \frac{\dot{V}_E \left(C_{\text{exh}} - C(t)\
 
 末呼吸周期内，`fan_supply` 与 `fan_return` 实测温差处于 `+0.0002` 至 `+0.0005 K`，二氧化碳浓度差为 `-0.01` 至 `0.00 ppm`。原生 `outletMappedUniformInlet` 在温度与组分双场上均保持了等温等浓度映射守恒。
 
-风扇前边框留边仅 `0.02 m`，$x \in [2.88, 2.90]\text{ m}$，小于 `(2, 3)` 局部单元宽度约 `0.035 m`。吸附使 `fan_supply` 面积扩至 `0.1609 m²`，流量 `-0.28378 kg/s`；`fan_return` 维持 `0.1435 m²`，流量 `+0.25311 kg/s`。
+风扇前边框留边仅 `0.02 m`， $x \in [2.88, 2.90]\text{ m}$，小于 `(2, 3)` 局部单元宽度约 `0.035 m`。吸附使 `fan_supply` 面积扩至 `0.1609 m²`，流量 `-0.28378 kg/s`；`fan_return` 维持 `0.1435 m²`，流量 `+0.25311 kg/s`。
 
 约 `0.0307 kg/s` 的面积差由 `door_bottom_gap` 外排 `+0.02884 kg/s` 平衡。其余约 `0.0018 kg/s` 即占总流量 `0.64%` 的净流入对应降温热收缩增重。
 
@@ -273,7 +273,7 @@ Gagge (1986) 双节点模型设 `_rh_ = 50.0`、`_met_ = 1.4`、`_clo_ = 0.5` �
 
 ### 空气温度与标准有效温度场
 
-末帧空气温度切片中，风扇吸风侧与送风侧均为约 `23.28` 至 `23.35 °C`，与实测温差 `+0.0005 K` 一致。$34.4\ ^\circ\text{C}$ 人体暖边界层被吹扫至背风侧静风尾流区，在 `(2.80, 3.250, 0.675) m` 处形成 `25.85 °C` 暖尾涡，全截面均温 `23.38 °C`，范围 `22.69` 至 `25.85 °C`。
+末帧空气温度切片中，风扇吸风侧与送风侧均为约 `23.28` 至 `23.35 °C`，与实测温差 `+0.0005 K` 一致。 $34.4\ ^\circ\text{C}$ 人体暖边界层被吹扫至背风侧静风尾流区，在 `(2.80, 3.250, 0.675) m` 处形成 `25.85 °C` 暖尾涡，全截面均温 `23.38 °C`，范围 `22.69` 至 `25.85 °C`。
 
 ![末帧空气温度切片 Ladybug Tools 可视化图](assets/carbonfly-09-fan-recirc-transient/field_T.svg)
 

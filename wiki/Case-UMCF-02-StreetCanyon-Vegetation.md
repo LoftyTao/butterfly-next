@@ -10,19 +10,19 @@
 
 ### 几何构型与风洞边界
 
-本算例构建了一条沿 $Y$ 轴延伸 `30.0 m` 的对称城市街谷。上游建筑 `bldg_upwind` 占据 $x \in [0.0, 10.0]\text{ m}$、$y \in [0.0, 30.0]\text{ m}$ 与 $z \in [0.0, 10.0]\text{ m}$。下游建筑 `bldg_downwind` 占据 $x \in [20.0, 30.0]\text{ m}$、$y \in [0.0, 30.0]\text{ m}$ 与 $z \in [0.0, 10.0]\text{ m}$。两栋建筑高度均为 $H = 10.0\text{ m}$，间距 $W = 10.0\text{ m}$，高宽比 $H/W = 1.0$。
+本算例构建了一条沿 $Y$ 轴延伸 `30.0 m` 的对称城市街谷。上游建筑 `bldg_upwind` 占据 $x \in [0.0, 10.0]\text{ m}$、 $y \in [0.0, 30.0]\text{ m}$ 与 $z \in [0.0, 10.0]\text{ m}$。下游建筑 `bldg_downwind` 占据 $x \in [20.0, 30.0]\text{ m}$、 $y \in [0.0, 30.0]\text{ m}$ 与 $z \in [0.0, 10.0]\text{ m}$。两栋建筑高度均为 $H = 10.0\text{ m}$，间距 $W = 10.0\text{ m}$，高宽比 $H/W = 1.0$。
 
-街谷中轴线上方布置一条架空行道树冠带 `tree_canopy`，覆盖 $x \in [13.5, 16.5]\text{ m}$、$y \in [5.0, 25.0]\text{ m}$ 与 $z \in [3.0, 7.5]\text{ m}$。冠层宽 `3.0 m`、长 `20.0 m`、厚度 $H_{\text{canopy}} = 4.5\text{ m}$。冠层底面距地保留 `3.0 m` 净空，使 $z = 1.5\text{ m}$ 行人活动层完整位于冠下通风廊道之中。
+街谷中轴线上方布置一条架空行道树冠带 `tree_canopy`，覆盖 $x \in [13.5, 16.5]\text{ m}$、 $y \in [5.0, 25.0]\text{ m}$ 与 $z \in [3.0, 7.5]\text{ m}$。冠层宽 `3.0 m`、长 `20.0 m`、厚度 $H _ {\text{canopy}} = 4.5\text{ m}$。冠层底面距地保留 `3.0 m` 净空，使 $z = 1.5\text{ m}$ 行人活动层完整位于冠下通风廊道之中。
 
-依据 COST 732 准则 Franke 等（2007），街谷组合体最大高度 $H = 10.0\text{ m}$，迎风投影宽 `30.0 m`，迎风投影面积为 `300.0 m²`。下游建筑与悬空树冠均位于上游建筑迎风投影内。自动建洞组件将计算域扩展至 $x \in [-68.33, 180.00]\text{ m}$、$y \in [-68.33, 98.33]\text{ m}$ 与 $z \in [0.0, 60.00]\text{ m}$。风洞长 `248.33 m`、宽 `166.67 m`、高 `60.00 m`，横截面积 `10,000.0 m²`，阻塞率为 `3.00%`。
+依据 COST 732 准则 Franke 等（2007），街谷组合体最大高度 $H = 10.0\text{ m}$，迎风投影宽 `30.0 m`，迎风投影面积为 `300.0 m²`。下游建筑与悬空树冠均位于上游建筑迎风投影内。自动建洞组件将计算域扩展至 $x \in [-68.33, 180.00]\text{ m}$、 $y \in [-68.33, 98.33]\text{ m}$ 与 $z \in [0.0, 60.00]\text{ m}$。风洞长 `248.33 m`、宽 `166.67 m`、高 `60.00 m`，横截面积 `10,000.0 m²`，阻塞率为 `3.00%`。
 
-入口 `inlet_xmin` 施加正西风对数律大气边界层剖面，风向 `270°`，沿 $+X$ 方向垂直吹入街谷。参考高度 $Z_{\text{ref}} = 10.0\text{ m}$ 处参考风速 $U_{\text{ref}} = 5.0\text{ m/s}$，粗糙长度 $z_0 = 0.03\text{ m}$。来流气温为 $T_{\text{in}} = 303.15\text{ K}$，即 `30.0 °C`，初始比湿 $w_0 = 0.0085\text{ kg}_v/\text{kg}_a$。
+入口 `inlet_xmin` 施加正西风对数律大气边界层剖面，风向 `270°`，沿 $+X$ 方向垂直吹入街谷。参考高度 $Z _ {\text{ref}} = 10.0\text{ m}$ 处参考风速 $U _ {\text{ref}} = 5.0\text{ m/s}$，粗糙长度 $z_0 = 0.03\text{ m}$。来流气温为 $T _ {\text{in}} = 303.15\text{ K}$，即 `30.0 °C`，初始比湿 $w_0 = 0.0085\text{ kg} _ v/\text{kg} _ a$。
 
 两栋建筑设为无滑移壁面。树冠 `tree_canopy` 设为滑移壁面，即 `No Slip = False`，以削弱刚性壁面黏性边界层对冠层外缘绕流的阻尼，气动阻力与蒸散源项集中由 `simplifiedVegetation` 控制。
 
 ### 流动与热湿输运方程
 
-单区域求解器 `urbanMicroclimate` 采用 `heRhoThermo` 与 `incompressiblePerfectGas` 浮力理想气体热物性，湍流模型采用带大气粗糙壁面函数的标准 $k$-$\varepsilon$ 模型。稳态工况下联立求解连续性、动量、显焓 $h$ 与空气水汽比湿 $w$ 输运方程。
+单区域求解器 `urbanMicroclimate` 采用 `heRhoThermo` 与 `incompressiblePerfectGas` 浮力理想气体热物性，湍流模型采用带大气粗糙壁面函数的标准 $k\text{-}\varepsilon$ 模型。稳态工况下联立求解连续性、动量、显焓 $h$ 与空气水汽比湿 $w$ 输运方程。
 
 $$\nabla \cdot (\rho \mathbf{u}) = 0$$
 
@@ -30,27 +30,27 @@ $$\nabla \cdot (\rho \mathbf{u}\mathbf{u}) = -\nabla p_{\text{rgh}} - (\mathbf{g
 
 $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h) + S_{h,\text{solar}} + S_{h,\text{veg}}, \qquad \nabla \cdot (\rho \mathbf{u} w) = \nabla \cdot \left[\left(\rho D_m + \frac{\rho \nu_t}{\text{Sc}_t}\right) \nabla w\right] + S_{w,\text{veg}}$$
 
-式中水汽分子扩散系数 $D_m = 2.5 \times 10^{-5}\text{ m}^2/\text{s}$，湍流施密特数 $\text{Sc}_t = 0.7$。
+式中水汽分子扩散系数 $D_m = 2.5 \times 10^{-5}\text{ m}^2/\text{s}$，湍流施密特数 $\text{Sc} _ t = 0.7$。
 
 ### 冠层拖曳阻力与蒸散源项
 
 在贴邻 `tree_canopy` 补丁的近壁流体单元中，`simplifiedVegetation` 模型通过半隐式动量源项施加冠层空气动力学拖曳阻力。
 
-$$\mathbf{S}_U = -C_d \,\text{LAD}\, \rho |\mathbf{u}| \mathbf{u}, \qquad \text{LAD} = \frac{\text{LAI}}{H_{\text{canopy}}} = \frac{3.6}{4.5} = 0.8\text{ m}^2/\text{m}^3$$
+$$\mathbf{S}_U = -C_d \thinspace\text{LAD}\thinspace \rho |\mathbf{u}| \mathbf{u}, \qquad \text{LAD} = \frac{\text{LAI}}{H_{\text{canopy}}} = \frac{3.6}{4.5} = 0.8\text{ m}^2/\text{m}^3$$
 
-式中默认拖曳系数 $C_d = 0.2$。当 `tree_canopy` 施加正值短波辐射通量 $I_{\text{canopy}} = 700.0\text{ W/m}^2$ 时，求解器按局地风速 $|\mathbf{u}|$ 计算空气动力学阻力 $r_a$ 与传质系数 $h_{cm}$。蒸散质量流率 $\dot{m}_v$ 由水汽压差驱动，显热与潜热能量源项按比尔-朗伯短波吸收分数 $f_{\text{abs}} = 1 - e^{-0.6\,\text{LAI}} \approx 0.8847$ 分配。
+式中默认拖曳系数 $C_d = 0.2$。当 `tree_canopy` 施加正值短波辐射通量 $I _ {\text{canopy}} = 700.0\text{ W/m}^2$ 时，求解器按局地风速 $|\mathbf{u}|$ 计算空气动力学阻力 $r_a$ 与传质系数 $h _ {cm}$。蒸散质量流率 $\dot{m} _ v$ 由水汽压差驱动，显热与潜热能量源项按比尔-朗伯短波吸收分数 $f _ {\text{abs}} = 1 - e^{-0.6\thinspace\text{LAI}} \approx 0.8847$ 分配。
 
-$$r_a = 131.035\sqrt{\frac{H_{\text{canopy}}}{|\mathbf{u}|}}, \qquad h_{cm} = \frac{\rho_a R_a}{p R_v (r_a + r_s)}, \qquad \dot{m}_v = 0.5\,\theta_m\, h_{cm} \max(p_{v,\text{sat}}(T) - p_v,\, 0)\,\text{LAI}\,A_f$$
+$$r_a = 131.035\sqrt{\frac{H_{\text{canopy}}}{|\mathbf{u}|}}, \qquad h_{cm} = \frac{\rho_a R_a}{p R_v (r_a + r_s)}, \qquad \dot{m}_v = 0.5\thinspace\theta_m\thinspace h_{cm} \max(p_{v,\text{sat}}(T) - p_v,\thinspace 0)\thinspace\text{LAI}\thinspace A_f$$
 
-$$Q_{\text{veg}} = (1 - \theta_m)\left(1 - e^{-0.6\,\text{LAI}}\right) I_{\text{canopy}} A_f - \lambda \dot{m}_v$$
+$$Q_{\text{veg}} = (1 - \theta_m)\left(1 - e^{-0.6\thinspace\text{LAI}}\right) I_{\text{canopy}} A_f - \lambda \dot{m}_v$$
 
-式中叶片气孔阻力 $r_s = 200\text{ s/m}$，水分可用率 $\theta_m = 0.8$，水汽化潜热 $\lambda = 2.5 \times 10^6\text{ J/kg}$，$A_f$ 为补丁面元面积。两栋建筑外墙各施加 $500.0\text{ W/m}^2$ 短波太阳热负荷，通过 `solarLoadModel` 注入近壁能量源项 $S_{h,\text{solar}}$。
+式中叶片气孔阻力 $r_s = 200\text{ s/m}$，水分可用率 $\theta_m = 0.8$，水汽化潜热 $\lambda = 2.5 \times 10^6\text{ J/kg}$， $A_f$ 为补丁面元面积。两栋建筑外墙各施加 $500.0\text{ W/m}^2$ 短波太阳热负荷，通过 `solarLoadModel` 注入近壁能量源项 $S _ {h,\text{solar}}$。
 
 ### 行人层 UTCI 计算模型
 
-解耦后处理采用 Bröde 等（2012）的 UTCI 六阶多项式模型评估 $z = 1.5\text{ m}$ 空间热舒适。相对湿度 $\text{RH}$ 由比湿 $w$ 与空气温度 $T_a$ 经 WMO 饱和水汽压公式换算。局地三维风速大小 $|\mathbf{u}|$ 按系数 `1.5` 折算至 `10 m` 参考高度，即 $v_{10} = \max(0.5,\, 1.5\,|\mathbf{u}|)$。计及树荫遮蔽效应后，背景平均辐射温度取 $\text{MRT} = 43.0\text{ °C}$。
+解耦后处理采用 Bröde 等（2012）的 UTCI 六阶多项式模型评估 $z = 1.5\text{ m}$ 空间热舒适。相对湿度 $\text{RH}$ 由比湿 $w$ 与空气温度 $T_a$ 经 WMO 饱和水汽压公式换算。局地三维风速大小 $|\mathbf{u}|$ 按系数 `1.5` 折算至 `10 m` 参考高度，即 $v _ {10} = \max(0.5,\thinspace 1.5\thinspace|\mathbf{u}|)$。计及树荫遮蔽效应后，背景平均辐射温度取 $\text{MRT} = 43.0\text{ °C}$。
 
-$$e = \frac{p\,w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}{e_s(T_a)}, \qquad \text{UTCI} = f(T_a,\, \text{MRT},\, v_{10},\, \text{RH})$$
+$$e = \frac{p\thinspace w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}{e_s(T_a)}, \qquad \text{UTCI} = f(T_a,\thinspace \text{MRT},\thinspace v_{10},\thinspace \text{RH})$$
 
 ## 2. 建筑、树冠与风洞拓扑构建
 
@@ -113,7 +113,7 @@ $$e = \frac{p\,w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}{e_s(T_a)
 
 两条支路输出的特征对象经 `Merge` 合并后接入 `BF UMCF Properties` 的 `features_` 端口。组件同时接收基础模型、初始比湿 `0.0085 kg/kg`、参考气温 `30.0 °C` 以及稳态迭代上限 `_end_time_ = 60`。
 
-输出模型配置为 `urbanMicroclimate` 单区域稳态求解器与粗糙壁面 $k$-$\varepsilon$ 湍流模型，欠松弛因子取 `p_rgh = 0.3`，`U`、`h`、`w`、`k` 与 `epsilon` 均取 `0.5`。
+输出模型配置为 `urbanMicroclimate` 单区域稳态求解器与粗糙壁面 $k\text{-}\varepsilon$ 湍流模型，欠松弛因子取 `p_rgh = 0.3`，`U`、`h`、`w`、`k` 与 `epsilon` 均取 `0.5`。
 
 ## 4. 模型检核、网格质量与稳态求解
 
@@ -176,7 +176,7 @@ $$e = \frac{p\,w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}{e_s(T_a)
 | $U_x$ | `1.00e+00` | `7.93e-03` | `3.10e-03` |
 | $U_y$ | `1.00e+00` | `2.02e-02` | `9.55e-03` |
 | $U_z$ | `1.00e+00` | `1.01e-01` | `2.92e-02` |
-| $p_{\text{rgh}}$ | `8.35e-01` | `2.60e-01` | `1.22e-02` |
+| $p _ {\text{rgh}}$ | `8.35e-01` | `2.60e-01` | `1.22e-02` |
 | $h$ | `1.00e+00` | `1.57e-02` | `7.97e-03` |
 | $w$ | `1.00e+00` | `1.22e-03` | `5.67e-04` |
 | $k$ | `1.00e+00` | `1.31e-02` | `6.49e-03` |
@@ -222,14 +222,14 @@ $$e = \frac{p\,w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}{e_s(T_a)
 
 | 行人高度物理量 | 最小值 | 平均值 | 最大值 |
 | :--- | :---: | :---: | :---: |
-| 水平风速 $U_{xy}$ | `0.146 m/s` | `1.043 m/s` | `2.355 m/s` |
-| 三维风速大小 $\|\mathbf{U}\|$ | `0.209 m/s` | `1.107 m/s` | `2.797 m/s` |
+| 水平风速 $U _ {xy}$ | `0.146 m/s` | `1.043 m/s` | `2.355 m/s` |
+| 三维风速大小 $\lVert\mathbf{U}\rVert$ | `0.209 m/s` | `1.107 m/s` | `2.797 m/s` |
 | 空气温度 $T$ | `30.45 °C` | `30.99 °C` | `35.71 °C` |
 | 水汽比湿 $w$ | `0.00850 kg/kg` | `0.00851 kg/kg` | `0.00858 kg/kg` |
 | 相对湿度 $\text{RH}$ | `23.37%` | `30.45%` | `31.35%` |
 | 空间 $\text{UTCI}$ | `30.79 °C` | `32.67 °C` | `36.62 °C` |
 
-| 行人层分区 | 点数 | 平均 $U_{xy}$ | 平均 $T$ | 平均 $w$ | 平均 $\text{RH}$ | 平均 $\text{UTCI}$ |
+| 行人层分区 | 点数 | 平均 $U _ {xy}$ | 平均 $T$ | 平均 $w$ | 平均 $\text{RH}$ | 平均 $\text{UTCI}$ |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | 上游近建筑来流区 | `100` | `0.767 m/s` | `31.16 °C` | `0.00850 kg/kg` | `30.10%` | `32.94 °C` |
 | 街谷上游墙侧间隙 | `60` | `0.977 m/s` | `31.37 °C` | `0.00855 kg/kg` | `29.92%` | `32.98 °C` |
@@ -256,20 +256,20 @@ $$e = \frac{p\,w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}{e_s(T_a)
 
 ### 蒸散羽流与垂向传质
 
-`tree_canopy` 以 `0.03049 kg/s` 速率释放水汽，在 `field_w.svg` 中形成椭圆形增湿羽流。中心纵剖面贴近树冠迎风立面 $(x = 13.25\text{ m},\, z = 5.5\text{ m})$ 处比湿达最高值 `0.008686 kg/kg`，较来流 `0.008500 kg/kg` 增加 `+0.186 g/kg`。
+`tree_canopy` 以 `0.03049 kg/s` 速率释放水汽，在 `field_w.svg` 中形成椭圆形增湿羽流。中心纵剖面贴近树冠迎风立面 $(x = 13.25\text{ m},\thinspace z = 5.5\text{ m})$ 处比湿达最高值 `0.008686 kg/kg`，较来流 `0.008500 kg/kg` 增加 `+0.186 g/kg`。
 
 高湿空气随湍流扩散与回流环流向下输运至 `3.0 m` 净空廊道，纵剖均值 `0.008573 kg/kg`，峰值 `0.008623 kg/kg`。进一步抵达 $z = 1.5\text{ m}$ 行人层后，树冠正下方平均比湿为 `0.008550 kg/kg`，核心峰值 `0.008577 kg/kg`。下游近尾流与远尾流区受屋顶剪切层与两端街口稀释，比湿回落至 `0.008501 kg/kg` 附近。
 
 ### 热量竞争与空间 UTCI 分布
 
-温度场反映了两栋建筑 `500 W/m²` 短波热源与树冠 `-35.73 kW` 净蒸散冷却之间的空间平衡。下游建筑迎风墙侧滞止区形成高温热羽流，$z = 1.5\text{ m}$ 行人层最高气温达 `35.71 °C`，下游墙侧间隙均值为 `32.11 °C`，纵剖中层均值达 `33.88 °C`。树冠正下方廊道行人层平均气温为 `31.32 °C`，较同高度下游墙侧间隙低 `0.78 °C`，较纵剖下游壁面间隙中层低 `2.56 °C`。
+温度场反映了两栋建筑 `500 W/m²` 短波热源与树冠 `-35.73 kW` 净蒸散冷却之间的空间平衡。下游建筑迎风墙侧滞止区形成高温热羽流， $z = 1.5\text{ m}$ 行人层最高气温达 `35.71 °C`，下游墙侧间隙均值为 `32.11 °C`，纵剖中层均值达 `33.88 °C`。树冠正下方廊道行人层平均气温为 `31.32 °C`，较同高度下游墙侧间隙低 `0.78 °C`，较纵剖下游壁面间隙中层低 `2.56 °C`。
 
 在热舒适指标上，下游墙侧高温与低风速叠加，使 `UTCI` 达到全平面峰值 `36.62 °C`，区域均值 `33.09 °C`。树冠正下方廊道平均 `UTCI` 为 `32.37 °C`，最低 `31.32 °C`；开敞街口处最低降至 `30.79 °C`。
 
 全部 `910` 个有效行人点中，有 `128` 点处于 `26 °C` 至 `32 °C` 的 `Moderate Heat Stress` 区间，`782` 点处于 `32 °C` 至 `38 °C` 的 `Strong Heat Stress` 区间，无点位超过 `38 °C`。
 
 > [!NOTE]
-> 本算例稳态迭代上限为 `60` 步。第 `60` 步时 $U_z$ 与 $p_{\text{rgh}}$ 的初始残差仍位于 `1.22e-02` 至 `2.92e-02` 量级。模型使用悬空实体包络补丁结合滑移壁面与 `simplifiedVegetation` 近似表征树冠阻力与蒸散效应，未解析穿透多孔冠层的内部流场、逐面太阳阴影遮挡以及建筑材料昼夜蓄放热。与水体草坪协同的蓝绿组合见 [蓝绿庭院空间 UTCI](Case-UMCF-03-UrbanCourtyard-BlueGreen-UTCI.md)，多区域热湿耦合算例见 [街谷 Room 级 HAM 与树冠](Case-UMCF-Tutorial-04-StreetCanyon-CFDHAM-Veg.md)。
+> 本算例稳态迭代上限为 `60` 步。第 `60` 步时 $U_z$ 与 $p _ {\text{rgh}}$ 的初始残差仍位于 `1.22e-02` 至 `2.92e-02` 量级。模型使用悬空实体包络补丁结合滑移壁面与 `simplifiedVegetation` 近似表征树冠阻力与蒸散效应，未解析穿透多孔冠层的内部流场、逐面太阳阴影遮挡以及建筑材料昼夜蓄放热。与水体草坪协同的蓝绿组合见 [蓝绿庭院空间 UTCI](Case-UMCF-03-UrbanCourtyard-BlueGreen-UTCI.md)，多区域热湿耦合算例见 [街谷 Room 级 HAM 与树冠](Case-UMCF-Tutorial-04-StreetCanyon-CFDHAM-Veg.md)。
 
 ## 参考文献
 

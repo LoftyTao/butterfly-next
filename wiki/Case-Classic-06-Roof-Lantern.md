@@ -10,25 +10,25 @@
 
 ### 计算域几何与热力边界
 
-计算域为宽 $L = 12.0\text{ m}$、主中庭高 $H = 4.0\text{ m}$ 且顶部中央凸起屋顶天窗的倒 T 型空间。主中庭覆盖 $x \in [0, 12.0]\text{ m}$ 与 $z \in [0, 4.0]\text{ m}$。屋顶天窗位于 $x \in [4.0, 8.0]\text{ m}$ 与 $z \in [4.0, 6.5]\text{ m}$，宽 $L_{\text{lan}} = 4.0\text{ m}$、高 $H_{\text{lan}} = 2.5\text{ m}$，总高度 $H_{\text{tot}} = 6.5\text{ m}$。模型沿 $Y$ 方向取薄片厚度 $W = 0.4\text{ m}$，前后四片 $XZ$ 平面施加对称边界，理论流体体积为 $23.2\text{ m}^3$。
+计算域为宽 $L = 12.0\text{ m}$、主中庭高 $H = 4.0\text{ m}$ 且顶部中央凸起屋顶天窗的倒 T 型空间。主中庭覆盖 $x \in [0, 12.0]\text{ m}$ 与 $z \in [0, 4.0]\text{ m}$。屋顶天窗位于 $x \in [4.0, 8.0]\text{ m}$ 与 $z \in [4.0, 6.5]\text{ m}$，宽 $L _ {\text{lan}} = 4.0\text{ m}$、高 $H _ {\text{lan}} = 2.5\text{ m}$，总高度 $H _ {\text{tot}} = 6.5\text{ m}$。模型沿 $Y$ 方向取薄片厚度 $W = 0.4\text{ m}$，前后四片 $XZ$ 平面施加对称边界，理论流体体积为 $23.2\text{ m}^3$。
 
 ![天窗中庭 XZ 纵剖几何尺寸与边界拓扑示意图](assets/classic-06-roof-lantern/geom_profile_xz.svg)
 
-整片中庭地板 $z = 0$ 维持恒定壁温 $T_w = 30.0\ ^\circ\text{C} = 303.15\text{ K}$。其余八片主中庭与天窗围护墙体设为绝热无滑移壁面。西墙底部 $x = 0, z \in [0, 0.6]\text{ m}$ 开设低位进风口 `inlet`，中心高度 $z_{\text{in}} = 0.3\text{ m}$，以均匀水平风速 $U_0 = 0.5\text{ m/s}$ 送入 $T_0 = 20.0\ ^\circ\text{C} = 293.15\text{ K}$ 新风。
+整片中庭地板 $z = 0$ 维持恒定壁温 $T_w = 30.0\ ^\circ\text{C} = 303.15\text{ K}$。其余八片主中庭与天窗围护墙体设为绝热无滑移壁面。西墙底部 $x = 0, z \in [0, 0.6]\text{ m}$ 开设低位进风口 `inlet`，中心高度 $z _ {\text{in}} = 0.3\text{ m}$，以均匀水平风速 $U_0 = 0.5\text{ m/s}$ 送入 $T_0 = 20.0\ ^\circ\text{C} = 293.15\text{ K}$ 新风。
 
-天窗东侧上部 $x = 8.0\text{ m}, z \in [5.2, 6.0]\text{ m}$ 开设高位排风口 `outlet`，中心高度 $z_{\text{out}} = 5.6\text{ m}$，施加零表压参考边界，对应静态参考大气压 $p_{\text{ref}} = 101325\text{ Pa}$。进排风口中心高差为 $\Delta z = z_{\text{out}} - z_{\text{in}} = 5.3\text{ m}$。
+天窗东侧上部 $x = 8.0\text{ m}, z \in [5.2, 6.0]\text{ m}$ 开设高位排风口 `outlet`，中心高度 $z _ {\text{out}} = 5.6\text{ m}$，施加零表压参考边界，对应静态参考大气压 $p _ {\text{ref}} = 101325\text{ Pa}$。进排风口中心高差为 $\Delta z = z _ {\text{out}} - z _ {\text{in}} = 5.3\text{ m}$。
 
 ### 阿基米德数与浮力控制方程
 
-取参考温度 $T_0 = 293.15\text{ K}$ 下热膨胀系数 $\beta = 1 / T_0 = 3.411 \times 10^{-3}\text{ K}^{-1}$、特征温差 $\Delta T = T_w - T_0 = 10.0\text{ K}$ 与重力加速度 $g = 9.81\text{ m/s}^2$。空气动力黏度 $\mu = 1.8 \times 10^{-5}\text{ Pa}\cdot\text{s}$，参考密度 $\rho_0 = 1.2043\text{ kg/m}^3$。按进风槽高度 $h_{\text{in}} = 0.6\text{ m}$、主中庭高度 $H = 4.0\text{ m}$ 与高低开口高差 $\Delta z = 5.3\text{ m}$ 计算阿基米德数与入口雷诺数如下。
+取参考温度 $T_0 = 293.15\text{ K}$ 下热膨胀系数 $\beta = 1 / T_0 = 3.411 \times 10^{-3}\text{ K}^{-1}$、特征温差 $\Delta T = T_w - T_0 = 10.0\text{ K}$ 与重力加速度 $g = 9.81\text{ m/s}^2$。空气动力黏度 $\mu = 1.8 \times 10^{-5}\text{ Pa}\cdot\text{s}$，参考密度 $\rho_0 = 1.2043\text{ kg/m}^3$。按进风槽高度 $h _ {\text{in}} = 0.6\text{ m}$、主中庭高度 $H = 4.0\text{ m}$ 与高低开口高差 $\Delta z = 5.3\text{ m}$ 计算阿基米德数与入口雷诺数如下。
 
 $$Re_{\text{in}} = \frac{\rho_0 U_0 h_{\text{in}}}{\mu} = \frac{1.2043 \times 0.5 \times 0.6}{1.8 \times 10^{-5}} \approx 2.01 \times 10^4$$
 
 $$Ar_h = \frac{g \beta \Delta T h_{\text{in}}}{U_0^2} = 0.803, \qquad Ar_H = \frac{g \beta \Delta T H}{U_0^2} = 5.354, \qquad Ar_{\Delta z} = \frac{g \beta \Delta T \Delta z}{U_0^2} = 7.094$$
 
-在进风口局部尺度 $Ar_h = 0.803 \sim O(1)$，水平射流动量与热浮力处于同一量级，冷空气沿地面向中庭深处推进。在主中庭高度与天窗高差尺度 $Ar_H = 5.354$、$Ar_{\Delta z} = 7.094$ 均大于 1，竖向输运与天窗排风由浮力占优。
+在进风口局部尺度 $Ar_h = 0.803 \sim O(1)$，水平射流动量与热浮力处于同一量级，冷空气沿地面向中庭深处推进。在主中庭高度与天窗高差尺度 $Ar_H = 5.354$、 $Ar _ {\Delta z} = 7.094$ 均大于 1，竖向输运与天窗排风由浮力占优。
 
-求解器调用 OpenFOAM Foundation v13 稳态可压缩浮力流体模块 `fluid`，状态方程为 `incompressiblePerfectGas`，即 $\rho = p_{\text{ref}} / (R_{\text{air}} T)$，其中 $c_p = 1005\text{ J/(kg}\cdot\text{K)}$、$Pr = 0.71$。引入去除静水压头后的动态压力 $p_{\text{rgh}} = p - \rho \mathbf{g} \cdot \mathbf{x}$，并结合 Realizable $k\text{-}\varepsilon$ 湍流闭合求解以下方程。
+求解器调用 OpenFOAM Foundation v13 稳态可压缩浮力流体模块 `fluid`，状态方程为 `incompressiblePerfectGas`，即 $\rho = p _ {\text{ref}} / (R _ {\text{air}} T)$，其中 $c_p = 1005\text{ J/(kg}\cdot\text{K)}$、 $Pr = 0.71$。引入去除静水压头后的动态压力 $p _ {\text{rgh}} = p - \rho \mathbf{g} \cdot \mathbf{x}$，并结合 Realizable $k\text{-}\varepsilon$ 湍流闭合求解以下方程。
 
 $$\nabla \cdot (\rho \mathbf{u}) = 0$$
 
@@ -146,7 +146,7 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot \left[\left(\frac{\mu}{Pr} + \
 
 面板 `RealizableKE` 接入 `BF Turbulence Model` 的 `_model_` 端口，选用 Shih 等人（1995）提出的可实现 $k\text{-}\varepsilon$ 湍流模型，输出 `turbulence` 连入 `BF Indoor Airflow Recipe` 的 `turbulence_` 端口。
 
-顶部 `Buoyant` 布尔开关设为 `True` 并接入 `_buoyant_` 端口，配方切换至底层 `fluid` 求解器、`incompressiblePerfectGas` 状态方程、稳态 PIMPLE 耦合与动态压力 $p_{\text{rgh}}$。
+顶部 `Buoyant` 布尔开关设为 `True` 并接入 `_buoyant_` 端口，配方切换至底层 `fluid` 求解器、`incompressiblePerfectGas` 状态方程、稳态 PIMPLE 耦合与动态压力 $p _ {\text{rgh}}$。
 
 默认参考室内气温 `_ref_temp_c_` 为 `20.0 °C` 即 `293.15 K`。滑块 `Iterations` 当前设为 `800`，范围 `50` 至 `2000`，接入 `_end_time_` 端口。`model_` 接收上游 `BF Model`，`Write Only` 与 `Run CFD` 默认关闭。
 
@@ -157,13 +157,13 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot \left[\left(\frac{\mu}{Pr} + \
 | 物理量 | 第 5 步初始残差 | 第 800 步初始残差 | 第 800 步最终残差 |
 | :--- | :---: | :---: | :---: |
 | 显焓 $h$ | `7.78e-02` | `1.32e-03` | `4.41e-05` |
-| 动态压力 $p_{\text{rgh}}$ | `1.22e-01` | `4.27e-04` | `3.78e-06` |
+| 动态压力 $p _ {\text{rgh}}$ | `1.22e-01` | `4.27e-04` | `3.78e-06` |
 | 湍动能 $k$ | `1.30e-01` | `4.34e-04` | `3.72e-05` |
 | 湍流耗散率 $\varepsilon$ | `4.13e-02` | `5.09e-04` | `3.95e-05` |
 
 第 800 步进出口积分结果显示，入口 `inlet` 质量流量为 `0.16306735 kg/s`，天窗出口 `outlet` 质量流量为 `0.16306743 kg/s`，守恒相对误差为 `0.000048%`。入口温度恒为 `20.000 °C`，密度 `1.2043 kg/m³`。出口面积加权平均温度为 `20.466 °C`，净温升 `+0.466 K`，密度降至 `1.2024 kg/m³`。
 
-质量流量加权平均排风温度为 `20.458 °C`，净温升 $\Delta T_{\text{out}} = +0.458\text{ K}$。按 $c_p = 1005\text{ J/(kg}\cdot\text{K)}$ 核算，全中庭经热地板带走的净显热功率为 $\dot{Q} = \dot{m} c_p \Delta T_{\text{out}} = 75.02\text{ W}$。地板补丁平均对流热流密度约 `13.44 W/m²`，对应平均对流换热系数约 $1.39\text{ W/(m}^2\cdot\text{K)}$。全计算域体积平均气温为 `20.282 °C`。
+质量流量加权平均排风温度为 `20.458 °C`，净温升 $\Delta T _ {\text{out}} = +0.458\text{ K}$。按 $c_p = 1005\text{ J/(kg}\cdot\text{K)}$ 核算，全中庭经热地板带走的净显热功率为 $\dot{Q} = \dot{m} c_p \Delta T _ {\text{out}} = 75.02\text{ W}$。地板补丁平均对流热流密度约 `13.44 W/m²`，对应平均对流换热系数约 $1.39\text{ W/(m}^2\cdot\text{K)}$。全计算域体积平均气温为 `20.282 °C`。
 
 ## 5. 解耦后置切片采样与 Ladybug Tools 可视化
 
@@ -185,7 +185,7 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot \left[\left(\frac{\mu}{Pr} + \
 
 以下三张 $XZ$ 纵剖流场云图采用与 Grasshopper 画布一致的 `LB Color Range` 索引 `0`、默认外置 3D 连续图例与 `color_mode_ = 1` 连续着色设置，经 Ladybug Tools 无头管线导出。天窗外侧屋顶上方的 `480` 个域外置空探针自动留白。
 
-温度切片单位为摄氏度 $T\ (^\circ\text{C})$。动态压力切片以出口参考大气压 $p_{\text{ref}} = 101325\text{ Pa}$ 为零点呈现相对动态压力 $\Delta p_{\text{rgh}} = p_{\text{rgh}} - 101325\text{ Pa}$。全切片最大展向分速度为 $|U_y|_{\max} = 0.00106\text{ m/s}$，约为入口风速的 `0.21%`，前后对称面维持准二维剖面流动。
+温度切片单位为摄氏度 $T\ (^\circ\text{C})$。动态压力切片以出口参考大气压 $p _ {\text{ref}} = 101325\text{ Pa}$ 为零点呈现相对动态压力 $\Delta p _ {\text{rgh}} = p _ {\text{rgh}} - 101325\text{ Pa}$。全切片最大展向分速度为 $|U_y| _ {\max} = 0.00106\text{ m/s}$，约为入口风速的 `0.21%`，前后对称面维持准二维剖面流动。
 
 ![天窗中庭温度场切片 Ladybug Tools 可视化图](assets/classic-06-roof-lantern/field_T.svg)
 
@@ -195,9 +195,9 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot \left[\left(\frac{\mu}{Pr} + \
 
 ### 贴地冷射流、东墙上升热羽流与天窗拔风路径
 
-冷新风以 `0.50 m/s`、`20.00 °C` 从西墙底部进风口水平射入，在 $Ar_h = 0.803$ 动量主导下贴附 `30.0 °C` 热地板向东推进。入口近邻最大流向速度 $U_{x,\max} = 0.4964\text{ m/s}$，地板近壁层 $z < 0.3\text{ m}$ 水平平均流速保持 `0.399 m/s`。冷射流沿程吸热，温度由入口近邻 `20.42 °C` 升至东墙底角 `(11.70, 0.10) m` 处的探针最高温 `22.265 °C`。
+冷新风以 `0.50 m/s`、`20.00 °C` 从西墙底部进风口水平射入，在 $Ar_h = 0.803$ 动量主导下贴附 `30.0 °C` 热地板向东推进。入口近邻最大流向速度 $U _ {x,\max} = 0.4964\text{ m/s}$，地板近壁层 $z < 0.3\text{ m}$ 水平平均流速保持 `0.399 m/s`。冷射流沿程吸热，温度由入口近邻 `20.42 °C` 升至东墙底角 `(11.70, 0.10) m` 处的探针最高温 `22.265 °C`。
 
-贴地射流抵达 $x = 12.0\text{ m}$ 东墙后向上偏折，叠加浮升力形成沿东墙上升的热羽流，在 `(11.90, 2.13) m` 处达最高上升速度 $U_{z,\max} = 0.3652\text{ m/s}$。羽流撞击东侧屋顶 $z = 4.0\text{ m}$ 后左转回扫至中央天窗，绕过东南天窗内凹拐角 `(8.0, 4.0) m` 时加速。全场最高合速度 $|\mathbf{u}|_{\max} = 0.4965\text{ m/s}$ 位于 `(7.50, 3.96) m`，最大负向水平速度 $U_{x,\min} = -0.4674\text{ m/s}$。
+贴地射流抵达 $x = 12.0\text{ m}$ 东墙后向上偏折，叠加浮升力形成沿东墙上升的热羽流，在 `(11.90, 2.13) m` 处达最高上升速度 $U _ {z,\max} = 0.3652\text{ m/s}$。羽流撞击东侧屋顶 $z = 4.0\text{ m}$ 后左转回扫至中央天窗，绕过东南天窗内凹拐角 `(8.0, 4.0) m` 时加速。全场最高合速度 $|\mathbf{u}| _ {\max} = 0.4965\text{ m/s}$ 位于 `(7.50, 3.96) m`，最大负向水平速度 $U _ {x,\min} = -0.4674\text{ m/s}$。
 
 温暖羽流沿天窗竖井右半侧上升，天窗内最大上升速度 $U_z = 0.333\text{ m/s}$，并向右拐出天窗东侧高位排风口，出口补丁平均流速矢量为 `(0.354, 0.000, -0.061) m/s`。中庭西半部中上区及天窗左上角处于弱回流低速区，构成逆时针室内环流。
 
@@ -213,7 +213,7 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot \left[\left(\frac{\mu}{Pr} + \
 | 屋顶天窗竖井 $4.0 < z \le 6.5\text{ m}$ | `240` | `20.355` | `20.107` 至 `20.799` | `0.110` | `0.456` |
 | 天窗排风近区 $x \ge 7.5\text{ m}$ | `12` | `20.463` | `20.334` 至 `20.592` | `0.273` | `0.369` |
 
-去除贴近热地板的单层热边界层 $z = 0.102\text{ m}$ 后，从 $z = 0.91\text{ m}$ 水平均值 `20.154 °C` 向上呈现平滑正向分层。$z = 2.13\text{ m}$ 处为 `20.215 °C`，$z = 3.76\text{ m}$ 处为 `20.403 °C`，天窗喉部 $z = 4.16\text{ m}$ 处达峰值 `20.446 °C`，最终经均温 `20.466 °C` 的高位排风口排热。
+去除贴近热地板的单层热边界层 $z = 0.102\text{ m}$ 后，从 $z = 0.91\text{ m}$ 水平均值 `20.154 °C` 向上呈现平滑正向分层。 $z = 2.13\text{ m}$ 处为 `20.215 °C`， $z = 3.76\text{ m}$ 处为 `20.403 °C`，天窗喉部 $z = 4.16\text{ m}$ 处达峰值 `20.446 °C`，最终经均温 `20.466 °C` 的高位排风口排热。
 
 ### 动态压力场与总压降核算
 
@@ -222,17 +222,17 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot \left[\left(\frac{\mu}{Pr} + \
 | 核验指标 | 计算结果 | 物理特征说明 |
 | :--- | :---: | :--- |
 | 入口与出口质量流量 | `0.163067 kg/s` | 质量守恒相对误差 `0.000048%` |
-| 排风净温升 $\Delta T_{\text{out}}$ | `+0.458 K` | 入口 `20.000 °C` 升至出口 `20.458 °C` |
+| 排风净温升 $\Delta T _ {\text{out}}$ | `+0.458 K` | 入口 `20.000 °C` 升至出口 `20.458 °C` |
 | 中庭净显热排热功率 $\dot{Q}$ | `75.02 W` | 地板平均对流热流约 `13.44 W/m²` |
-| 入口至出口动态压差 $\Delta p_{\text{rgh,in}}$ | `+0.1994 Pa` | 与动压头 `0.151 Pa` 及热压同量级 |
+| 入口至出口动态压差 $\Delta p _ {\text{rgh,in}}$ | `+0.1994 Pa` | 与动压头 `0.151 Pa` 及热压同量级 |
 | 天窗外侧域外置空探针数 | `480 / 1,920` | 位于屋顶外虚空区且索引零错位 |
 
 > [!NOTE]
-> 本算例的计算假设与局限包含四项。第一，薄展向厚度 $W = 0.4\text{ m}$ 配合 `cell_size_ = 0.25 m` 自动裁剪时展向仅两层单元。前后对称面采用通用 `symmetry` 补丁以避免阶梯面报错，网格边界覆盖 $y \in [-0.033, 0.433]\text{ m}$，总体积 `27.06 m³` 大于几何名义值 `23.2 m³`。第二，计算仅含对流传热与浮力效应，未开启表面间长波辐射换热。第三，`incompressiblePerfectGas` 模式下 $p_{\text{rgh}}$ 围绕 `101325 Pa` 仅有约 `0.3 Pa` 起伏，需要至少 8 至 10 位输出有效数字以保留空间梯度。第四，进风口固定为 `0.5 m/s`，属于强制辅助混合对流设定。
+> 本算例的计算假设与局限包含四项。第一，薄展向厚度 $W = 0.4\text{ m}$ 配合 `cell_size_ = 0.25 m` 自动裁剪时展向仅两层单元。前后对称面采用通用 `symmetry` 补丁以避免阶梯面报错，网格边界覆盖 $y \in [-0.033, 0.433]\text{ m}$，总体积 `27.06 m³` 大于几何名义值 `23.2 m³`。第二，计算仅含对流传热与浮力效应，未开启表面间长波辐射换热。第三，`incompressiblePerfectGas` 模式下 $p _ {\text{rgh}}$ 围绕 `101325 Pa` 仅有约 `0.3 Pa` 起伏，需要至少 8 至 10 位输出有效数字以保留空间梯度。第四，进风口固定为 `0.5 m/s`，属于强制辅助混合对流设定。
 
 ## 参考文献
 
-- Shih, T.-H., Liou, W. W., Shabbir, A., Yang, Z., & Zhu, J. (1995). *A New $k$-$\epsilon$ Eddy Viscosity Model for High Reynolds Number Turbulent Flows*. Computers & Fluids, 24(3), 227–238. DOI [`10.1016/0045-7930(94)00032-T`](https://doi.org/10.1016/0045-7930(94)00032-T).
+- Shih, T.-H., Liou, W. W., Shabbir, A., Yang, Z., & Zhu, J. (1995). *A New* $k\text{-}\epsilon$ *Eddy Viscosity Model for High Reynolds Number Turbulent Flows*. Computers & Fluids, 24(3), 227–238. DOI [`10.1016/0045-7930(94)00032-T`](https://doi.org/10.1016/0045-7930(94)00032-T).
 - Linden, P. F. (1999). *The Fluid Mechanics of Natural Ventilation*. Annual Review of Fluid Mechanics, 31, 201–238. DOI [`10.1146/annurev.fluid.31.1.201`](https://doi.org/10.1146/annurev.fluid.31.1.201).
 
 ## 相关页面

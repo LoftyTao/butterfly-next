@@ -10,41 +10,41 @@
 
 ### 1.1 四区域几何构型
 
-本案例延续对称街谷构型。西楼 `bldg_west` 占据 $x \in [50, 60]\text{ m}$、$y \in [100, 150]\text{ m}$、$z \in [0, 10]\text{ m}$。
+本案例延续对称街谷构型。西楼 `bldg_west` 占据 $x \in [50, 60]\text{ m}$、 $y \in [100, 150]\text{ m}$、 $z \in [0, 10]\text{ m}$。
 
-东楼 `bldg_east` 占据 $x \in [70, 80]\text{ m}$、$y \in [100, 150]\text{ m}$、$z \in [0, 10]\text{ m}$。街谷净宽 $W = 10.0\text{ m}$、高 $H = 10.0\text{ m}$、展长 $L = 50.0\text{ m}$，满足 $H/W = 1.0$ 与 $L/H = 5.0$。
+东楼 `bldg_east` 占据 $x \in [70, 80]\text{ m}$、 $y \in [100, 150]\text{ m}$、 $z \in [0, 10]\text{ m}$。街谷净宽 $W = 10.0\text{ m}$、高 $H = 10.0\text{ m}$、展长 $L = 50.0\text{ m}$，满足 $H/W = 1.0$ 与 $L/H = 5.0$。
 
-外围空气计算域覆盖 $x \in [0, 230]\text{ m}$、$y \in [0, 250]\text{ m}$、$z \in [0, 60]\text{ m}$。上游来流净距 $5H$，下游尾流净距 $15H$，两侧净距各 $10H$，域顶净空 $6H$。
+外围空气计算域覆盖 $x \in [0, 230]\text{ m}$、 $y \in [0, 250]\text{ m}$、 $z \in [0, 60]\text{ m}$。上游来流净距 $5H$，下游尾流净距 $15H$，两侧净距各 $10H$，域顶净空 $6H$。
 
-与[街谷多孔固体 HAM](Case-UMCF-Tutorial-02-StreetCanyon-CFDHAM.md) 中的砖石路面不同，街谷底部固体域 `street` 占据 $x \in [60, 70]\text{ m}$、$y \in [100, 150]\text{ m}$、$z \in [-2.0, 0.0]\text{ m}$，整体采用 `2.0 m` 全剖面 `16` 层法向加密 `Soil` 模型，取消表层砖石垫层。
+与[街谷多孔固体 HAM](Case-UMCF-Tutorial-02-StreetCanyon-CFDHAM.md) 中的砖石路面不同，街谷底部固体域 `street` 占据 $x \in [60, 70]\text{ m}$、 $y \in [100, 150]\text{ m}$、 $z \in [-2.0, 0.0]\text{ m}$，整体采用 `2.0 m` 全剖面 `16` 层法向加密 `Soil` 模型，取消表层砖石垫层。
 
 两侧临街立面保留 `0.09 m` 厚 `10` 层 `Hamstad5Brick` 砖墙，包括西侧背风墙 `leeward` 与东侧迎风墙 `windward`。
 
-`leeward` 占据 $x \in [59.91, 60.0]\text{ m}$，`windward` 占据 $x \in [70.0, 70.09]\text{ m}$。背侧均经 $h_{\text{in}} = 0.405\text{ W/(m}^2\cdot\text{K)}$ 连接恒温 $20.0\text{ °C}$ 室内空气，合 $293.15\text{ K}$。草地覆被绑定至 `air_to_street` 并激活 `simpleGrass`。
+`leeward` 占据 $x \in [59.91, 60.0]\text{ m}$，`windward` 占据 $x \in [70.0, 70.09]\text{ m}$。背侧均经 $h _ {\text{in}} = 0.405\text{ W/(m}^2\cdot\text{K)}$ 连接恒温 $20.0\text{ °C}$ 室内空气，合 $293.15\text{ K}$。草地覆被绑定至 `air_to_street` 并激活 `simpleGrass`。
 
 ### 1.2 空气域、草地冠层与多孔固体方程
 
-空气域 `air` 内，`bfUrbanHAM` 采用 `heRhoThermo`、`incompressiblePerfectGas` 与标准 $k$-$\varepsilon$ 湍流模型。每个气象小时内以定常 SIMPLE 迭代求解质量、动量、显焓 $h$ 与比湿 $w$ 输运方程。
+空气域 `air` 内，`bfUrbanHAM` 采用 `heRhoThermo`、`incompressiblePerfectGas` 与标准 $k\text{-}\varepsilon$ 湍流模型。每个气象小时内以定常 SIMPLE 迭代求解质量、动量、显焓 $h$ 与比湿 $w$ 输运方程。
 
 $$\nabla \cdot (\rho \mathbf{u}) = 0, \qquad \nabla \cdot (\rho \mathbf{u}\mathbf{u}) = -\nabla p_{\text{rgh}} - (\mathbf{g} \cdot \mathbf{x})\nabla \rho + \nabla \cdot \left[\mu_{\text{eff}}\left(\nabla \mathbf{u} + (\nabla \mathbf{u})^T - \frac{2}{3}(\nabla \cdot \mathbf{u})\mathbf{I}\right)\right]$$
 
 $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h) + S_{h,\text{grass}}, \qquad \nabla \cdot (\rho \mathbf{u} w) = \nabla \cdot \left[\left(\rho D_m + \frac{\rho \nu_t}{\text{Sc}_t}\right)\nabla w\right] + S_{w,\text{grass}}$$
 
-在 `air_to_street` 补丁上，`simpleGrass` 设 $\text{LAI} = 2.0$、消光系数 $\beta = 0.5$、拖曳系数 $C_d = 0.2$、土壤背景反照率 $\alpha_{\text{soil}} = 0.4$。草叶特征尺度 $l = 0.1\text{ m}$，气孔阻力 $r_s = 200\text{ s/m}$，单面蒸散系数 $n_{\text{evap}} = 1$。
+在 `air_to_street` 补丁上，`simpleGrass` 设 $\text{LAI} = 2.0$、消光系数 $\beta = 0.5$、拖曳系数 $C_d = 0.2$、土壤背景反照率 $\alpha _ {\text{soil}} = 0.4$。草叶特征尺度 $l = 0.1\text{ m}$，气孔阻力 $r_s = 200\text{ s/m}$，单面蒸散系数 $n _ {\text{evap}} = 1$。
 
-模型迭代求解草叶温度 $T_g$，并向近壁首层空气单元注入显热源项 $S_{h,\text{grass}}$、水汽源项 $S_{w,\text{grass}}$ 与冠层阻滞系数 $C_f$。
+模型迭代求解草叶温度 $T_g$，并向近壁首层空气单元注入显热源项 $S _ {h,\text{grass}}$、水汽源项 $S _ {w,\text{grass}}$ 与冠层阻滞系数 $C_f$。
 
-$$Q_{s,\text{abs}} = q_s \left(1 - e^{-\beta\,\text{LAI}} + \alpha_{\text{soil}}\,e^{-\beta\,\text{LAI}}\right), \qquad r_a = 131.035\sqrt{\frac{l}{|\mathbf{u}_c|}}$$
+$$Q_{s,\text{abs}} = q_s \left(1 - e^{-\beta\thinspace\text{LAI}} + \alpha_{\text{soil}}\thinspace e^{-\beta\thinspace\text{LAI}}\right), \qquad r_a = 131.035\sqrt{\frac{l}{|\mathbf{u}_c|}}$$
 
-$$h_{ch} = \frac{2\rho_a c_{pa}}{r_a}, \qquad h_{cm} = \frac{\rho_a R_a}{p R_v (r_a + r_s)}, \qquad E = H(Q_{s,\text{abs}})\,n_{\text{evap}}\,h_{cm}\!\left(p_{v,\text{sat}}(T_g) - p_v\right)$$
+$$h_{ch} = \frac{2\rho_a c_{pa}}{r_a}, \qquad h_{cm} = \frac{\rho_a R_a}{p R_v (r_a + r_s)}, \qquad E = H(Q_{s,\text{abs}})\thinspace n_{\text{evap}}\thinspace h_{cm}\left(p_{v,\text{sat}}(T_g) - p_v\right)$$
 
-$$T_g = T_c + \frac{q_r + 6(T_s - T_g) + Q_{s,\text{abs}} - \lambda E\,\text{LAI}}{h_{ch}\,\text{LAI}}$$
+$$T_g = T_c + \frac{q_r + 6(T_s - T_g) + Q_{s,\text{abs}} - \lambda E\thinspace\text{LAI}}{h_{ch}\thinspace\text{LAI}}$$
 
-夜间无短波辐射时 $Q_{s,\text{abs}} = 0$，阶跃函数 $H(Q_{s,\text{abs}}) = 0$ 使气孔关闭，蒸散速率 $E$ 归零。草叶仍通过 $q_{r,\text{soil}} = 6(T_g - T_s)$ 缓冲地表向夜空的长波辐射散热（Malys 等，2014）。
+夜间无短波辐射时 $Q _ {s,\text{abs}} = 0$，阶跃函数 $H(Q _ {s,\text{abs}}) = 0$ 使气孔关闭，蒸散速率 $E$ 归零。草叶仍通过 $q _ {r,\text{soil}} = 6(T_g - T_s)$ 缓冲地表向夜空的长波辐射散热（Malys 等，2014）。
 
-白昼强日照下，草被以 $e^{-\beta\,\text{LAI}} = e^{-1.0} \approx 36.8\%$ 透射率遮蔽土壤，到达土壤的短波通量为 $q_{s,\text{soil}} = q_s e^{-\beta\,\text{LAI}}(1 - \alpha_{\text{soil}})$。
+白昼强日照下，草被以 $e^{-\beta\thinspace\text{LAI}} = e^{-1.0} \approx 36.8$% 透射率遮蔽土壤，到达土壤的短波通量为 $q _ {s,\text{soil}} = q_s e^{-\beta\thinspace\text{LAI}}(1 - \alpha _ {\text{soil}})$。
 
-潜热通量 $Q_{\text{lat}} = \lambda E\,\text{LAI}$ 将辐射能转为水汽蒸发潜热，其中 $\lambda = 2.5 \times 10^6\text{ J/kg}$，压低草叶与土壤温升并释放水汽。
+潜热通量 $Q _ {\text{lat}} = \lambda E\thinspace\text{LAI}$ 将辐射能转为水汽蒸发潜热，其中 $\lambda = 2.5 \times 10^6\text{ J/kg}$，压低草叶与土壤温升并释放水汽。
 
 三个多孔固体域采用自适应时间步长推进毛细压力 $p_c$ 与温度 $T_s$ 方程，步长上限为 `30 s`（Janssen 等，2007；Kubilay 等，2018）。
 
@@ -52,11 +52,11 @@ $$C_{\text{rel}}\frac{\partial p_c}{\partial t} = \nabla \cdot \left[(K_{\text{r
 
 $$(c_0 \rho_0 + c_l w_s)\frac{\partial T_s}{\partial t} = \nabla \cdot (\lambda_m \nabla T_s) + \nabla \cdot \left[(c_v (T_s - T_{\text{ref}}) + L_v)(K_v \nabla p_c + K_{pT}\nabla T_s)\right]$$
 
-`Soil` 采用单峰 van Genuchten 持水曲线，饱和含水量 $w_{\text{sat}} = 419\text{ kg/m}^3$、干密度 $\rho_0 = 1150\text{ kg/m}^3$、比热容 $c_0 = 650\text{ J/(kg}\cdot\text{K)}$、干导热系数 $\lambda_1 = 1.5\text{ W/(m}\cdot\text{K)}$、饱和水力传导率 $K_s = 0.35\text{ m/h}$。
+`Soil` 采用单峰 van Genuchten 持水曲线，饱和含水量 $w _ {\text{sat}} = 419\text{ kg/m}^3$、干密度 $\rho_0 = 1150\text{ kg/m}^3$、比热容 $c_0 = 650\text{ J/(kg}\cdot\text{K)}$、干导热系数 $\lambda_1 = 1.5\text{ W/(m}\cdot\text{K)}$、饱和水力传导率 $K_s = 0.35\text{ m/h}$。
 
-`Hamstad5Brick` 采用双峰持水曲线，$w_{\text{sat}} = 373.5\text{ kg/m}^3$、$\rho_0 = 1600\text{ kg/m}^3$、$c_0 = 1000\text{ J/(kg}\cdot\text{K)}$、$\lambda_1 = 0.682\text{ W/(m}\cdot\text{K)}$。
+`Hamstad5Brick` 采用双峰持水曲线， $w _ {\text{sat}} = 373.5\text{ kg/m}^3$、 $\rho_0 = 1600\text{ kg/m}^3$、 $c_0 = 1000\text{ J/(kg}\cdot\text{K)}$、 $\lambda_1 = 0.682\text{ W/(m}\cdot\text{K)}$。
 
-固体初始温度统一设为 $T_{s,0} = 300.0\text{ K}$，合 `26.85 °C`，初始毛细压力 $p_{c,0} = -10.0\text{ MPa}$。该毛细压力下土壤平衡含水量为 `32.36 kg/m³`，超过砖材平衡含水量 `7.86 kg/m³` 的四倍，毛细储水与热惯性缓冲能力更强。
+固体初始温度统一设为 $T _ {s,0} = 300.0\text{ K}$，合 `26.85 °C`，初始毛细压力 $p _ {c,0} = -10.0\text{ MPa}$。该毛细压力下土壤平衡含水量为 `32.36 kg/m³`，超过砖材平衡含水量 `7.86 kg/m³` 的四倍，毛细储水与热惯性缓冲能力更强。
 
 ## 2. 原生街谷建模与气象画布
 
@@ -82,9 +82,9 @@ $$(c_0 \rho_0 + c_l w_s)\frac{\partial T_s}{\partial t} = \nabla \cdot (\lambda_
 
 ![街谷中轴面 Y 等于 125 米草地蒸散、多孔土壤热湿耦合与长短波辐射拓扑图](assets/umcf-tutorial-03-streetcanyon-cfdham-grass/geom_section_xz.svg)
 
-西侧入口位于 $x = 0\text{ m}$，施加 $Z_{\text{ref}} = 10.0\text{ m}$、$z_0 = 0.03\text{ m}$ 的对数律风速剖面。街谷地面 $x \in [60, 70]\text{ m}$ 下延 `2.0 m` 的 `16` 层 `Soil` 土壤区，顶部铺覆 `LAI = 2.0` 的 `simpleGrass` 草被。
+西侧入口位于 $x = 0\text{ m}$，施加 $Z _ {\text{ref}} = 10.0\text{ m}$、 $z_0 = 0.03\text{ m}$ 的对数律风速剖面。街谷地面 $x \in [60, 70]\text{ m}$ 下延 `2.0 m` 的 `16` 层 `Soil` 土壤区，顶部铺覆 `LAI = 2.0` 的 `simpleGrass` 草被。
 
-两侧立面嵌入 `0.09 m` 厚 `10` 层 `Hamstad5Brick` 砖墙。橙色框标示 $y = 125.0\text{ m}$ 处的 `70` 乘 `25` 采样窗口，覆盖 $x \in [30, 100]\text{ m}$、$z \in [0, 25]\text{ m}$。
+两侧立面嵌入 `0.09 m` 厚 `10` 层 `Hamstad5Brick` 砖墙。橙色框标示 $y = 125.0\text{ m}$ 处的 `70` 乘 `25` 采样窗口，覆盖 $x \in [30, 100]\text{ m}$、 $z \in [0, 25]\text{ m}$。
 
 ## 3. 草地土壤构造集与地表蒸散属性
 
@@ -144,7 +144,7 @@ $$(c_0 \rho_0 + c_l w_s)\frac{\partial T_s}{\partial t} = \nabla \cdot (\lambda_
 | $U_x$ | `air` | `1.00e+00` | `1.79e-03` | `1.24e-03` | `2.34e-07` |
 | $U_y$ | `air` | `1.00e+00` | `9.93e-03` | `7.45e-03` | `1.44e-06` |
 | $U_z$ | `air` | `1.00e+00` | `1.34e-02` | `1.10e-02` | `9.44e-05` |
-| $p_{\text{rgh}}$ | `air` | `9.27e-01` | `2.64e-02` | `1.44e-02` | `5.93e-05` |
+| $p _ {\text{rgh}}$ | `air` | `9.27e-01` | `2.64e-02` | `1.44e-02` | `5.93e-05` |
 | $h$ | `air` | `2.57e-02` | `8.37e-03` | `3.79e-03` | `8.98e-07` |
 | $w$ | `air` | `1.00e+00` | `1.34e-02` | `1.39e-02` | `4.48e-05` |
 | $k$ | `air` | `1.00e+00` | `1.35e-02` | `1.90e-03` | `1.10e-06` |
@@ -206,13 +206,13 @@ $$(c_0 \rho_0 + c_l w_s)\frac{\partial T_s}{\partial t} = \nabla \cdot (\lambda_
 
 | 空气纵剖物理量 | 默认 `01:00` 区间（均值） | 正午 `12:00` 区间（均值） |
 | :--- | :---: | :---: |
-| 三维风速大小 $\|\mathbf{U}\|$ | `0.046–6.331 m/s`（`3.433`） | `0.011–6.525 m/s`（`3.556`） |
+| 三维风速大小 $\lVert\mathbf{U}\rVert$ | `0.046–6.331 m/s`（`3.433`） | `0.011–6.525 m/s`（`3.556`） |
 | 顺风速度分量 $U_x$ | `-2.260–6.293 m/s`（`2.949`） | `-1.456–6.508 m/s`（`3.271`） |
 | 竖向速度分量 $U_z$ | `-0.652–2.784 m/s`（`0.678`） | `-0.573–2.908 m/s`（`0.464`） |
 | 空气温度 $T$ | `12.60–25.03 °C`（`13.54`） | `15.48–26.90 °C`（`17.31`） |
 | 水汽比湿 $w$ | `0.00745–0.00745 kg/kg`（`0.00745`） | `0.00830–0.01109 kg/kg`（`0.00836`） |
 
-| 正午 `12:00` 空间分区（点数） | 平均 $\|\mathbf{U}\|$ | 平均 $U_x$ | 平均 $T$ | 平均 $w$（峰值） |
+| 正午 `12:00` 空间分区（点数） | 平均 $\lVert\mathbf{U}\rVert$ | 平均 $U_x$ | 平均 $T$ | 平均 $w$（峰值） |
 | :--- | :---: | :---: | :---: | :---: |
 | 上游迎风区（`200`） | `2.346 m/s` | `+2.190 m/s` | `17.55 °C` | `0.00830`（`0.00830`） |
 | 街谷全腔体（`100`） | `0.406 m/s` | `+0.088 m/s` | `19.05 °C` | `0.00896`（`0.01109`） |
@@ -225,7 +225,7 @@ $$(c_0 \rho_0 + c_l w_s)\frac{\partial T_s}{\partial t} = \nabla \cdot (\lambda_
 
 在速度切片中，高宽比 $H/W = 1.0$ 街谷呈现滑行流与剪切分离结构。来流在 `bldg_west` 前缘滞止并向上偏转，自由来流速度峰值达 `6.52 m/s`。街谷内部平均风速由自由来流的 `5.61 m/s` 降至 `0.406 m/s`。
 
-近草地 `2 m` 高度内受草冠阻滞，平均风速进一步衰减至 `0.131 m/s`，最低 `0.013 m/s`。近底顺风分量转为 `-0.028 m/s`，局部回流达 `-0.222 m/s`。下游 `bldg_east` 背侧形成负向尾涡区，$U_x$ 均值 `-0.765 m/s`，极值 `-1.456 m/s`。
+近草地 `2 m` 高度内受草冠阻滞，平均风速进一步衰减至 `0.131 m/s`，最低 `0.013 m/s`。近底顺风分量转为 `-0.028 m/s`，局部回流达 `-0.222 m/s`。下游 `bldg_east` 背侧形成负向尾涡区， $U_x$ 均值 `-0.765 m/s`，极值 `-1.456 m/s`。
 
 在比湿切片中，上游与自由来流区维持基准比湿 `0.00830 kg/kg`。草地蒸散水汽被近底逆流输运至西侧 `bldg_west` 背风底角，峰值达 `0.01109 kg/kg`，较背景高 `+2.79 g/kg`。
 
@@ -235,7 +235,7 @@ $$(c_0 \rho_0 + c_l w_s)\frac{\partial T_s}{\partial t} = \nabla \cdot (\lambda_
 
 ### 7.2 16 层多孔土壤与双侧砖墙深度响应
 
-下图左侧为正午 `12:00` 过 $y = 124.2\text{ m}$ 单元层的 `street` 土壤 `16` 层温度二维云图，竖向拉伸 `3.5` 倍以分辨加密薄层。右侧按归一化深度 $s/L$ 同轴对比 `street`、`leeward` 与 `windward` 的温度 $T_s$ 和毛细压力偏移 $\Delta p_c$，其中 $0$ 为外表面，$1$ 为底面或室内背侧，基准毛细压力为 `-10.0 MPa`。
+下图左侧为正午 `12:00` 过 $y = 124.2\text{ m}$ 单元层的 `street` 土壤 `16` 层温度二维云图，竖向拉伸 `3.5` 倍以分辨加密薄层。右侧按归一化深度 $s/L$ 同轴对比 `street`、`leeward` 与 `windward` 的温度 $T_s$ 和毛细压力偏移 $\Delta p_c$，其中 $0$ 为外表面， $1$ 为底面或室内背侧，基准毛细压力为 `-10.0 MPa`。
 
 ![正午 12 时街谷 16 层多孔土壤温度二维云图及与双侧砖墙温度和毛细压力归一化深度对比图](assets/umcf-tutorial-03-streetcanyon-cfdham-grass/field_soil_ham.svg)
 
@@ -253,12 +253,12 @@ $$(c_0 \rho_0 + c_l w_s)\frac{\partial T_s}{\partial t} = \nabla \cdot (\lambda_
 | `windward` 外层 $x = 70.002\text{ m}$ | `23.64 °C` | `-10.0158 MPa` | `-15.75 kPa` | `7.8632 kg/m³` |
 | `windward` 内层 $x = 70.088\text{ m}$ | `21.52 °C` | `-10.1340 MPa` | `-133.96 kPa` | `7.8172 kg/m³` |
 
-正午 `12:00` 时，顶层土壤 $z = -0.034\text{ m}$ 沿 $X$ 方向呈现太阳阴影水平梯度。西侧向阳端 $x = 60.5\text{ m}$ 升温至 `34.15 °C`，$p_c = -9.9952\text{ MPa}$；东侧遮荫端 $x = 69.5\text{ m}$ 为 `22.75 °C`，$p_c = -10.0014\text{ MPa}$，`10 m` 宽街谷横跨 `11.40 °C` 温差。
+正午 `12:00` 时，顶层土壤 $z = -0.034\text{ m}$ 沿 $X$ 方向呈现太阳阴影水平梯度。西侧向阳端 $x = 60.5\text{ m}$ 升温至 `34.15 °C`， $p_c = -9.9952\text{ MPa}$；东侧遮荫端 $x = 69.5\text{ m}$ 为 `22.75 °C`， $p_c = -10.0014\text{ MPa}$，`10 m` 宽街谷横跨 `11.40 °C` 温差。
 
 沿深度方向，土壤呈现热波相位滞后。顶层回温至均值 `29.28 °C`，而在深度 $z = -0.294\text{ m}$ 即归一化深度 `0.15` 处仍保留黎明前传导形成的 `24.38 °C` 低温冷谷。至 `1.1 m` 以下深度则衰减为恒温 `26.85 °C` 的热缓冲基底。
 
 > [!NOTE]
-> `0.09 m` 砖墙体量较薄且含水率斜率小，受阳 `leeward` 外侧毛细压力在热驱动水汽扩散系数 $K_{pT}$ 作用下升高 `+483.51 kPa`，背阴 `windward` 内侧下降 `-133.96 kPa`，两墙反差达 `617.47 kPa`。`2.0 m` 土壤凭借 `32.36 kg/m³` 的持水能力与草冠遮蔽，在 `12` 小时内将毛细压力偏移阻尼在 `-0.90 kPa` 至 `+1.89 kPa` 区间。
+> `0.09 m` 砖墙体量较薄且含水率斜率小，受阳 `leeward` 外侧毛细压力在热驱动水汽扩散系数 $K _ {pT}$ 作用下升高 `+483.51 kPa`，背阴 `windward` 内侧下降 `-133.96 kPa`，两墙反差达 `617.47 kPa`。`2.0 m` 土壤凭借 `32.36 kg/m³` 的持水能力与草冠遮蔽，在 `12` 小时内将毛细压力偏移阻尼在 `-0.90 kPa` 至 `+1.89 kPa` 区间。
 
 ## 参考文献
 
