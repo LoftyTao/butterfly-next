@@ -10,11 +10,13 @@ import warnings
 
 import click
 
+from butterfly_openfoam.dialect import get_dialect
 from butterfly_openfoam.monitor import ExecutionMonitor
 from butterfly_openfoam.tui import run_with_ui
 from butterfly_openfoam.wsl import WSLConfig, written_time_directory
 
 from ..comfort import evaluate_spatial_gagge, gagge_two_node, gagge_two_node_sleep
+from ..convergence import audit_steady, audit_transient
 from ..iaq import (
     CO2_UNITS,
     evaluate_co2_iaq,
@@ -32,6 +34,11 @@ from ..physiology import (
 )
 from ..properties import IAQ_STANDARDS, ManikinSpec
 from ..writer import (
+    MANIKIN_MESHES,
+    NUMERICS,
+    _audit_result,
+    _case_checks,
+    _resolve_numerics,
     check_carbonfly_solver,
     postprocess_carbonfly_case,
     run_carbonfly_case,
@@ -130,12 +137,30 @@ def check_solver_cmd(distro: str, bashrc: str, output_file: str) -> None:
     help="OpenFOAM dialect.",
 )
 @click.option("--write-mesh/--no-write-mesh", default=True, show_default=True)
+@click.option("--manikin-mesh", type=click.Choice(MANIKIN_MESHES), default="model", show_default=True,
+              help="Fine raises snappyHexMesh body and mouth levels to at least (5 7) and (6 8).")
+@click.option("--steady-iterations", type=click.IntRange(min=1),
+              help="Override the steady iteration limit without editing the source model.")
+@click.option(
+    "--numerics", type=click.Choice(NUMERICS), default="default", show_default=True,
+    help="Use steady-staged for rooms with exhalation, steady-staged-co2 to retain first-order "
+         "enthalpy transport, or steady-excess for simple source-free ventilation. "
+         "Use transient-robust for breathing with OF13 velocity limiting, a smooth "
+         "epsilon wall function and strict per-step checks. Reserve transient-excess for a "
+         "uniform, unfiltered recirculation loop without a CO2 source. "
+         "These profiles require the optional Carbonfly library. Default uses transient-v13 "
+         "for compatible OF13 transients and standard for other OF13 multicomponent cases. "
+         "Use transient-damped to test stronger equation relaxation.",
+)
 @click.option("--output-file", "-f", default="-", show_default=True)
 def write_cmd(
     model_file: str,
     case_dir: str,
     dialect: str,
     write_mesh: bool,
+    manikin_mesh: str,
+    steady_iterations: int | None,
+    numerics: str,
     output_file: str,
 ) -> None:
     """Translate a Butterfly .bfjson Model into a runnable OpenFOAM v13 Carbonfly case."""
@@ -143,22 +168,45 @@ def write_cmd(
         from butterfly.model import Model
 
         model = Model.from_bfjson(model_file)
-        out = write_carbonfly_case(
-            model, case_dir, dialect=dialect, write_mesh_files=write_mesh
-        )
         cf = model.properties.carbonfly
+        if steady_iterations is not None:
+            if cf.simulation_mode != "steady":
+                raise ValueError("--steady-iterations requires a steady model")
+            cf.end_time = steady_iterations
+        numerics = _resolve_numerics(numerics, cf, get_dialect(dialect))
+        out = write_carbonfly_case(
+            model, case_dir, dialect=dialect, write_mesh_files=write_mesh, numerics=numerics,
+            manikin_mesh=manikin_mesh,
+        )
         _emit_json(
             {
                 "case_dir": str(out),
                 "model": model.identifier,
                 "solver_mode": cf.solver_mode,
                 "simulation_mode": cf.simulation_mode,
+                "numerics": numerics,
+                "manikin_mesh": manikin_mesh,
             },
             output_file,
         )
     except Exception as exc:
         click.echo(f"Error: {exc}", err=True)
         sys.exit(1)
+
+
+@carbonfly.command("check-convergence")
+@click.argument("log_file", type=click.File("r", encoding="utf-8", errors="replace"))
+@click.option("--steady", is_flag=True, help="Check the final steady iteration and PIMPLE stop.")
+@click.option("--end-time", type=click.FloatRange(min=0, min_open=True))
+@click.option("--output-file", "-f", default="-", show_default=True)
+def check_convergence_cmd(log_file, steady: bool, end_time: float | None, output_file: str) -> None:
+    """Audit an OF13 RNGkEpsilon/P1 log against 1e-5."""
+    if steady == (end_time is not None):
+        raise click.UsageError("Specify --steady or --end-time SECONDS, exclusively.")
+    report = audit_steady(log_file) if steady else audit_transient(log_file, end_time)
+    _emit_json(report, output_file)
+    if not report["ok"]:
+        raise click.exceptions.Exit(1)
 
 
 @carbonfly.command("run")
@@ -191,7 +239,7 @@ def run_cmd(
     ui: str,
     output_file: str,
 ) -> None:
-    """Run ``foamRun -solver multicomponentFluid`` in WSL2 and report final residuals."""
+    """Run the written Carbonfly case in WSL2 and report final residuals."""
     try:
         cfg = WSLConfig(distro=distro, stage_to_linux=stage)
         monitor = ExecutionMonitor(
@@ -236,6 +284,21 @@ def run_cmd(
             "early_stopped": early_stopped,
             "stage_stopped": stage_stopped,
         }
+        stages, transient_end = _case_checks(Path(case_dir), include_reports=True)
+        if not stage_stopped and not early_stopped and (stages or transient_end is not None):
+            audit = _audit_result(res, transient_end)
+            payload["steady_convergence" if stages else "transient_convergence"] = audit
+            if not audit["ok"] and transient_end is not None and res.ok:
+                # The native default reports convergence without discarding a completed run.
+                payload["warning"] = "Transient convergence was not verified at every step. See transient_convergence."
+            elif not audit["ok"] and audit["ended"]:
+                payload["ok"] = False
+                if transient_end is not None:
+                    payload["error"] = "Check transient_convergence for failed steps or a missed endTime."
+                elif audit["phase"] == "warmup":
+                    payload["error"] = "Warm-up ended without a refinement. Check the iteration limit and the 1e-4 stop."
+                else:
+                    payload["error"] = "The steady solve ended before verified 1e-5 convergence."
         if res.ok and not stage_stopped:
             payload["result_time"] = written_time_directory(case_dir, getattr(res, "stdout", ""))
         if early_stopped and monitor.early_stop_time is not None:
@@ -244,11 +307,11 @@ def run_cmd(
             payload["stopped_after_stage"] = stopped_stage
         if monitor.abort_requested or getattr(res, "aborted", False):
             payload["aborted"] = True
-        if not res.ok:
+        if not payload["ok"]:
             combined = (res.stdout or "") + ("\n" + res.stderr if res.stderr else "")
             payload["output_tail"] = "\n".join(combined.splitlines()[-25:])
         _emit_json(payload, output_file)
-        if not res.ok:
+        if not payload["ok"]:
             sys.exit(res.returncode or 1)
     except SystemExit:
         raise

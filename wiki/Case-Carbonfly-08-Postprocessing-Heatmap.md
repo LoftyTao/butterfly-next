@@ -1,18 +1,18 @@
 # 垂直切片热力图与 EN 16798-1 分级后处理
 
-在室内计算流体动力学分析中，三维瞬态流场与多组分输运数值求解耗时最长。而在分析阶段，切面空间位置、时间回放帧、热力图色阶上下界与空气品质评价标准往往需要多次调整。若在求解前将采样探针写入求解控制文件，更换剖面位置或评价标准便需要重新运行三维流体计算。
+同一张 CO₂ 切片可以用来回答两个问题。冷射流沿地板推进了多远，可以用固定色标比较前后两帧。达到某一空气品质等级的区域有多大，则要逐点读取浓度、应用分级阈值，并剔除落在固体中的点。两种读法共用同一份采样结果。
 
 本文围绕独立后处理案例 [`examples/grasshopper/carbonfly/08_postprocessing_heatmap.gh`](../examples/grasshopper/carbonfly/08_postprocessing_heatmap.gh) 展开，记录求解与后处理解耦的垂直切片热力图与分级流程。
 
 该案例参考开源项目 `RWTH-E3D/carbonfly` 的第八个官方示例，源自亚琛工业大学建筑能效与可持续建筑研究所 RWTH Aachen University, Institute of Energy Efficiency and Sustainable Building (E3D)。
 
-下游对接已求解完成的 [机械通风混合室瞬态求解](Case-Carbonfly-01a-Mech-Vent-Transient.md)，并与 [多监测点时序与 IAQ 评估](Case-Carbonfly-07-Postprocessing-Points.md) 共同构成解耦后处理体系。
+本例在[机械通风混合室](Case-Carbonfly-01a-Mech-Vent-Transient.md)中平移一张垂直切片，经过送风射流、中央热体与侧面无遮挡区。[多监测点时序](Case-Carbonfly-07-Postprocessing-Points.md)使用的则是自然通风房间。切换这两份画布时，先确认 `Solved Case Dir` 与当前几何相符。
 
 ## 1. 上游算例背景与切片分级原理
 
 ### 上游算例边界与求解配置
 
-本画布对接的上游算例目录为 `01a_simple_mech_vent_transient`，详见 [机械通风混合室瞬态求解](Case-Carbonfly-01a-Mech-Vent-Transient.md)。
+将 `Solved Case Dir` 指向 `01a_simple_mech_vent_transient`。以下图表来自早期单独运行的 `01a` 算例。当前画布的默认时间步控制已调整，复算时请按实际保存时刻选帧。
 
 算例房间为边长 $3.0\text{ m}$ 的立方体，占据 $x, y, z \in [0, 3.0]\text{ m}$。中央悬挂边长 $0.9\text{ m}$ 的等温发热体，范围 $[1.05, 1.95]^3\text{ m}$，表面温度 $31.85\thinspace^\circ\text{C}$，有效流体容积 $V _ {\text{fluid}} = 26.271\text{ m}^3$。
 
@@ -22,7 +22,7 @@
 
 六面围护壁面维持 $22.0\thinspace^\circ\text{C}$ 等温无滑移边界，红外发射率 $0.98$。初始时刻全室静止，气温 $26.85\thinspace^\circ\text{C}$，二氧化碳浓度 $1000\text{ ppm}$。
 
-`multicomponentFluid` 求解器启用 RNG $k\text{-}\varepsilon$ 与 P1 辐射模型，在 $\text{Co} _ {\max} = 1.0$ 约束下推进 $0$ 至 $300\text{ s}$，约每 $5\text{ s}$ 写出一次三维流场。
+早期计算中，`multicomponentFluid` 求解器启用 RNG $k\text{-}\varepsilon$ 与 P1 辐射模型，在 $\text{Co} _ {\max} = 1.0$ 约束下推进 $0$ 至 $300\text{ s}$，约每 $5\text{ s}$ 写出一次三维流场。
 
 ### 解耦切片插值与摩尔换算
 
@@ -44,7 +44,7 @@ $$C_{\text{ppm}} = \frac{Y_{\text{CO}_2} / M_{\text{CO}_2}}{Y_{\text{CO}_2} / M_
 | `DOSH` | 马来西亚 DOSH ICOP | $C _ {\text{ppm}}$ | Acceptable $\le 1000$, Unacceptable $> 1000$ |
 | `NBR` | 巴西 ABNT NBR 16401 | $\Delta C$ | Acceptable $\le 700$, Unacceptable $> 700$ |
 
-本案例在 `BF Load Probe Result` 下支路结合 `LB Legend Parameters` 设置固定四段等距色标，下限 `400 ppm`，上限 `1600 ppm`，分段数 `4`，小数位 `0`，对应 `400`、`700`、`1000`、`1300` 与 `1600 ppm` 五个等距刻度节点，以便不同时刻与不同切面共享统一颜色尺度对比主体浓度梯度。需要明确区分的是，该等距四段色标并不等同于 `EN 16798-1` 的非等距四类阈值界线（在室外 `400 ppm` 基准下，四类界线依次为 $\le 950\text{ ppm}$、$\le 1200\text{ ppm}$、$\le 1750\text{ ppm}$ 与 $> 1750\text{ ppm}$）。若需严格按 `EN 16798-1` 的 Category I 至 IV 逐格着色，应直接可视化 `BF Carbonfly IAQ Comfort` 输出的离散分类编码 `iaq_codes`（整数 `1` 至 `4`）或在下游配置自定义非等距分段阈值。
+右侧热力图把 `400` 至 `1600 ppm` 映射到固定色带，以便跨时刻比较。以 `960 ppm` 为例，它尚未达到图例上的 `1000 ppm` 刻度，却已经超过本例 `EN` 一类上限 `950 ppm`。要逐格显示一至四类，可使用 `BF Carbonfly IAQ Comfort` 输出的 `iaq_codes`。改变室外背景时，相对增量对应的浓度界线也随之移动。
 
 同时，局部气温 $T$ 与三维风速幅值 $|\mathbf{u}|$ 传入纯 Python 实现的 Gagge 双节点人体热调节模型，参见 Gagge 等人 (1986)。在相对湿度 `50.0%`、代谢率 `1.2 met` 与服装热阻 `0.5 clo` 条件下迭代求解核心与皮肤节点热平衡，输出 `SET`、`PMV`、`T_skin` 与 `T_core`。
 
@@ -80,7 +80,7 @@ $$C_{\text{ppm}} = \frac{Y_{\text{CO}_2} / M_{\text{CO}_2}}{Y_{\text{CO}_2} / M_
 
 外围区域保留 `0.25 m` 背景单元，围护墙体周边过渡至一级 `0.125 m` 与二级 `0.0625 m` 单元，顶棚风口与中央发热体周边加密至三级 `0.03125 m` 单元。`30` 乘 `30`、`0.10 m` 间距的切片网格与主体区体网格尺度相近。
 
-## 3. 解耦时序采样与帧选择
+## 3. 采样与保存时刻的选择
 
 ![解耦时序切片采样 BF Probe Series 与时间帧选择 Grasshopper 局部画布](assets/carbonfly-08-postprocessing-heatmap/gh_snippet_02_probe_series_time_select.png)
 
@@ -88,15 +88,15 @@ $$C_{\text{ppm}} = \frac{Y_{\text{CO}_2} / M_{\text{CO}_2}}{Y_{\text{CO}_2} / M_
 
 切换 `Run Slice` 为 `True` 或传入 `2` 执行静默采样时，底层写出 `system/bfPostProbes` 字典并调用 `foamPostProcess`，提取全部已重构时间目录的 `CO2`、`T` 与 `U` 场。各时刻 JSON 文件路径按升序自 `results` 输出，物理时刻自 `times` 输出。
 
-右侧原生 `List Item` 节点 `Select Time` 的 `L` 端口接收时间帧列表，`i` 端口连接范围 `0` 至 `60` 的整型滑块 `Time Frame`。拖动滑块可在不再次调用 OpenFOAM 的前提下回放任意时刻切片结果。
+把 `results` 和 `times` 分别接入两个 `List Item`，用同一个 `Time Frame` 滑块选择结果与时刻。原滑块范围为 `0` 至 `60`。默认采样跳过 `0 s`，若返回 `60` 个正时刻，最大有效索引为 `59`。下文统计另含初始场，比较时以 `times` 的实际读数为准。
 
-## 4. 三条并行分析支路
+## 4. 物理场、分级与固定色标三条支路
 
-第三阶段将选定的单帧结果分发至三条并行分析支路，分别处理原始物理场、七国空气品质与热舒适评估，以及固定标尺四段二氧化碳热力图。
+第三阶段将选定的单帧结果分发至三条并行分析支路，分别处理原始物理场、空气品质与热舒适评估，以及固定标尺四段二氧化碳热力图。
 
-### 原始物理场与七国 IAQ 及 Gagge 支路
+### 原始物理场与IAQ 及 Gagge 支路
 
-![原始物理场与七国 IAQ 及 Gagge 双节点热舒适并行支路 Grasshopper 局部画布](assets/carbonfly-08-postprocessing-heatmap/gh_snippet_03_cfd_and_iaq_branches.png)
+![原始物理场与IAQ 及 Gagge 双节点热舒适并行支路 Grasshopper 局部画布](assets/carbonfly-08-postprocessing-heatmap/gh_snippet_03_cfd_and_iaq_branches.png)
 
 左侧 `LB Color Range` 索引设为 `0`，连接 `LB Legend Parameters` 构成共享配色源，分别连入上下两条支路的 `legend_par_` 端口。
 
@@ -110,7 +110,7 @@ $$C_{\text{ppm}} = \frac{Y_{\text{CO}_2} / M_{\text{CO}_2}}{Y_{\text{CO}_2} / M_
 
 ![EN 16798-1 四段固定色标 CO2 热力图配置 Grasshopper 局部画布](assets/carbonfly-08-postprocessing-heatmap/gh_snippet_04_en16798_banded_heatmap.png)
 
-独立配置的 `LB Legend Parameters` 节点 `EN16798 Legend` 接入四个面板 `min_ = 400`、`max_ = 1600`、`seg_count_ = 4` 与 `num_decimals_ = 0`，将色标锁定在 `400` 至 `1600 ppm` 的四段等距整数刻度（`400 / 700 / 1000 / 1300 / 1600 ppm`）。画布节点沿用 `EN16798 Legend` 昵称，但该线性等距四段标尺仅用于多时刻与多切面统一对比主体浓度梯度，并不与 `EN 16798-1` 在 `400 ppm` 室外基准下的非等距阈值（$\le 950$、$\le 1200$、$\le 1750$ 与 $> 1750\text{ ppm}$）构成逐段对应。若需按标准等级严格分色，应改用上游输出的离散整数编码 `iaq_codes` 或自定义非等距离散色带阈值。
+将独立的 `LB Legend Parameters` 节点 `EN16798 Legend` 设为 `min_ = 400`、`max_ = 1600`、`seg_count_ = 4` 与 `num_decimals_ = 0`。这样，切换时间帧时同一种颜色始终代表同一浓度范围。分级比例从上游 `iaq_fractions` 读取。
 
 其输出 `leg_par` 连入专用 `BF Load Probe Result` 节点 `CO2 IAQ Heatmap` 的 `legend_par_` 端口。`_probe_result` 承接上游 `Slice IAQ & Gagge` 输出的 `result` 对象，`_field_` 指定 `CO2_ppm`，`color_mode_` 设为 `1`。该原生组合自动继承固体掩膜与切片网格拓扑，待机状态下无警告。
 
@@ -122,11 +122,11 @@ $$C_{\text{ppm}} = \frac{Y_{\text{CO}_2} / M_{\text{CO}_2}}{Y_{\text{CO}_2} / M_
 
 处于通道 `2` 时，连入 `data_set_` 端口的值列表 `Metric` 生效。索引 `0` 至 `4` 依次切换 `CO2 (ppm)`、`SET (C)`、`PMV (Gagge)`、`T_skin (C)` 与 `T_core (C)`。
 
-## 6. 多时刻切片演化与热力图结果
+## 6. 从冷射流到顶部滞留区的浓度演化
 
 上游 `01a_simple_mech_vent_transient` 在四核并行下完成贴体建网，含 `19,760` 个单元，其中六面体 `17,983` 个、过渡多面体 `1,777` 个。流体总容积 `26.271 m³`，最大非正交角 `31.31°`，最大扭曲度 `0.3735`，网格质量检查零失败。求解推进至 `300.00 s`，耗时 `758.4 s`，共写出 `61` 个时间目录。
 
-调用 `foamPostProcess` 对主切面 `X = 1.50 m` 的 `900` 个单元一次性采样全部 `61` 帧，耗时 `6.71 s`，相较重算提速超过 `110` 倍。落入中央热体内部的 `64` 个面心在全部帧中保留原索引置空，其余 `836` 个有效流体单元统计如下。
+本次对照包含初始场，在主切面 `X = 1.50 m` 上采样 `61` 帧，耗时 `6.71 s`。切片的 `900` 个面心中，有 `64` 个落入中央热体，始终在原位置留空。统计分级时，分母是 `836` 个有效点。这里每格等面积，点数比例可近似表示该剖面空气区域的面积比例。
 
 | 时刻 s | CO₂ 均值 ppm | CO₂ 区间 ppm | 均温 °C | 峰值风速 m/s | EN Cat I 占比 | EN Cat II 占比 | Gagge 均 SET °C | Gagge 均 PMV |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -143,7 +143,7 @@ $$C_{\text{ppm}} = \frac{Y_{\text{CO}_2} / M_{\text{CO}_2}}{Y_{\text{CO}_2} / M_
 
 初始时刻全室为 `1000 ppm`，相对室外增量 `600 ppm`，整体位于 EN 16798-1 Category II。`15.01 s` 时冷射流抵达地板并向底部铺展，切片均值为 `949.7 ppm`，Category I 占比达 `33.85%`。`30.01 s` 时 Category I 升至 `82.89%`，均温 `23.22 °C`，平均 `PMV` 为 `-0.04`。
 
-`60.01 s` 时 Category I 占比为 `98.92%`，顶部角落仍存最高 `987.3 ppm` 的空气袋，占 `1.08%`。满 `90 s` 后全部 `836` 个有效单元进入 Category I，至 `300.00 s` 末帧均值降至 `443.4 ppm`，95 分位 `457.3 ppm`，峰值 `479.2 ppm`。
+在 `60.01 s`，`836` 个有效点中仍有 `9` 个超过 `950 ppm`，因此一类占比为 `827 / 836`，约 `98.92%`。最高值 `987.3 ppm` 位于顶部滞留区。到 `90 s` 这一帧，所有有效点都已进入一类。末帧均值为 `443.4 ppm`，95 分位为 `457.3 ppm`，峰值为 `479.2 ppm`。
 
 ### 固定标尺热力图与风速及舒适度切片
 
@@ -165,11 +165,11 @@ $$C_{\text{ppm}} = \frac{Y_{\text{CO}_2} / M_{\text{CO}_2}}{Y_{\text{CO}_2} / M_
 
 左侧冷射流冲击区局部 `SET` 低至 `10.25 °C`、`PMV = -1.81`。紧贴 `31.85 °C` 发热体边缘处局部 `SET` 达 `31.22 °C`、`PMV = +2.03`，跨度超过 `20 °C`。
 
-## 7. 平移切面对比与七国标准评测
+## 7. 移动切片与更换分级标准
 
 ### 三切面平移对比
 
-在无重算条件下平移 `Slice X (m)` 可对比室内不同剖面。下述对照包含无遮挡侧切面 `X = 0.75 m`，含 `900` 个有效单元，采样耗时 `6.40 s`；默认切面 `X = 1.50 m`，含 `836` 个有效单元；以及进入送回风口轴线的切面 `X = 1.70 m`，含 `836` 个有效单元与 `64` 个置空单元，采样耗时 `5.55 s`。
+移动 `Slice X (m)` 后重新运行 `Run Slice`，沿用原来的三维流场。`X = 0.75 m` 时剖面避开热体，`900` 点均有效，采样耗时 `6.40 s`。`X = 1.50 m` 和 `X = 1.70 m` 都穿过热体，各有 `836` 个有效点，后者采样耗时 `5.55 s`。比较三处切面时，应固定采样时刻和色标，并按各自的有效点数计算占比。
 
 ![60 秒过渡时刻无遮挡侧切面 X 等于 0.75 米 CO2 浓度热力图](assets/carbonfly-08-postprocessing-heatmap/field_CO2_x075_t60.svg)
 
@@ -191,7 +191,7 @@ $$C_{\text{ppm}} = \frac{Y_{\text{CO}_2} / M_{\text{CO}_2}}{Y_{\text{CO}_2} / M_
 
 `X = 1.70 m` 处于射流核心，`30 s` 时 HK Excellent 占比达 `39.59%`。其风速峰值 `1.010 m/s`，末帧均值 `0.254 m/s`，局部最低 `SET` 为 `4.41 °C`、`PMV = -2.60`，截面均 `SET` 为 `16.10 °C`、均 `PMV = -0.89`。
 
-### 七国室内空气品质标准横向对照
+### 七套室内空气品质标准横向对照
 
 主切面 `X = 1.50 m` 在室外基准 `400 ppm` 条件下四个时刻的七套国际标准分级占比如下。
 

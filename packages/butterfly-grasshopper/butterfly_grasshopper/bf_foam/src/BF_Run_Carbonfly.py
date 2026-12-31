@@ -37,13 +37,31 @@ Ubuntu-24.04 using native Linux ext4 staging.
                   [W]/[S]/[K] controls (equivalent to True)
             * 2 - Silent background run with no console window (for parametric
                   or batch studies)
+        _numerics_: Optional Carbonfly numerical profile. For steady OF13
+            rooms with exhalation use steady-staged (warm-up then limited
+            linear upwind) or steady-robust (first-order upwind). Use
+            steady-excess for a single supply without indoor CO2 sources.
+            For dynamic breathing use transient-robust to check every step.
+            These profiles require the Butterfly Carbonfly library.
+            Leave empty to use transient-v13 on compatible OF13 transients
+            or standard on other OF13 multicomponent models. Use transient-damped
+            for stronger under-relaxation. Both transient-v13 and transient-damped
+            use the native OF13 wall function. Set the iteration or time limit
+            on BF Carbonfly Properties.
+        _manikin_mesh_: Optional text. Leave empty to keep the model settings.
+            Use fine to raise snappyHexMesh refinement on body surfaces to
+            at least (5, 7) and mouths to (6, 8). Rebuild the mesh before solving.
 
     Returns:
         report: Check here to see a report of the Carbonfly OpenFOAM run.
         case_dir: Path to the OpenFOAM v13 Carbonfly case directory.
         residuals_json: JSON text of final field residuals (U, p_rgh, h, CO2,
             k, epsilon).
-        ok: Boolean indicating whether the solver exited cleanly (code 0).
+        ok: Boolean indicating a successful run. With steady-staged, both
+            phases must finish and all final initial residuals must be below
+            1e-5. With transient-robust or transient-damped, every step must pass
+            through the requested end time. The native transient-v13 profile reports
+            unmet steps as a warning. A manual stop is reported separately.
         solution: A ButterflySolution handle for single-wire handoff to
             "BF Run PostProcess" (None when idle, write-only, stopped, or
             failed).
@@ -125,10 +143,14 @@ else:
         run_model_snapshot = _model.duplicate()
 
         bfjson_path = dump_temp_bfjson(run_model_snapshot, base_folder, name=run_model_snapshot.identifier)
-        write_res = run_butterfly_cli(
-            ['carbonfly', 'write', bfjson_path, '--case-dir', base_folder],
-            parse_json=True,
-        )
+        write_args = ['carbonfly', 'write', bfjson_path, '--case-dir', base_folder]
+        profile = str(globals().get('_numerics_') or '').strip()
+        if profile:
+            write_args.extend(['--numerics', profile])
+        manikin_mesh = str(globals().get('_manikin_mesh_') or '').strip().lower()
+        if manikin_mesh:
+            write_args.extend(['--manikin-mesh', manikin_mesh])
+        write_res = run_butterfly_cli(write_args, parse_json=True)
         case_dir = (write_res['data'] or {}).get('case_dir', base_folder)
     except Exception as exc:
         emit_error(
@@ -147,11 +169,13 @@ else:
             w_data = write_res['data'] or {}
             print(format_idle_report(
                 'BF Run Carbonfly',
-                'Set run_ = True (1 = interactive TUI, 2 = silent) to execute foamRun -solver multicomponentFluid inside WSL2.',
-                ready_summary='Carbonfly case written to: {} (solver_mode={}, sim_mode={})'.format(
+                'Set run_ = True (1 = interactive TUI, 2 = silent) to execute the Carbonfly case inside WSL2.',
+                ready_summary='Carbonfly case written to: {} (solver_mode={}, sim_mode={}, numerics={}, manikin_mesh={})'.format(
                     case_dir,
                     w_data.get('solver_mode', 'multicomponent'),
                     w_data.get('simulation_mode', 'steady'),
+                    w_data.get('numerics', 'default'),
+                    w_data.get('manikin_mesh', 'model'),
                 ),
             ))
         else:
@@ -191,6 +215,11 @@ else:
                 ok = (run_res['returncode'] == 0) and bool(payload.get('ok', True))
                 residuals_json = json.dumps(payload.get('final_residuals', payload), indent=2)
                 if not ok:
+                    failure = (payload.get('transient_convergence') or {}).get('first_failure')
+                    if failure:
+                        print('First failed time step at {} s. {}'.format(
+                            failure.get('time'), failure.get('reason') or failure.get('initial')
+                        ))
                     emit_error(
                         ghenv.Component,
                         give_warning,
@@ -206,6 +235,41 @@ else:
                             run_mesh, mesh_backend
                         ),
                     ]
+                    summary_lines.append('Numerics: {}'.format(
+                        (write_res['data'] or {}).get('numerics', 'default')
+                    ))
+                    convergence = payload.get('steady_convergence')
+                    if convergence and convergence.get('warmup_iteration') is not None:
+                        summary_lines.append('Warm-up ended at iteration {}.'.format(
+                            convergence['warmup_iteration']
+                        ))
+                    if convergence and convergence.get('ok') and convergence.get('initial'):
+                        initial = convergence['initial']
+                        peak = max(initial, key=initial.get)
+                        summary_lines.append(
+                            'Iteration {} passed 1e-5. Largest initial residual {} = {:.7g}.'.format(
+                                convergence['converged_in'], peak, initial[peak]
+                            )
+                        )
+                        defect = convergence.get('co2_l1_defect_over_supply')
+                        if defect is not None:
+                            summary_lines.append('CO2 physical L1 defect / supply = {:.7g}.'.format(defect))
+                    transient = payload.get('transient_convergence')
+                    if transient and not transient.get('ok'):
+                        warning = '{} of {} steps passed 1e-5. Check transient convergence.'.format(
+                            transient.get('passed', 0), transient.get('steps', 0)
+                        )
+                        summary_lines.append(warning)
+                        give_warning(ghenv.Component, warning)
+                    if transient and transient.get('ok') and transient.get('worst'):
+                        worst = transient['worst']
+                        summary_lines.append(
+                            '{}/{} time steps passed 1e-5. Largest final-sweep initial residual '
+                            '{} = {:.7g} at {} s.'.format(
+                                transient['passed'], transient['steps'], worst['field'],
+                                worst['initial'], worst['time']
+                            )
+                        )
                     if payload.get('stage_stopped'):
                         stopped_st = payload.get('stopped_after_stage') or 'meshing'
                         summary_lines.append(

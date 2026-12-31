@@ -1,8 +1,8 @@
 # 弧壁收缩扩张通道
 
-对称弧壁收缩扩张通道又称二维文丘里型层流通道。与直壁 [平行板层流通道](Case-Benchmark-04-Plane-Poiseuille.md) 相比，上下对称圆弧壁面使截面积先连续收缩后平缓扩张，用于考察曲面贴体结构化网格质量、变截面流量守恒及顺逆压梯度下的速度剖面演化。
+通道最窄处的截面平均速度最大，中心线上最快的流体却可能出现在下游。前一项由连续性和通流面积决定，后一项还取决于速度剖面如何随壁面曲率和压力梯度变化。本例用上下两条对称圆弧收缩再扩张通道，分别追踪这两个量。
 
-本文以 Grasshopper 案例 [`examples/grasshopper/benchmarks/05_constricted_duct.gh`](../examples/grasshopper/benchmarks/05_constricted_duct.gh) 为对象。全文依次记录控制方程、立面 `XZ` 平面双弧几何的参数化构建、竖向抛物线入口、单块曲线贴体挤出网格、稳态层流求解核验与流场切片解读。
+打开 Grasshopper 案例 [`05_constricted_duct.gh`](../examples/grasshopper/benchmarks/05_constricted_duct.gh)，从 `XZ` 平面的圆弧中点读出喉部高度。先预测三个截面的平均速度，再把计算所得峰值与[平行板层流通道](Case-Benchmark-04-Plane-Poiseuille.md)的抛物线剖面对照。
 
 ## 1. 物理问题与控制方程
 
@@ -37,7 +37,7 @@ $$Re_H = \frac{\bar{U}H}{\nu} = \frac{Q}{\nu} = \frac{0.4 \times 1.0}{0.005} = 8
 
 出口截面 $x = 3.0\text{ m}$ 设定参考静压 $p = 0$，上下弧壁施加无滑移条件 $\mathbf{u} = \mathbf{0}$。在 $Re_H = 80$ 且弧壁倾角较缓条件下，流动处于稳态层流区。由质量守恒可得喉部理想平均流速 $\bar{U} _ {\text{throat}} = Q / H _ {\min} = 0.5714\text{ m/s}$，为入口平均流速的 $1.4286$ 倍。
 
-## 2. 双弧几何参数化与边边界搭建
+## 2. 用圆弧构造收缩段和扩张段
 
 在米制单位 Rhino 8 文档中加载 [`05_constricted_duct.gh`](../examples/grasshopper/benchmarks/05_constricted_duct.gh) 后，全部写盘、求解与后处理开关默认关闭。案例全部曲线与曲面均由原生 Grasshopper 组件实时生成。
 
@@ -57,9 +57,9 @@ $$Re_H = \frac{\bar{U}H}{\nu} = \frac{Q}{\nu} = \frac{0.4 \times 1.0}{0.005} = 8
 
 ![对称双弧通道 XZ 平面边界曲线与喉部拓扑图](assets/benchmark-05-constricted-duct/geom_edges_front.svg)
 
-### 竖向抛物线入口与边边界绑定
+### 竖向抛物线入口与边界绑定
 
-![XZ 平面抛物线速度入口与三组边边界 Grasshopper 局部画布](assets/benchmark-05-constricted-duct/gh_snippet_02_xz_boundaries.png)
+![XZ 平面抛物线速度入口与三组边界 Grasshopper 局部画布](assets/benchmark-05-constricted-duct/gh_snippet_02_xz_boundaries.png)
 
 由于通道立于 `XZ` 平面，入口速度剖面沿竖直 $Z$ 轴分布。`BF Velocity Profile` 将基准速度矢量与空间剖面多项式解耦，在入口高度 $H$ 固定时切换平均流速或雷诺数无需重算多项式系数，且上游基准速度矢量保持独立以便复用。面板 `0.4` 接入原生 `Unit X` 节点 `U_in` 生成 `(0.4, 0, 0)`，连入 `BF Inlet` 的 `_velocity` 端口。随后 `BF Inlet` 的 `bc` 输出连入 `BF Velocity Profile` 的 `_inlet` 端口，原生 `Unit Z` 节点 `Profile Axis` 连入 `_axis` 端口。
 
@@ -149,7 +149,9 @@ ParaView 无头渲染 `XZ` 平面平行投影 `Surface With Edges` 视图如下�
 
 喉部截面平均流速由入口 `0.4002 m/s` 放大至 `0.5717 m/s`，放大倍数 `1.4286` 与几何收缩比 $1.00 / 0.70 = 1.4286$ 一致。喉部中心峰值流速 `0.8018 m/s` 为入口峰值 `0.60 m/s` 的 `1.3363` 倍，速度剖面形状因子 $U _ {\max} / \bar{U} = 1.4025$ 小于抛物线剖面的 `1.50`，表明顺压梯度使近壁流体加速、剖面更趋饱满。
 
-## 5. 解耦后置采样与视口预览
+如果喉部仍是充分发展的平行板抛物线，按平均速度反推，峰值应为 $1.5\times0.5717\approx0.858\ \mathrm{m/s}$。实际峰值为 `0.8018 m/s`。流量守恒和平均加速比都满足预期，偏差出在用直通道的剖面形状估计局部峰值这一步。
+
+## 5. 曲壁内外的探针与切片显示
 
 ![XZ 中面探针采样与 Ladybug Tools 预览 Grasshopper 局部画布](assets/benchmark-05-constricted-duct/gh_snippet_05_probe_and_preview.png)
 
@@ -166,7 +168,7 @@ ParaView 无头渲染 `XZ` 平面平行投影 `Surface With Edges` 视图如下�
 
 `LB Color Range` 索引 `0`（Ladybug Tools 内置默认彩虹色带）经 `LB Legend Parameters` 连入 `legend_par_`，自动剔除 `520` 个域外空值单元并将 `2,180` 个有效单元输出至 `LB Preview VisualizationSet`。
 
-## 6. 流场切片解读
+## 6. 从喉部到出口的速度与压力变化
 
 以下三张切片图使用 `LB Color Range` 索引 `0`、默认连续图例与 `color_mode_ = 1`，经 Ladybug Tools 无头导出并叠加双弧轮廓参考线。域外 `520` 个单元自动留白。
 
@@ -178,7 +180,7 @@ ParaView 无头渲染 `XZ` 平面平行投影 `Surface With Edges` 视图如下�
 
 ### 速度峰值后移
 
-来流向 $x = 1.5\text{ m}$ 收缩加速，但全场最高速度未出现在几何最小截面，而是后移至扩散段前缘 $x \approx 1.83\text{ m}$ 处。有限体积格心峰值为 `0.8136 m/s`，探针网格在 $x = 1.85\text{ m}$ 处读数为 `0.8121 m/s`，为入口峰值流速的 `1.3535` 倍。
+从喉部 $x=1.50\ \mathrm m$ 继续向下游，截面已经扩大，平均速度开始回落。计算单元中心的最大速度却在 $x\approx1.83\ \mathrm m$ 才达到 `0.8136 m/s`。规则探针在 $x=1.85\ \mathrm m$ 读到 `0.8121 m/s`。两种取样都把峰值定位在喉部下游约 `0.34 m` 处。
 
 刚进入缓扩段时，逆压梯度先使低动量近壁流体减速，中心高动量主流被继续挤压变尖，直至下游黏性扩散传递至轴线才开始减速。出口 $x \approx 2.98\text{ m}$ 处中心峰值仍为 `0.7157 m/s`。全部 3,072 个单元中最小流向速度为 `+0.0118 m/s`，扩张段壁面未出现流动分离或回流。
 

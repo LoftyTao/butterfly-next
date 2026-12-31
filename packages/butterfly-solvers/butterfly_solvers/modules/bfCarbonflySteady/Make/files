@@ -1,0 +1,4 @@
+cfSmoothEpsilonWallFunctionFvPatchScalarField.C
+bfCarbonflySteady.C
+
+LIB = $(FOAM_USER_LIBBIN)/libbfCarbonflySteady

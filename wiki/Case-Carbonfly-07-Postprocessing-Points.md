@@ -1,20 +1,20 @@
-# 多监测点时序后处理与七国 IAQ 评估
+# 多点浓度时序与室内空气品质评估
 
-在室内通风与污染物扩散分析中，离散测点的瞬态曲线与剖面空间云图同样关键。典型测点对应人员坐姿呼吸区、近窗冷风影响区与高位暖空气回流层。若在求解前将测点坐标写入求解控制文件，后续调整位置、增补物理场或更换评价标准都需要重新运行三维瞬态流体求解。
+坐在窗边的人一定最先感受到新风吗？本例在同一高度放置两个测点，一个靠近窗户却偏离窗洞，另一个离窗更远却位于冷气流经过的区域。第三个测点放在窗楣上方，用来观察低位空气更新时，上部的 CO₂ 是否仍在积聚。
 
 本文围绕独立后处理案例 [`examples/grasshopper/carbonfly/07_postprocessing_points.gh`](../examples/grasshopper/carbonfly/07_postprocessing_points.gh) 展开，对应开源项目 [`RWTH-E3D/carbonfly`](https://github.com/RWTH-E3D/carbonfly) 的第七个官方示例。该项目源自亚琛工业大学能源效率与可持续建筑研究所 RWTH Aachen University, Institute of Energy Efficiency and Sustainable Building (E3D)。
 
-下游直接对接已求解完成的 [自然通风动态开窗瞬态求解](Case-Carbonfly-03a-Nat-Vent-Human-Transient.md)。热舒适评估复用 [双人体 Gagge 双节点热舒适](Case-Carbonfly-04-Gagge-Two-Node-Comfort.md) 的双节点生理模型，与 [垂直切片热力图与分级](Case-Carbonfly-08-Postprocessing-Heatmap.md) 共同构成解耦后处理体系。
+在 Grasshopper 中，`BF Probe Series` 从已保存的流场提取三个测点的时序。改变坐标时重新采样，切换空气品质标准时则沿用原来的采样值。热舒适评估见[双人体 Gagge 双节点热舒适](Case-Carbonfly-04-Gagge-Two-Node-Comfort.md)。需要同时观察整张剖面时，可参考[垂直切片热力图与分级](Case-Carbonfly-08-Postprocessing-Heatmap.md)。
 
 ## 1. 采样原理、测点布局与上游网格尺度
 
 ### 上游算例与点插值机制
 
-对接的上游算例目录为 `03a_simple_nat_vent_human_lod0_transient`，详见 [自然通风动态开窗瞬态求解](Case-Carbonfly-03a-Nat-Vent-Human-Transient.md)。
+`Solved Case Dir` 应指向已完成的[自然通风动态开窗](Case-Carbonfly-03a-Nat-Vent-Human-Transient.md)算例目录 `03a_simple_nat_vent_human_lod0_transient`。本页记录取自一次早期计算，使用零参考总压开口和 `15 bpm` 正弦呼吸。当前 `03a` 画布默认采用静水压开口和恒定呼气。用新结果采样时，下面的坐标和读图方法仍然适用，具体时刻与浓度会随边界条件变化。
 
 房间尺寸为 $3.5 \times 3.5 \times 3.0\text{ m}$。南墙 $y = 0$ 开设宽 $1.4\text{ m}$、高 $1.2\text{ m}$ 的双向开口窗，占据 $x \in [1.2, 2.6]\text{ m}$ 与 $z \in [1.1, 2.3]\text{ m}$，室外空气为 $12.0\text{ °C}$ 与 $400\text{ ppm}$。
 
-室内 $(2.0, 2.2, 0.2)\text{ m}$ 处放置面向南窗、方位角 $180^\circ$ 的坐姿 LOD0 人体，躯干恒温 $34.7\text{ °C}$。嘴部高程 $z = 1.11\text{ m}$，以 $15\text{ bpm}$ 正弦呼出 $36.0\text{ °C}$、 $46,000\text{ ppm}$ 气体。
+室内 $(2.0, 2.2, 0.2)\text{ m}$ 处放置面向南窗、方位角 $180^\circ$ 的坐姿 LOD0 人体，躯干恒温 $34.7\text{ °C}$。嘴部高程 $z = 1.11\text{ m}$，早期计算以 $15\text{ bpm}$ 正弦呼出 $36.0\text{ °C}$、 $46,000\text{ ppm}$ 气体。
 
 房间初始静止气温 $26.85\text{ °C}$，初始 $\text{CO} _ 2$ 浓度 $1,000\text{ ppm}$，围护壁面恒温 $22.0\text{ °C}$。求解器在 $0$ 至 $300\text{ s}$ 间约每 $5\text{ s}$ 写出 `60` 个正时刻目录，计入初始场 `0 s` 共 `61` 帧。
 
@@ -72,7 +72,7 @@ $$\phi(\mathbf{x}_p) = \sum_{k=1}^{4} \lambda_k(\mathbf{x}_p) \thinspace \phi_k,
 
 `_name_` 接入 `monitoring_points`，多行面板 `T`、`CO2`、`U` 接入 `_fields_`。`_interp_` 保持默认，自动采用 `cellPoint` 插值，输出 `probe_cloud` 对象。
 
-## 3. 解耦时序采样与帧索引切换
+## 3. 从求解目录提取测点时序
 
 ![解耦时序点采样与时间帧选择 Grasshopper 局部画布](assets/carbonfly-07-postprocessing-points/gh_snippet_02_probe_series_time.png)
 
@@ -82,11 +82,11 @@ $$\phi(\mathbf{x}_p) = \sum_{k=1}^{4} \lambda_k(\mathbf{x}_p) \thinspace \phi_k,
 
 `times_` 保持默认时，`BF Probe Series` 自动扫描全部正数写盘时间目录并跳过 `0` 时刻初始场，对应 `4.97 s` 至 `300.01 s` 共 `60` 帧。单次调用批量完成 `foamPostProcess` 采样后，各帧 JSON 路径按升序自 `results` 输出，真实物理时刻自 `times` 输出。
 
-右侧 `List Item` 承接 `results` 至 `L` 端口，整数滑块 `Time Frame` 范围 `0` 至 `60` 连入 `i` 端口。对于 `60` 帧正时刻列表，索引 `0` 至 `59` 依次对应 $t = 5\text{ s}$ 至 $t = 300\text{ s}$。拖动滑块后，下游数值面板、分级与视口标签直接刷新，不再启动 OpenFOAM。
+将 `results` 接入 `List Item` 的 `L`，`Time Frame` 滑块接入 `i`。再用同一滑块从 `times` 中取出对应时刻，放在数值面板旁。原滑块上限为 `60`，若列表只有 `60` 帧，末帧索引应为 `59`。此时索引 `0` 对应约 `4.97 s`，初始场需单独选取。
 
 ## 4. 物理量读取与舒适度并行评估
 
-![多点物理量读取与七国 IAQ 及 Gagge 双节点热舒适评估 Grasshopper 局部画布](assets/carbonfly-07-postprocessing-points/gh_snippet_03_fields_and_iaq_comfort.png)
+![多点物理量读取与IAQ 及 Gagge 双节点热舒适评估 Grasshopper 局部画布](assets/carbonfly-07-postprocessing-points/gh_snippet_03_fields_and_iaq_comfort.png)
 
 第三段将 `Select Time` 输出的当前帧并行送入两条支路。上方支路使用 `BF Load Probe Result`，`_probe_result` 承接单帧结果，下拉列表 `Field` 接入 `_field_`，可在 `"CO2"`、`"T_C"` 与 `"U"` 三项间切换。`values` 输出接入 `Point Values` 面板，按 `P1`、`P2`、`P3` 顺序列出数值，同时向第四段输出 `vis_set`。
 
@@ -106,9 +106,9 @@ $$\phi(\mathbf{x}_p) = \sum_{k=1}^{4} \lambda_k(\mathbf{x}_p) \thinspace \phi_k,
 
 中部通道使用 `Stream Filter` 节点 `Layer` 搭配 `Preview Layer` 下拉列表，索引 `0` 为 `Room Preview`、`1` 为 `Point CFD Field`、`2` 为 `Point IAQ / SET`，输出连入 `LB Preview VisualizationSet`。
 
-## 6. 三百秒多点时序演进与结果分析
+## 6. 三个测点的响应先后与分级变化
 
-对上游算例完成 `0` 至 `300 s` 全时序三点采样，涵盖初始场 `0 s` 与 `60` 个正时刻帧，末帧时刻 $t = 300.013\text{ s}$。下表汇总了七个代表时刻的物理量与舒适度读数。
+下表把初始场和之后保存的 `60` 帧合并，从中选出七个时刻。末帧是 `300.013 s`。比较同一时刻的三个测点时，先读温度与风速，再看 CO₂ 是否随冷空气到达而下降。
 
 | 物理时刻 | 测点 | 气温 $T$ | $\text{CO} _ 2$ 浓度 | 质量分数 $Y _ {\text{CO} _ 2}$ | 风速 $\lvert \mathbf{U} \rvert$ | `SET` | `PMV` | `EN 16798-1` 分级 |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -142,9 +142,13 @@ $$\phi(\mathbf{x}_p) = \sum_{k=1}^{4} \lambda_k(\mathbf{x}_p) \thinspace \phi_k,
 
 ![末帧 t 等于 300 秒三个监测点二氧化碳着色与三维读数标注图](assets/carbonfly-07-postprocessing-points/field_points_t300.svg)
 
-### 分区响应与过冲机理
+### 首次进入一类与持续保持一类
 
-下表统计了三百秒全过程内三个监测点的极值与达标时刻。
+以室外 `400 ppm` 为基准，本例 `EN` 一类的浓度上限为 `950 ppm`。下表分开记录第一次跨过阈值，以及从哪一帧起后续采样值都满足阈值。两帧之间的跨越时刻可用相邻读数线性估算，
+
+$$t_* \approx t_i+(t_{i+1}-t_i)\frac{C_*-C_i}{C_{i+1}-C_i}.$$
+
+只对确实跨过阈值 $C_*$ 的相邻帧使用这个式子。`27.3 s` 等小数时刻是估计值，原始流场约每 `5 s` 保存一次。判断能否持续保持时，仍按实际保存帧检查。
 
 | 三百秒统计指标 | `P1` 近窗西南下层 | `P2` 人体后侧活动区 | `P3` 高位暖回风层 |
 | :--- | :---: | :---: | :---: |
@@ -152,24 +156,24 @@ $$\phi(\mathbf{x}_p) = \sum_{k=1}^{4} \lambda_k(\mathbf{x}_p) \thinspace \phi_k,
 | $\text{CO} _ 2$ 全程峰值与时刻 | `1,000.0 ppm`, `0.0 s` | `1,000.0 ppm`, `0.0 s` | `1,082.8 ppm`, `60.0 s` |
 | $\text{CO} _ 2$ 三百秒净降幅 | `215.3 ppm` | `234.2 ppm` | `87.8 ppm` |
 | 首次达 `EN` 一类 `<= 950 ppm` | `70.0 s` | `27.3 s` | `144.5 s` |
-| 稳定维持 `EN` 一类时刻 | `70.0 s` | `75.0 s` | `145.0 s` |
+| 后续帧均为 `EN` 一类的起点 | `70.0 s` | `75.0 s` | `145.0 s` |
 | 达 `HK EPD` 卓越级 `<= 800 ppm` | `261.7 s` | `234.2 s` | `三百秒内未达标` |
 | 全程最大风速与时刻 | `0.1051 m/s`, `40.0 s` | `0.1369 m/s`, `20.0 s` | `0.0991 m/s`, `30.0 s` |
 | 全程平均风速幅值 | `0.0300 m/s` | `0.0601 m/s` | `0.0344 m/s` |
 
 `P2` 横坐标 $x = 2.546\text{ m}$ 位于南窗宽度 $[1.2, 2.6]\text{ m}$ 内。自窗台下坠的冷流沿地板北进并在北墙与人体附近折返，使 `P2` 在 $t = 20.0\text{ s}$ 达到最高流速 `0.1369 m/s`，此时 $U_z = +0.0921\text{ m/s}$。
 
-其在 $t = 27.3\text{ s}$ 首次低于 `950 ppm`，在 `30.0 s` 处浓度 `944.4 ppm`、气温 `24.40 °C`。
+`P2` 约在 `27.3 s` 首次降到 `950 ppm`，到 `30.0 s` 已为 `944.4 ppm`，气温为 `24.40 °C`。同一帧，离窗更近的 `P1` 仍为 `996.6 ppm`。
 
-`50` 至 `70 s` 间，折返涡团卷吸既有暖空气回流，使 `P2` 浓度短暂回升至 `952.2` 至 `954.8 ppm`。大尺度环流稳定后，`P2` 于 `75.0 s` 持续低于 `950 ppm`，全程平均风速 `0.0601 m/s`，为 `P1` 的两倍。其在 `234.2 s` 低于 `800 ppm`，末帧为 `765.8 ppm` 与 `21.40 °C`。
+从 `50 s` 到 `70 s`，`P2` 的浓度又回到 `952.2` 至 `954.8 ppm`。直到 `75 s` 这一帧起，后续读数才一直低于 `950 ppm`，比 `P1` 晚约 `5 s`。按首次跨越比较，`P2` 较早。按后续各帧都保持一类比较，顺序反了。该点全程平均风速 `0.0601 m/s`，约为 `P1` 的两倍，末帧为 `765.8 ppm` 与 `21.40 °C`。
 
 `P1` 虽平面接近南墙 $y = 0.821\text{ m}$，但 $x = 1.000\text{ m}$ 位于窗洞西缘外侧，不在下坠射流正下方。其前 `30 s` 浓度微降至 `996.6 ppm`，随冷空气层自地板抬升而单调下降，于 `70.0 s` 稳定低于 `950 ppm`，于 `261.7 s` 低于 `800 ppm`。末帧气温 `21.52 °C`，浓度 `784.7 ppm`，风速 `0.0177 m/s`。
 
 `P3` 位于 $z = 2.496\text{ m}$，高于窗楣 $z = 2.30\text{ m}$。室外新风需先清扫下半室，再将含碳暖空气推升经窗洞上部外排。开窗初期人体上升热羽流与 $46,000\text{ ppm}$ 呼气在 $t = 45$ 至 `75 s` 间扫过房间中上部，`P3` 浓度在 $t = 60.0\text{ s}$ 升至 `1,082.8 ppm`，短暂超出 `1,000 ppm`。
 
-`P3` 至 $t = 144.5\text{ s}$ 首次进入 `EN 16798-1` 一类区间，写盘帧为 `145.0 s`，响应时间超过 `P1` 与 `P2` 的两倍。末帧 `P3` 为 `912.2 ppm` 与 `22.18 °C`，较 `P2` 高 `146.5 ppm` 与 `0.79 K`。
+`P3` 约在 `144.5 s` 首次进入一类，对应的下一保存帧为 `145.0 s`，比 `P2` 持续保持一类的起点晚约 `70 s`。到末帧，`P3` 浓度仍为 `912.2 ppm`，气温为 `22.18 °C`。只在坐姿高度布点，会漏掉上部空间先升高、再缓慢回落的过程。
 
-### 末帧七国 IAQ 分级与 Gagge 热舒适
+### 末帧IAQ 分级与 Gagge 热舒适
 
 末帧 $t = 300.01\text{ s}$ 下，以室外基准 `400 ppm` 对三点核验七套国际标准，结果如下表。
 
@@ -201,7 +205,7 @@ $$\phi(\mathbf{x}_p) = \sum_{k=1}^{4} \lambda_k(\mathbf{x}_p) \thinspace \phi_k,
 > `BF Carbonfly IAQ Comfort` 默认未接入 `_mrt_c_` 端口时，以局部采样空气温度近似平均辐射温度。
 
 > [!NOTE]
-> 本后处理算例继承了上游 [自然通风动态开窗瞬态求解](Case-Carbonfly-03a-Nat-Vent-Human-Transient.md) 的 `22,911` 单元网格、无壁面棱柱层设定与南窗零风压假设。`BF Probe Series` 默认采样写盘间隔为 `5 s`，低于 `15 bpm` 呼吸周期 `4 s` 的奈奎斯特采样要求，因此输出曲线反映写盘时刻瞬时状态而非连续呼气脉动包络。
+> 这组曲线来自 `22,911` 个单元、未设置近壁棱柱层的早期网格。求解时约每 `5 s` 写盘一次，间隔超过 `15 bpm` 呼吸的 `4 s` 周期。增加后处理测点只能提高空间采样密度。若要分析每次呼吸的峰值和相位，需在求解前缩短写盘间隔。
 
 ## 参考文献
 

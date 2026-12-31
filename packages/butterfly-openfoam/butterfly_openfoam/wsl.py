@@ -685,6 +685,11 @@ def _build_bash_script(
             'export BUTTERFLY_SOLVERS_ROOT="$bf_root" BUTTERFLY_UMCF_LIBDIR="$bf_root/lib"; '
             'export PATH="$bf_root/bin:$PATH" LD_LIBRARY_PATH="$bf_root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"; fi'
         )
+        parts.append(
+            'bf_cf="$HOME/.local/share/butterfly-solvers/carbonfly13"; '
+            'if [ "${WM_PROJECT_VERSION:-}" = 13 ] && [ -r "$bf_cf/libbfCarbonflySteady.so" ]; then '
+            'export LD_LIBRARY_PATH="$bf_cf${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"; fi'
+        )
     umcf_libdir = _umcf_libdir() if source_openfoam else ""
     if source_openfoam and umcf_libdir:
         if not umcf_libdir.startswith("/") or any(c in umcf_libdir for c in (":", "\n", "\r")):

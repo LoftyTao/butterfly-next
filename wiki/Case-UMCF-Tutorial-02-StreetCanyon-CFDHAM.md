@@ -1,12 +1,12 @@
 # 街谷多孔固体热湿耦合与长短波辐射模拟
 
-在真实城市街谷微气候演变中，空气流动与温湿度分布同墙体及铺装地基内部的蓄热、导热、毛细传湿和长短波辐射交换相互耦合。夜间向低温天空的净长波辐射散热与白昼太阳短波吸收会持续改变表层温度与孔隙毛细压力。这些热湿变化通过渗透深度向室内侧与深层土壤传递，并反作用于空气对流换热与近壁热边界层。
+在[纯空气域街谷](Case-UMCF-Tutorial-01-StreetCanyon-CFD.md)中，墙面可以整夜保持 `26.85 °C`。如果允许墙体向夜空和冷空气散热，临街表面会先冷却，内部温度则随深度逐渐变化。此时除了空气剖面，还需要一条从表面伸入材料内部的测线。
 
-在 Butterfly-Next 的构造集模式下，标准街谷空气模型只需新增一枚 `BF HAM Set` 组件，无需重复绘制薄壳实体几何。该组件可自动派生路面与两侧墙体三块多孔热湿固体域，并驱动多区域网格生成、长短波辐射预计算与 `bfUrbanHAM` 流固耦合求解。
+沿用上篇的两栋建筑，在 Grasshopper 中用 `BF HAM Set` 指定构造。组件从空气边界派生 `street`、`leeward` 和 `windward` 三个多孔固体区。把空气域与这三个区域放在同一小时内观察，可以看清壁面散热怎样传入材料，以及更新后的壁温何时反馈给空气。
 
 本文围绕仓库中的 Grasshopper 案例 [`examples/grasshopper/umcf_tutorials/02_streetCanyon_CFDHAM.gh`](../examples/grasshopper/umcf_tutorials/02_streetCanyon_CFDHAM.gh) 展开，对应 `urbanMicroclimateFoam-tutorials` 中的 `streetCanyon_CFDHAM`。
 
-文章涵盖四区域控制方程、参数化建模与构造集配置、网格质量与辐射预计算，以及流场与固体温湿响应分析。本案例衔接[街谷纯空气域 CFD](Case-UMCF-Tutorial-01-StreetCanyon-CFD.md) 与[街谷土壤 HAM 与草地](Case-UMCF-Tutorial-03-StreetCanyon-CFDHAM-Grass.md)，并可与[多区域空气土壤共轭传热](Case-UMCF-04-MultiRegion-CHT.md) 对照。
+若只关注空气和土壤之间的导热，可对照[多区域共轭传热](Case-UMCF-04-MultiRegion-CHT.md)。本篇进一步跟踪材料内的毛细压力和体积含湿量，为下一篇的[土壤与草地](Case-UMCF-Tutorial-03-StreetCanyon-CFDHAM-Grass.md)提供铺装对照。
 
 ## 1. 四区域街谷构型与控制方程
 
@@ -78,7 +78,7 @@ $$-\lambda(w_s)\frac{\partial T_s}{\partial n}\bigg|_{\text{wall}} = h_c \left(T
 
 橙褐色双层结构为 $z \in [-2.0, 0.0]\text{ m}$ 的 `street` 固体区，上层 `0.10 m` 烧结砖，下层 `1.90 m` 土壤。蓝色线框标示 $y = 125.0\text{ m}$ 处的 `70` 乘 `25` 采样平面，覆盖 $x \in [30, 100]\text{ m}$、 $z \in [0, 25]\text{ m}$。
 
-## 3. 多孔构造集与逐时气象强迫
+## 3. 指定墙体与路面构造和逐时气象
 
 与[街谷纯空气域 CFD](Case-UMCF-Tutorial-01-StreetCanyon-CFD.md) 相比，本案例在几何与气象之上新增一枚 `BF HAM Set` 组件，即可完成多区域热湿构造绑定。
 
@@ -95,17 +95,17 @@ $$-\lambda(w_s)\frac{\partial T_s}{\partial n}\bigg|_{\text{wall}} = h_c \left(T
 > [!NOTE]
 > 在苏黎世夏季参考气象表中，太阳直射辐照度自 `05:00` 起升至 `39.6 W/m²`，并于正午 `12:00` 达到 `868.2 W/m²`。第 `1` 小时求解时段处于纯夜间，短波项为零。
 
-## 4. 总装路由、多区域网格与求解诊断
+## 4. 空气与固体区域的网格和求解顺序
 
 第三阶段由 `BF UMCF Properties` 汇聚模型、气象与构造集并路由至 `bfUrbanHAM`，经 `BF Run UMCF` 执行四区域建网、辐射预计算与耦合求解，再由 `BF Check Mesh` 核查空气域网格质量。
 
-![多区域属性总装、求解启动与空气网格质检 Grasshopper 局部画布](assets/umcf-tutorial-02-streetcanyon-cfdham/gh_snippet_03_umcf_props_and_run.png)
+![多区域属性设置、求解启动与空气网格质检 Grasshopper 局部画布](assets/umcf-tutorial-02-streetcanyon-cfdham/gh_snippet_03_umcf_props_and_run.png)
 
 左端 `BF UMCF Properties` 依次接收 `_model`、迭代滑块 `Air Iterations = 120` 接入 `_end_time_`、`weather_` 与 `ham_set_`。
 
 下方控件设 `_solver_ = bfUrbanHAM`、`_hours_ = 1`、`_max_step_ = 30` 与 `fine_grid_ = False`。组件据此开启多区域标志，并按两栋 `BF Room` 坐标派生 `street`、`leeward` 与 `windward` 三块固体域。
 
-右端 `BF Run UMCF` 接收总装 `model`，由 `Write Case` 与 `Run UMCF` 分别控制 `_write` 与 `run_`。`run_` 需配合 `_write = True` 使用并支持三态控制，取 `0` 或 `False` 仅写出算例目录而不执行求解，取 `1` 或 `True` 写盘并启动带实时残差监控窗口的求解进程，取 `2` 则写盘并在静默后台运行（无终端窗口，适合批处理）。求解后 `case_dir` 接入 `BF Check Mesh`，配合 `region_ = air` 与 `Check Mesh` 开关审计正交性与扭曲度。
+右端 `BF Run UMCF` 接收上游 `model`，由 `Write Case` 与 `Run UMCF` 分别控制 `_write` 与 `run_`。`run_` 需配合 `_write = True` 使用并支持三态控制，取 `0` 或 `False` 仅写出算例目录而不执行求解，取 `1` 或 `True` 写盘并启动带实时残差监控窗口的求解进程，取 `2` 则写盘并在静默后台运行（无终端窗口，适合批处理）。求解后 `case_dir` 接入 `BF Check Mesh`，配合 `region_ = air` 与 `Check Mesh` 开关审计正交性与扭曲度。
 
 ### 4.1 四区域结构化网格与共轭界面
 
@@ -161,7 +161,9 @@ $$-\lambda(w_s)\frac{\partial T_s}{\partial n}\bigg|_{\text{wall}} = h_c \left(T
 
 每子步经 `2` 次 Picard 内迭代将 $p_c$ 与 $T_s$ 最终残差降至 $10^{-11}$ 至 $10^{-15}$ 量级，累计水分守恒误差均小于 $1.1 \times 10^{-6}$。
 
-## 5. 解耦纵剖后处理管线
+读记录时要分开空气迭代与固体子步。固体残差描述当前子步内温度和毛细压力方程的求解情况。空气域在第 `120` 步的 `U_z` 与 `p_rgh` 初始残差仍分别为 `1.11e-02` 和 `1.49e-02`。若优先检查气流对壁面的换热，应先增加空气迭代次数，保持固体最大步长不变。
+
+## 5. 在空气区读取逐时纵剖面
 
 第四阶段采用解耦后置采样架构，支持在不重新求解流体与固体的情况下平移切面 `Slice Y (m)`、切换物理场或调整色标范围。
 
@@ -204,11 +206,13 @@ $$-\lambda(w_s)\frac{\partial T_s}{\partial n}\bigg|_{\text{wall}} = h_c \left(T
 
 在 `field_T.svg` 中，暖壁面、屋顶与街谷底部形成热边界层。东楼背风侧近尾流风速低、换气慢，出现全切片最高气温 `25.03 °C`。街谷内部均温较来流 `12.62 °C` 升至 `14.49 °C`，行人带升至 `15.02 °C`，最高 `16.10 °C`。
 
-与[街谷纯空气域 CFD](Case-UMCF-Tutorial-01-StreetCanyon-CFD.md) 对照，顺序耦合呈现两点差异。首先是比湿场。纯空气基线固定壁面为 `0.008 kg/kg`，切片出现 `0.007448` 至 `0.007926 kg/kg` 增湿羽流。
+与纯空气算例比较时，有两个初看容易混淆的现象。首小时的空气温度剖面很接近，水汽剖面却已经不同。先从边界条件看水汽，再按求解顺序看温度。
 
-本案例耦合面改为 `CFDHAMfluidMoistureCoupledImpermeable`，其余外立面改为 `zeroGradient`。无降雨无蒸腾时全空气域守恒于 `0.007448 kg/kg`，见 `field_w.svg`。
+纯空气算例将壁面水汽含量固定在 `0.008 kg/kg`，空气切片的读数从 `0.007448` 到 `0.007926 kg/kg`。本例将耦合面设为 `CFDHAMfluidMoistureCoupledImpermeable`，其余外立面为 `zeroGradient`。没有降雨和蒸腾时，空气中的 `w` 保持在来流值 `0.007448 kg/kg`。固体内部仍可发生水分迁移。
 
-其次在温度与速度场上，`bfUrbanHAM` 在每个逐时步先以当前固体表温求解空气稳态流场与辐射通量。第 `1` 小时起算时 $T _ {s,0} = 26.85\text{ °C}$，随后固定换热系数与辐射通量驱动固体推进 `3600 s`。因此第 `1` 小时空气域切片温度与纯空气基线一致，本小时末固体表层降温约 `8 K` 的反馈将在第 `2` 小时 `t = 7200 s` 开始显现。
+温度变化要按小时内的计算顺序来读。第一个小时开始时，`bfUrbanHAM` 先用 `26.85 °C` 的固体初始表温求解空气与辐射，再固定这一轮的换热系数和辐射通量，推进固体热湿方程至 `3600 s`。于是首帧空气切片仍接近固定壁温算例，固体表层却已降温约 `8 K`。
+
+要观察这次降温对空气的反馈，将 `Hours` 至少设为 `2`，再从 `times` 中确认 `3600 s` 与 `7200 s` 两帧。比较第二小时的空气剖面时，还需核对该小时的来流温度，避免把气象变化也算作墙体冷却的作用。
 
 ### 6.2 长波辐射遮蔽与固体内部热湿剖面
 
@@ -233,6 +237,8 @@ $$-\lambda(w_s)\frac{\partial T_s}{\partial n}\bigg|_{\text{wall}} = h_c \left(T
 进入土壤后，降温波在 $z = -0.175\text{ m}$ 衰减至 `26.80 °C`， $z = -0.364\text{ m}$ 以下直至 `-2.00 m` 保持 `26.85 °C`。该剖面对应 `1` 小时约 `0.25 m` 至 `0.35 m` 的热渗透深度。
 
 在砖层与土壤交界面 $z = -0.10\text{ m}$ 两侧，毛细压力保持连续，由 `-1.0019e+07 Pa` 过渡至 `-1.0002e+07 Pa`。由于两种材料孔隙分布不同，体积含湿量 $w_s$ 由 `Hamstad5Brick` 的 `7.86 kg/m³` 阶跃至 `Soil` 的 `32.36 kg/m³`。
+
+在材料界面上，比对 $p_c$ 和 $w_s$ 会得到不同的印象。前者描述水分迁移的驱动力，后者由每种材料各自的持湿曲线换算。同一毛细压力下，砖与土壤可以储存不同质量的水。检查界面时，先定位材料发生变化的深度，再看毛细压力与水分通量是否合理。
 
 在两侧 `0.09 m` 砖墙中，冷却波在 `1` 小时内贯穿整面墙厚。中轴高度 $z = 4.5\text{ m}$ 处，`leeward` 临街首单元 $x = 59.998\text{ m}$ 降至 `20.11 °C`，室内末单元 $x = 59.912\text{ m}$ 降至 `25.65 °C`，跨墙温差 `5.54 K`。`windward` 临街首单元 $x = 70.002\text{ m}$ 降至 `20.39 °C`，室内侧降至 `25.70 °C`。
 

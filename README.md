@@ -169,29 +169,23 @@ wsl -d Ubuntu-24.04 --exec bash -lc 'echo WM_PROJECT_VERSION=$WM_PROJECT_VERSION
 | `ERROR_NO_SYSTEM_RESOURCES` | 可用内存不足 | 在 `%USERPROFILE%\.wslconfig` 限制 `memory` 并执行 `wsl --shutdown` |
 | `cfMesh (cartesianMesh) not installed` | 未安装可选依赖 `cfMesh` | 可忽略；默认使用 `blockMesh` + `snappyHexMesh` |
 
-### 3. Grasshopper 开发安装与 `.ghuser` 构建
+### 3. Grasshopper 插件安装
+
+在已安装 Rhino 8 与 Ladybug Tools 的环境中，于仓库根目录执行：
 
 ```powershell
-# 预览将要创建的链接
+# 预览将要创建的链接与安装目标
 .\.venv\Scripts\butterfly-grasshopper-install.exe
 
-# 确认预览输出 can_apply 为 true 后写入 NTFS Junction 与 .pth
+# 确认 can_apply 为 true 后安装 Python 链接与全部 70 个 .ghuser 组件
 .\.venv\Scripts\butterfly-grasshopper-install.exe --apply
-
-# 检查组件目录元数据，加 -o 可导出 JSON
-.\.venv\Scripts\butterfly-grasshopper-catalog.exe
 ```
 
-开发安装需完整的 8 包源码目录。若 `conflicts` 非空，安装器在写入前退出，详见[安装说明](packages/butterfly-grasshopper/README.md#安装与构建-ghuser)。安装用户对象前，确认 Rhino IronPython 搜索路径包含 `%USERPROFILE%\ladybug_tools\python\Lib\site-packages`。当前版本使用 Grasshopper 默认图标。
+执行完成后启动或重启 Rhino 8 与 Grasshopper，顶部功能区将出现 `Butterfly` 标签页与 10 个面板。该命令同时完成三项工作：为 `butterfly` 与 `butterfly_grasshopper` 创建 NTFS Junction 并写入 `butterfly_next_dev.pth`、将随包分发的 70 个 `.ghuser` 复制至 `%APPDATA%\Grasshopper\UserObjects\butterfly_next\butterfly\` 并记录 `butterfly_next_objects.json` 清单，以及在必要时将目标库路径追加至 Rhino 8 IronPython 搜索路径。
 
-在 Rhino 8 的 ScriptEditor 或 GhPython 环境中构建并注册 70 个 `.ghuser`：
+安装器在 Windows 上默认写入 `%APPDATA%\McNeel\Rhinoceros\8.0\scripts`；若检测到用户目录存在完整的 `%USERPROFILE%\ladybug_tools\python\python.exe`，则写入 `%USERPROFILE%\ladybug_tools\python\Lib\site-packages` 并自动检查 Rhino 8 IronPython 搜索路径。遇到文件或目录冲突时，安装器在写入前退出，详见[安装说明](packages/butterfly-grasshopper/README.md#安装与构建-ghuser)。当前版本使用 Grasshopper 默认图标。
 
-```python
-from butterfly_grasshopper.ghuser_builder import build_all_user_objects
-build_all_user_objects(register_proxies=True, clean_legacy=True)
-```
-
-构建清单保存于 `butterfly_next_objects.json`。`clean_legacy=True` 仅删除清单内已退役且未修改的文件；同名自建文件或手工修改文件将被保留。若 Grasshopper 无法定位 `.venv`，可设置环境变量 `BUTTERFLY_PYTHON_EXE` 指向 `.venv\Scripts\python.exe`。
+普通用户只需完成上述命令即可使用全部组件。修改组件源码后如需从源码重新编译 `.ghuser` 并热刷新代理，先在 Rhino 8 中打开 Grasshopper，再执行安装器输出的 `rhino_export_script`，或在 Rhino 8 Python 环境中运行 `build_all_user_objects(register_proxies=True, clean_legacy=True, sync_package_dir=True)`。若 Grasshopper 无法定位 `.venv`，可设置环境变量 `BUTTERFLY_PYTHON_EXE` 指向 `.venv\Scripts\python.exe`。
 
 ## 快速开始
 
@@ -284,6 +278,8 @@ print(model.to_bfjson('./runs/urban_wind_demo'))
 .\.venv\Scripts\python.exe -m butterfly carbonfly run ./runs/classroom_cf --mesh --stage --ui cli
 .\.venv\Scripts\python.exe -m butterfly carbonfly postprocess ./runs/classroom_cf --points-json '[[2.5,1.0,1.2],[2.5,2.5,1.2]]' --standard EN --comfort -f ./runs/classroom_results.json
 ```
+
+Carbonfly 依据模型设置选择数值方案。动态呼吸可显式选用 `transient-robust`，使用前需[构建可选库](packages/butterfly-solvers/README.md)。方案选择和收敛判读见 [Wiki 建模与核验方法](wiki/Guide-Methodology.md)与[动态呼吸案例](wiki/Case-Carbonfly-05-Dynamic-Respiration.md)。
 
 ### UMCF 水面通道
 

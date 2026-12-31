@@ -1,8 +1,8 @@
 # 稳态方柱绕流
 
-二维槽道内的方柱绕流是钝体绕流中与圆形截面相对应的经典参照构型。与曲率连续的圆柱不同，方柱具有平坦迎风面和四个 90 度锐利角点，来流绕经前缘尖角时发生剧烈偏转并锚定分离位置。
+把圆柱换成边长等于圆柱直径的方柱，迎风投影面积与最小通流面积都保持不变，绕流阻力却有明显变化。圆柱两侧的间隙只在通过圆心的断面最小，方柱两侧的窄通道则从前缘一直延伸到后缘。气流绕过锐角时的加速和柱后回流，都受这段几何差异影响。
 
-当雷诺数为 20 时，方柱背风侧形成稳定附着的对称双涡，处于稳态层流区。
+本例在雷诺数 `20` 下比较两种构型。先在画布上确认来流、偏心距和力系数的归一化参数一致，再沿相同的下游方向读取回流长度。
 
 本文以 [`examples/grasshopper/benchmarks/03_square_post.gh`](../examples/grasshopper/benchmarks/03_square_post.gh) 为对象，沿用 [稳态圆柱绕流](Case-Benchmark-01-Cylinder-Steady.md) 的槽道尺寸、入口、O-Grid 拓扑与 14,000 单元规模，记录几何替换后的计算与物理对比。
 
@@ -37,9 +37,9 @@ $$Re = \frac{\bar{U}D}{\nu} = \frac{0.2 \times 0.1}{0.001} = 20$$
 
 $$C_D = \frac{2F_D}{\rho \bar{U}^2 A_{\text{ref}}}, \qquad C_L = \frac{2F_L}{\rho \bar{U}^2 A_{\text{ref}}}$$
 
-## 2. 方柱 O-Grid 几何与边边界搭建
+## 2. 方柱周围的分块与边界
 
-在米制单位 Rhino 8 文档中打开 [`03_square_post.gh`](../examples/grasshopper/benchmarks/03_square_post.gh) 后，全部网格、求解与后处理开关默认关闭。画布由左至右依次构建方柱扇区、绑定边边界并生成挤出网格。
+在米制单位 Rhino 8 文档中打开 [`03_square_post.gh`](../examples/grasshopper/benchmarks/03_square_post.gh) 后，全部网格、求解与后处理开关默认关闭。画布由左至右依次构建方柱扇区、绑定边界并生成挤出网格。
 
 ### 参数化方柱扇区与拓扑
 
@@ -55,13 +55,13 @@ $$C_D = \frac{2F_D}{\rho \bar{U}^2 A_{\text{ref}}}, \qquad C_L = \frac{2F_L}{\rh
 
 ![方柱十五块 O-Grid 四边形与四组边界曲线平面拓扑图](assets/benchmark-03-square-post/geom_edges_top.svg)
 
-### 抛物线入口与边边界绑定
+### 抛物线入口与边界绑定
 
 抛物线入口沿用 [稳态圆柱绕流](Case-Benchmark-01-Cylinder-Steady.md) 的解耦结构，使同一槽道高度下调整来流速度时无需重算多项式系数，且基准速度矢量 `U_in` 可直接复用于 `BF Force Coefficients` 归一化。面板 `0.2` 接入原生 `Unit X` 输出 `(0.2, 0, 0)`，并连入 `BF Inlet` 的 `_velocity` 端口。
 
 随后 `BF Inlet` 的 `bc` 输出、原生 `Unit Y` 轴向矢量 `(0, 1, 0)` 与升幂系数面板 `0`、`14.6341463415`、`-35.6930398572` 依次连入 `BF Velocity Profile` 的 `_inlet`、`_axis` 与 `_factors` 端口，生成 `Parabolic Inlet`。三个数值由 $c_0 = 0$、 $c_1 = 6/H$ 与 $c_2 = -6/H^2$（$H = 0.41\text{ m}$）算得，多项式求值结果 $f(y) = c_0 + c_1 y + c_2 y^2$ 为无量纲速度倍率，而三个升幂系数在米制坐标下的量纲分别为 $1$、 $\text{m}^{-1}$ 与 $\text{m}^{-2}$。`positions_` 与 `origin_` 留空表示以 $y = 0$ 为原点启用解析多项式模式，写出算例时与 `(0.2, 0, 0)` 相乘生成 OpenFOAM `fixedProfile`（`polynomial`）入口边界。
 
-![四组边边界曲线与物理条件绑定 Grasshopper 局部画布](assets/benchmark-03-square-post/gh_snippet_02_edge_boundaries.png)
+![四组边界曲线与物理条件绑定 Grasshopper 局部画布](assets/benchmark-03-square-post/gh_snippet_02_edge_boundaries.png)
 
 四条并行 `BF Edge Boundary` 支路完成曲线与补丁绑定。第一条将 `Wall Edges`、面板 `walls` 与无滑移 `BF Wall` 绑定。第二条将 `Outlet Edges`、面板 `outlet` 与零参考压 `BF Outlet` 绑定。
 
@@ -69,7 +69,7 @@ $$C_D = \frac{2F_D}{\rho \bar{U}^2 A_{\text{ref}}}, \qquad C_L = \frac{2F_L}{\rh
 
 ### 轴测几何与边界核查
 
-经 `BF Visualize by BC` 与 Ladybug Tools `VisualizationSet.to_svg` 导出的三维轴测图如下所示，包含左侧入口、右侧出口、上下槽道壁、方形障碍物开孔以及前后单层 `empty` 盖板。方柱四条边边界曲线在挤出后均完整映射至 `body` 补丁。
+经 `BF Visualize by BC` 与 Ladybug Tools `VisualizationSet.to_svg` 导出的三维轴测图如下所示，包含左侧入口、右侧出口、上下槽道壁、方形障碍物开孔以及前后单层 `empty` 盖板。方柱四条边界曲线在挤出后均完整映射至 `body` 补丁。
 
 ![方柱计算域与边界条件轴测 Ladybug Tools 可视化图](assets/benchmark-03-square-post/geom_bc_iso.svg)
 
@@ -149,15 +149,17 @@ ParaView 无头渲染 `Surface With Edges` 平行投影视图如下，四块梯�
 | 近壁前后驻点压差 | `0.1271 m²/s²` | `0.1103 m²/s²` | `+15.2%` |
 | 进出口流量相对误差 | `0.0234%` | `0.0190%` | 均低于 `0.03%` |
 
-方柱稳态阻力系数高出圆柱 31.7%。平坦迎风面 $y \in [0.15, 0.25]\text{ m}$ 在更宽展向上承受高静压冲击，上下 90 度前缘尖角迫使流体剧烈偏转并加速通过 $0.10\text{ m}$ 矩形间隙，同时增大压差阻力与侧壁剪切摩擦阻力。
+方柱的阻力系数比圆柱高 `31.7%`，近壁前后压差却只增加了 `15.2%`。压差由前后两个采样点给出，阻力则取决于整个表面上的压力和黏性应力积分。即使两种构型迎风投影相同，两点压差也不能按比例换算成总阻力。
 
-相同 `0.005 m` 向下偏心下，方柱升力系数 `0.099561` 为圆柱 `0.010846` 的 9.18 倍。方柱在 $x \in [0.15, 0.25]\text{ m}$ 整段维持上宽 $0.16\text{ m}$、下窄 $0.15\text{ m}$ 的非对称收缩流道，放大了上下侧面的压力差。
+两根柱子都向下偏移 `0.005 m`。方柱在 $x=0.15$ 至 $0.25\ \mathrm m$ 整段保持上方 `0.16 m`、下方 `0.15 m` 的间隙。升力系数从 `0.010846` 增至 `0.099561`，约为原来的 `9.18` 倍。由于圆柱的升力本来就接近零，读倍数时还应保留两者的绝对差 `0.088715`。
 
 方柱回流区长度 $L_a = 0.106\text{ m}$ 约合 $1.06 D$，较圆柱 `0.080 m` 拉长 32.5%。在 $Re = 20$ 下，紧贴上下侧面的流向速度维持正向，但前缘尖角增强剪切层涡量并在后缘直角固定分离，延缓尾迹闭合。
 
+若要进一步区分形状和偏心的作用，可保持入口与网格分段不变，将方柱中心移到 $y=0.205\ \mathrm m$，同时更新障碍物边线和周围分块。对称稳态解的升力应接近零。若仍有明显偏置，先检查上下两侧的网格分布和入口剖面的对称位置。
+
 第 553 步入口单宽流量为 `0.081976 m²/s`，出口为 `0.081995 m²/s`，守恒相对误差为 `0.0234%`。入口采样速度相对抛物线公式的最大偏差为 `4.26e-04 m/s`。
 
-## 5. 解耦后置采样与视口预览
+## 5. 采样平面与方柱内部的空值
 
 ![解耦后置探针采样与 Ladybug Tools 预览 Grasshopper 局部画布](assets/benchmark-03-square-post/gh_snippet_05_postprocess_vis.png)
 
@@ -172,7 +174,7 @@ ParaView 无头渲染 `Surface With Edges` 平行投影视图如下，四块梯�
 
 值列表 `Field` 提供 `U`、`p` 与 `omegaZ` 选项，面板 `1` 接入 `color_mode_`。`color_mode_` 支持 `0`（单元常色）、`1`（连续平滑）、`2`（格心点着色）与 `3`（邻域平滑）四种着色模式，本案选 `1` 以平滑呈现剪切层与尾迹梯度同时避免额外邻域平滑削弱尖角极值。`LB Color Range` 索引 `0`（Ladybug Tools 内置默认彩虹色带）经 `LB Legend Parameters` 连入 `legend_par_`，最终由 `LB Preview VisualizationSet` 呈现于视口。
 
-## 6. 流场切片解读
+## 6. 尖角压力与柱后回流
 
 以下三张切片图采用 `LB Color Range` 索引 `0`、默认连续图例与 `color_mode_ = 1`，经 Ladybug Tools `VisualizationSet.to_svg` 无头导出。方柱内部 100 个无效探针单元在切片中自动留白。
 

@@ -1,24 +1,41 @@
 # Butterfly-Next 用户手册
 
-本手册随 `butterfly-next` 主仓库维护于 [`wiki/`](./) 目录。文档以 Grasshopper 为主要使用语境，涵盖流体建模、边界设定、网格控密、求解控制与结果可视化流程。
+本手册从可编辑的 Grasshopper 案例出发，介绍如何用 Butterfly-Next 计算和分析气流。每篇从一个具体问题开始，先说明可以从输入条件预期什么，再沿画布设置边界、生成网格和求解，最后用数值与图件检查预期是否成立。
 
-## 手册结构与导航
+## 第一次运行案例
 
-手册由方法说明与专题案例两部分构成。
+先按[环境与插件安装说明](../README.md)完成配置，在 Rhino 8 中新建以米为单位的文档。打开[平行板层流通道](Case-Benchmark-04-Plane-Poiseuille.md)及文中的 Grasshopper 文件，先保持求解开关关闭。沿画布找到给定平均流速的滑块、生成抛物线的入口组件和下游采样截面。
 
-[建模与核验方法](Guide-Methodology.md) 说明了案例文章的组织结构、Grasshopper 局部画布拆解方式，以及几何、网格与流场图件的生成管线。[案例总览](Case-Index.md) 按六个专题目录索引仓库中的全部 Grasshopper 案例。
+把平均流速 `0.20 m/s` 乘以 `1.5`，得到充分发展层流的中线速度 `0.30 m/s`。求解后先看中线附近的数值，再检查整个剖面和沿程压降。[建模与核验方法](Guide-Methodology.md)用这个例子说明，为什么同一次求解在单元中心和探针位置会给出略有差别的结果。
 
-通道与绕流基准系列从 [稳态圆柱绕流](Case-Benchmark-01-Cylinder-Steady.md) 起步，覆盖层流槽道、钝体稳态绕流与周期脱涡。经典 CFD 流场系列包括 [二维后向台阶流动](Case-Classic-01-Backward-Step.md)、[封闭热方腔自然对流](Case-Classic-04-Heated-Cavity.md) 与 [高层街区行人风 AIJ Case D](Case-Classic-05-Tower-District.md) 等典型流动。
+## 按问题选择案例
 
-综合工作流系列展示流体计算与 Ladybug Tools 生态的衔接，包括 [室外风洞与 Lawson 行人风舒适度](Case-Workflow-01-Outdoor-Wind-Tunnel-Lawson.md)、[室内 Carbonfly 与 Honeybee Energy 耦合](Case-Workflow-02-Indoor-Carbonfly-HB-Energy.md)、[室外 UMCF 与 Honeybee Radiance 耦合](Case-Workflow-03-Outdoor-UMCF-HB-Radiance.md) 与 [多风向风玫瑰行人风舒适度](Case-Workflow-04-Wind-Rose-Pedestrian-Comfort.md)。
+[案例总览](Case-Index.md)按专题列出文章、画布下载链接和求解器。阅读时可先选一个熟悉的流动，再看改变其中一项条件会怎样影响结果。
 
-室内多组分与热舒适系列围绕 Carbonfly 模块展开，从 [机械通风混合室瞬态求解](Case-Carbonfly-01a-Mech-Vent-Transient.md) 到 [双人体 Gagge 双节点热舒适](Case-Carbonfly-04-Gagge-Two-Node-Comfort.md) 覆盖机械通风、自然通风、人体呼气与设备回流。
+### 回流与周期脱涡
 
-室外微气候与多区域热湿耦合系列涵盖 [街谷草地微气候](Case-UMCF-01-StreetCanyon-Grass.md)、[蓝绿庭院空间 UTCI](Case-UMCF-03-UrbanCourtyard-BlueGreen-UTCI.md)、[街谷纯空气域 CFD](Case-UMCF-Tutorial-01-StreetCanyon-CFD.md) 与 [建筑群局部 HAM 与树群](Case-UMCF-Tutorial-06-WindAroundBuildings-CFDHAM-Veg.md) 等算例。
+[稳态圆柱绕流](Case-Benchmark-01-Cylinder-Steady.md)从尾流中速度换向的位置量出回流长度。[后向台阶](Case-Classic-01-Backward-Step.md)用相似的方法估算气流重新贴近底面的位置。提高圆柱来流速度后，[非稳态脱涡](Case-Benchmark-02-Cylinder-Shedding.md)改用升力时程测量周期。
+
+### 房间通风与人员感受
+
+从[无排放房间的稀释过程](Case-Carbonfly-01a-Mech-Vent-Transient.md)估算换气时间，再用[持续呼气的人体](Case-Carbonfly-02a-Mech-Vent-Human-Transient.md)和[动态呼吸](Case-Carbonfly-05-Dynamic-Respiration.md)区分口部流量、局部浓度与全室平均值。已有计算结果时，可以直接学习[多点时序](Case-Carbonfly-07-Postprocessing-Points.md)、[垂直切片](Case-Carbonfly-08-Postprocessing-Heatmap.md)与[清醒和睡眠热舒适](Case-Carbonfly-04-Gagge-Two-Node-Comfort.md)。
+
+### 建筑表面与外部环境
+
+[热方腔](Case-Classic-04-Heated-Cavity.md)用两面温度不同的墙驱动空气环流。实际建筑的热边界可由其他模拟提供。[室内联算](Case-Workflow-02-Indoor-Carbonfly-HB-Energy.md)从 EnergyPlus 读取壁温，[室外联算](Case-Workflow-03-Outdoor-UMCF-HB-Radiance.md)从 Radiance 读取短波辐照度。
+
+### 街区风速与行人舒适度
+
+[高层街区](Case-Classic-05-Tower-District.md)展示塔楼转角处的下洗与加速。[单风向风洞](Case-Workflow-01-Outdoor-Wind-Tunnel-Lawson.md)把局部风速换算为年度超限时数，[多风向风玫瑰](Case-Workflow-04-Wind-Rose-Pedestrian-Comfort.md)进一步考虑逐小时的来向。
+
+### 地表与植被的热湿作用
+
+[街谷草地](Case-UMCF-01-StreetCanyon-Grass.md)从水汽释放率估算蒸散冷却功率，[蓝绿庭院](Case-UMCF-03-UrbanCourtyard-BlueGreen-UTCI.md)综合行人高度的温度、湿度与风速分析 UTCI。若要追踪地表温度的来源，可从[纯空气域街谷](Case-UMCF-Tutorial-01-StreetCanyon-CFD.md)开始，逐步加入[多孔墙体和地面](Case-UMCF-Tutorial-02-StreetCanyon-CFDHAM.md)、[草地](Case-UMCF-Tutorial-03-StreetCanyon-CFDHAM-Grass.md)与[树冠](Case-UMCF-Tutorial-04-StreetCanyon-CFDHAM-Veg.md)，最后应用到[建筑群与树群](Case-UMCF-Tutorial-06-WindAroundBuildings-CFDHAM-Veg.md)。
 
 ## 仓库相关入口
 
 - 环境安装与插件配置见 [根目录说明](../README.md)
 - Grasshopper 案例文件索引见 [案例目录说明](../examples/grasshopper/README.md)
 - 组件清单与 `.ghuser` 构建流程见 [butterfly-grasshopper 说明](../packages/butterfly-grasshopper/README.md)
-- 本地微气候与热湿耦合求解器编译见 [butterfly-solvers 说明](../packages/butterfly-solvers/README.md)
+- 微气候、热湿耦合求解器与 Carbonfly 可选库的构建见 [butterfly-solvers 说明](../packages/butterfly-solvers/README.md)
+- 手册源文件维护在主仓库的 [`wiki/`](./) 目录

@@ -1,8 +1,8 @@
 # 高层街区行人风环境
 
-在低层与多层街区中植入一座高出周边天际线的单体高层塔楼，是城市风环境研究中的典型气动干扰场景。高空来流撞击塔楼迎风立面后产生下洗，气流沿立面俯冲至地面并向两侧绕流。绕流与周边多层建筑间的狭管通道叠加，在迎风转角与狭缝入口处形成高于来流基准的行人高度局部强风。塔楼与下游街区背风侧则出现低速回流尾迹。该构型对应日本建筑学会 AIJ 城市风环境指南中的典型高层插建问题。
+高层塔楼挡住上空来流，风沿迎风立面下洗，到地面后绕向两侧。塔楼背后形成低风速尾迹，迎风角与相邻建筑之间却可能出现局部强风。两种现象可以同时出现在一张行人高度的切片上，整片街区的平均风速很难说明转角处的情况。
 
-本文围绕 Grasshopper 案例 [`examples/grasshopper/classics/05_tower_district.gh`](../examples/grasshopper/classics/05_tower_district.gh) 展开。全文说明大气边界层控制方程、参数化街区建模、自动风洞生成、三阶段贴体网格、稳态求解以及行人高度解耦切片分析。
+Grasshopper 案例 [`05_tower_district.gh`](../examples/grasshopper/classics/05_tower_district.gh) 采用日本建筑学会 AIJ Case D 所代表的高层插建场景。先从大气边界层剖面求出行人高度的参考速度，再比较塔楼南北两条通道的入口峰值、通道均值和背风区范围。
 
 年度多风向与舒适度分级相关流程见 [室外风洞与 Lawson 行人风舒适度](Case-Workflow-01-Outdoor-Wind-Tunnel-Lawson.md)、[多风向风玫瑰行人风舒适度](Case-Workflow-04-Wind-Rose-Pedestrian-Comfort.md) 与 [建筑群 SnappyHexMesh 与 HAM](Case-UMCF-Tutorial-05-WindAroundBuildings-CFDHAM.md)。
 
@@ -159,7 +159,9 @@ $$U(z) = \frac{u^\ast}{\kappa}\ln\left(\frac{z - z_{\text{ground}} + z_0}{z_0}\r
 
 第 400 步三个速度分量、压力与湍动能的初始残差降至 $10^{-5}$ 至 $10^{-7}$ 量级。局部连续性误差收敛至 `4.93e-10`，全局连续性误差收敛至 `4.08e-11`。通量积分核查显示入口 `inlet_xmin` 体积流量为 `1,153,370.859 m³/s`，出口 `outlet_xmax` 为 `1,153,370.723 m³/s`，质量流量守恒相对误差为 `0.000012%`。
 
-## 5. 解耦行人高度采样与 Ladybug Tools 可视化
+同一步的耗散率初始残差仍为 `8.01e-03`。整体进出流量已接近平衡，尾流和狭窄通道内的速度还需要单独检查。延长计算时，可固定下文两个转角测点，再比较两条通道的区域均值，区分孤立峰值的移动和整条通道风速的变化。
+
+## 5. 行人高度的风速采样与显示
 
 ![行人高度规则采样与 Ladybug Tools 视口可视化 Grasshopper 局部画布](assets/classic-05-tower-district/gh_snippet_05_pedestrian_vis.png)
 
@@ -177,7 +179,7 @@ $$U(z) = \frac{u^\ast}{\kappa}\ln\left(\frac{z - z_{\text{ground}} + z_0}{z_0}\r
 
 面板 `0` 接入 `LB Color Range` 的 `_index_` 选用 Ladybug Tools 默认原生彩虹色带，经 `LB Legend Parameters` 连入 `legend_par_` 端口。`vis_set` 送入 `LB Preview VisualizationSet` 在 Rhino 视口渲染并自动剔除 663 个建筑内部置空点。
 
-## 6. 行人高度流场切片解读与计算边界
+## 6. 迎风角峰值与通道平均风速
 
 以下两张切片图采用与画布一致的 `LB Color Range` 索引 `0`、默认连续图例与 `color_mode_ = 1` 连续着色设置，经 Ladybug Tools 无头管线俯视导出。
 
@@ -190,6 +192,8 @@ $$U(z) = \frac{u^\ast}{\kappa}\ln\left(\frac{z - z_{\text{ground}} + z_0}{z_0}\r
 西向来流撞击 $48\text{ m}$ 主塔迎风立面后沿立面下洗，在主塔底部前缘向南北两侧绕流并挤入狭管通道。全场最高风速出现在主塔西南迎风角与 `Block SW` 之间的 $5\text{ m}$ 狭管入口 `(-6.95, -7.15) m`。峰值风速达到 `4.81 m/s`，相对理论参考来流 $U _ {\text{ref}}(1.5\text{ m}) = 3.00\text{ m/s}$ 的放大系数为 $K _ {\max} = 1.60$。主塔西北角与 `Block NW` 间的 $7\text{ m}$ 通道入口 `(-8.25, 5.85) m` 出现 `4.62 m/s` 的角部射流， $K = 1.54$。
 
 南侧 $5\text{ m}$ 通道平均风速为 `2.76 m/s`，平均 $K = 0.92$；北侧 $7\text{ m}$ 通道平均风速为 `2.57 m/s`，平均 $K = 0.86$。较窄南通道的平均风速高于较宽北通道，体现通道收敛比增大对狭管加速的强化。前排 `Block NW` 西北角与 `Block SW` 西南角形成对称角部加速条带，并沿下排建筑外侧延续。
+
+以南侧为例，入口峰值 `4.81 m/s` 除以同高度参考速度 `3.00 m/s`，得到 $K_{\max}\approx1.60$。同一通道的平均值只有 $K=0.92$。前者定位了转角加速的位置，后者描述整条通道。比较两种建筑布局时，既要用相同高度的来流作为分母，也要保持通道统计范围和采样间距一致。
 
 有效流体区域整体平均风速为 `1.37 m/s`，平均 $K = 0.46$。 $K < 0.3$ 即 $U < 0.90\text{ m/s}$ 的低风速区占比为 `34.9%`， $U < 1.0\text{ m/s}$ 占比为 `39.1%`， $K < 0.5$ 遮蔽区占比为 `61.0%`。主塔下游 $x > 8\text{ m}$ 尾流区有 `20.0%` 的采样点存在逆流 $u_x < 0$，尾流轴线最大逆流速度为 `-1.18 m/s`。
 

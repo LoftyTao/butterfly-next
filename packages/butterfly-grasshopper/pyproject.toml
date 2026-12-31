@@ -48,4 +48,5 @@ butterfly_grasshopper = [
     "ICONS.md",
     "*/src/*.py",
     "*/icon/*.svg",
+    "*/user_objects/*.ghuser",
 ]

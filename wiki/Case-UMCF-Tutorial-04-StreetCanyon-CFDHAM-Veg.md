@@ -1,12 +1,12 @@
-# 街谷建筑热湿属性融合与三维树冠植被耦合微气候
+# 街谷墙体热湿耦合与树冠的昼夜遮蔽效应
 
-在夏季高密度城市街谷中，行道树冠层与周边建筑围护结构、多孔铺装路面存在昼夜多物理场耦合。白昼强日照时段，架空三维树冠通过叶片气孔蒸腾释放水汽并吸收汽化潜热，并按比尔朗伯定律衰减射向路面与立面的短波辐射，形成遮荫降温区。夜间无日照时段，气孔阻力增大导致蒸腾趋于停滞，但树冠仍通过长波角系数屏蔽冷天空辐射散热，并作为多孔体积阻力源改变街谷旋涡流场。
+同一片树冠下的路面，凌晨比开敞路面暖，正午却比开敞路面凉。前一种差异可以从路面对夜空的长波散热理解，后一种差异则与叶片截留直射短波有关。要把这两种作用分开，需要同时读取路面温度、辐射通量和树冠在空间中的位置。
 
 本文以仓库中的 Grasshopper 案例 [`examples/grasshopper/umcf_tutorials/04_streetCanyon_CFDHAM_veg.gh`](../examples/grasshopper/umcf_tutorials/04_streetCanyon_CFDHAM_veg.gh) 为主线，复刻自 `urbanMicroclimateFoam-tutorials` 中的 `streetCanyon_CFDHAM_veg`。
 
-文章阐述多孔墙体构造与 `BF Room` 的融合方式，以及 `BF UMCF Vegetation` 如何联动 `calcLAI`、`viewFactorsGen` 与 `solarRayTracingGen`。
+在 Grasshopper 中，`BF HAM Set` 把墙体构造附到 `BF Room`，`BF UMCF Vegetation` 给出三维树冠。沿模型向下检查 `calcLAI` 的叶面积分布、`viewFactorsGen` 的辐射视角关系和 `solarRayTracingGen` 的日照路径，再回到街谷中轴观察空气怎样穿过冠层。
 
-全文结合夜间首小时与正午 12 小时求解结果剖析耦合机理。本案例可与[街谷土壤 HAM 与草地](Case-UMCF-Tutorial-03-StreetCanyon-CFDHAM-Grass.md)、[建筑群 SnappyHexMesh 与 HAM](Case-UMCF-Tutorial-05-WindAroundBuildings-CFDHAM.md) 及[街谷树冠阻力与蒸散](Case-UMCF-02-StreetCanyon-Vegetation.md) 对照。
+与[地表草地](Case-UMCF-Tutorial-03-StreetCanyon-CFDHAM-Grass.md)相比，本例的植被占据一组空气单元，冠下仍有通风空间。与[实体包络树冠](Case-UMCF-02-StreetCanyon-Vegetation.md)相比，本例可以读取冠内风速和叶温。建筑群中批量设置墙体的方法见[建筑群与 HAM](Case-UMCF-Tutorial-05-WindAroundBuildings-CFDHAM.md)。
 
 ## 1. 街谷构型与耦合控制方程
 
@@ -60,7 +60,7 @@ $$E_{\text{veg}} = H(R_g)\thinspace\frac{n_{\text{evap}}\thinspace\text{LAD}\thi
 
 $$\frac{\partial w_s}{\partial p_c}\frac{\partial p_c}{\partial t} = \nabla \cdot \left(K_{\text{rel}}\nabla p_c\right), \qquad \left(\rho_s c_{p,s} + c_{p,l} w_s\right)\frac{\partial T_s}{\partial t} = \nabla \cdot \left(\lambda_s \nabla T_s\right) + S_{\text{phase}}$$
 
-## 2. 建筑热湿属性融合与基础模型装配
+## 2. 将墙体热湿构造赋给房间
 
 在米制单位 Rhino 8 文档中打开 [`04_streetCanyon_CFDHAM_veg.gh`](../examples/grasshopper/umcf_tutorials/04_streetCanyon_CFDHAM_veg.gh) 后，全部写盘与运行开关默认关闭。第一阶段将多孔墙体构造与室内温度直接写入 `BF Room` 对象内部，无需手工绘制薄壳墙体几何。
 
@@ -105,17 +105,17 @@ $$\frac{\partial w_s}{\partial p_c}\frac{\partial p_c}{\partial t} = \nabla \cdo
 
 右侧 `BF UMCF Weather` 的滑块将 `Wind (m/s)` 设为 `5.0`、`Wind Dir (deg)` 设为 `270`、`Temp Offset (K)` 设为 `0.0`。未接入外部 `.epw` 文件时，组件加载内置苏黎世夏季 24 小时逐时气象表，包含气温、比湿、直射与散射辐照度及 25 个整点太阳方向矢量。
 
-## 4. 总装求解、网格质量与预处理审计
+## 4. 树冠网格与辐射预处理
 
 第三阶段将基础模型、树冠特征、气象与 `Room HAM Set` 汇总至 `BF UMCF Properties`，交由 `BF Run UMCF` 与 `BF Check Mesh` 执行多区域建网、辐射预处理、耦合求解与质检。
 
-![UMCF-HAM 总装、bfUrbanHAM 求解启动与多区域网格检查 Grasshopper 局部画布](assets/umcf-tutorial-04-streetcanyon-cfdham-veg/gh_snippet_03_umcf_props_and_run.png)
+![UMCF-HAM 设置、bfUrbanHAM 求解启动与多区域网格检查 Grasshopper 局部画布](assets/umcf-tutorial-04-streetcanyon-cfdham-veg/gh_snippet_03_umcf_props_and_run.png)
 
 `BF UMCF Properties` 依次接收 `BF Model`、滑块 `Air Iterations = 120` 接入 `_end_time_`、树冠特征 `features_`、气象 `weather_` 与 `ham_set_`。
 
 下方设 `_solver_ = bfUrbanHAM`、`_hours_ = 1`、`_max_step_ = 30` 与 `Fine Grid = False`。
 
-总装模型接入 `BF Run UMCF._model`，由 `Write Case` 与 `Run UMCF` 开关门控写出与启动。其中 `run_` 需配合 `_write = True` 使用并支持三态控制，传入 `0` 或 `False` 仅写盘不求解，传入 `1` 或 `True` 写盘并启动带实时残差监控窗口的求解进程，传入 `2` 则写盘并在静默后台批处理模式运行。右侧 `BF Check Mesh` 接收 `case_dir`，设 `region_ = air` 独立核查空气网格质量。
+配置好的模型接入 `BF Run UMCF._model`，由 `Write Case` 与 `Run UMCF` 开关门控写出与启动。其中 `run_` 需配合 `_write = True` 使用并支持三态控制，传入 `0` 或 `False` 仅写盘不求解，传入 `1` 或 `True` 写盘并启动带实时残差监控窗口的求解进程，传入 `2` 则写盘并在静默后台批处理模式运行。右侧 `BF Check Mesh` 接收 `case_dir`，设 `region_ = air` 独立核查空气网格质量。
 
 ### 4.1 多区域网格与树冠嵌入特征
 
@@ -171,7 +171,7 @@ $$\frac{\partial w_s}{\partial p_c}\frac{\partial p_c}{\partial t} = \nabla \cdo
 
 净不平衡量 `+0.0802 kg/s`，相对误差 `0.0000773%`，壁面与滑移面通量为机器零。三固体域各自经 `125` 子步由 `6 s` 增至 `30 s` 抵达 `3600 s`，累计误差依次为 `5.62e-09`、`5.70e-07` 与 `1.09e-06`。
 
-## 5. 解耦中心纵剖采样管线
+## 5. 对照街谷中轴的夜间与正午切片
 
 第四阶段将探针切片构建、时序采样与云图预览解耦，可调整切片位置或切换小时索引而无需重算流体与固体场。
 
@@ -187,7 +187,7 @@ $$\frac{\partial w_s}{\partial p_c}\frac{\partial p_c}{\partial t} = \nabla \cdo
 
 `List Item` 经 `Hour Index` 滑块选帧，范围 `0` 至 `23`，送入 `BF Load Probe Result`。配合下拉列表 `Field`、`color_mode_ = 1`（`color_mode_` 共支持 `0` 单元常色、`1` 连续平滑、`2` 格心点与 `3` 邻域平滑四种模式）及 `LB Color Range` 索引 `0` 与 `LB Legend Parameters`，最终在 `LB Preview VisualizationSet` 完成渲染。
 
-## 6. 树冠阻力、昼夜辐射反转与蒸散传质
+## 6. 冠内风速与铺装表面的昼夜温差
 
 以下对比默认夜间首小时 `t = 3600 s` 与正午 `12:00` 时刻的求解结果。将 `Hours (1-24)` 调至 `12` 后求解至 `t = 43200 s`，在 `List Item` 选 `Hour Index = 11` 查看正午帧。
 
@@ -218,9 +218,9 @@ $$\frac{\partial w_s}{\partial p_c}\frac{\partial p_c}{\partial t} = \nabla \cdo
 
 ### 6.1 冠层阻滞与昼夜蒸腾羽流
 
-西风越过 `bldg_west` 屋顶后形成剪切层，全切片最大风速 `6.526 m/s`，剪切层均值 `2.032 m/s`。街谷内受阻力源 $-C_d\thinspace\text{LAD}\thinspace\rho|\mathbf{u}|\mathbf{u}$ 耗散影响，气流穿过树冠后由背风间隙 `0.797 m/s` 降至冠内 `0.545 m/s` 及迎风间隙 `0.400 m/s`。冠下净空均速压低至 `0.353 m/s`，最低 `0.101 m/s`。
+正午西风越过 `bldg_west` 屋顶，全切片最大风速为 `6.526 m/s`，剪切层平均为 `2.032 m/s`。街谷背风间隙、冠内与迎风间隙的平均风速分别为 `0.797`、`0.545` 和 `0.400 m/s`。冠下净空平均风速为 `0.353 m/s`，最低为 `0.101 m/s`。这些是不同区域的空间平均值。要判断气流依次穿过哪些区域，需再看同一剖面的速度矢量。
 
-与夜间 `t = 3600 s` 街谷均速 `1.789 m/s`、冠内 `2.023 m/s` 相比，正午日照引发的浮力与风速重分布使街谷转为低速上升流，平均 $U_z = +0.440\text{ m/s}$。
+夜间首小时的街谷与冠内平均风速分别为 `1.789` 和 `2.023 m/s`，正午街谷平均垂直速度为 $U_z=+0.440\ \mathrm{m/s}$。昼夜气象和地表温度都在变化。若要单独评估冠层阻力，应在同一气象时刻比较有树与无树的工况。
 
 在夜间 `01:00` 时， $I _ {\text{DN}} = I _ {\text{dif}} = 0\text{ W/m}^2$，气孔阻力升至 `1,727.3` 至 `1,749.2 s/m`，超过最小气孔阻力 `150 s/m` 的 `11.5` 倍。 $H(R_g) = 0$ 使蒸腾为零，空气域比湿保持 `0.007448 kg/kg`。
 
@@ -244,12 +244,15 @@ $$\frac{\partial w_s}{\partial p_c}\frac{\partial p_c}{\partial t} = \nabla \cdo
 | 树冠气孔阻力 $r_s$ 范围 | `1,727.3` 至 `1,749.2 s/m` | `183.95` 至 `426.01 s/m` |
 | 路面树荫投影区短波吸收 $q_s$ 均值 | `0.0 W/m²` | `195.4 W/m²`（最低 `168.4 W/m²`） |
 | 路面日照中轴线短波吸收 $q_s$ 均值 | `0.0 W/m²` | `595.5 W/m²`（全补丁峰值 `610.8 W/m²`） |
-| 路面冠下净长波通量 $q_r$ 均值 | `-31.85 W/m²` | `-129.08 W/m²`（全补丁均值） |
-| 路面开敞区净长波通量 $q_r$ 均值 | `-51.61 W/m²` | `-175.11 W/m²`（全补丁最负值） |
+| 路面冠下净长波通量均值 | `-31.85 W/m²` | — |
+| 路面开敞区净长波通量均值 | `-51.61 W/m²` | — |
+| 路面全补丁长波均值与最小值 | — | `-129.08` 与 `-175.11 W/m²` |
 | `street` 树荫核表面温度 $T_s$ 均值 | `14.91 °C`（最高 `15.26 °C`） | `39.05 °C`（最低 `27.00 °C`） |
 | `street` 开敞中轴表面温度 $T_s$ 均值 | `12.64 °C`（最低 `10.83 °C`） | `60.58 °C`（两翼低风带均值 `82.96 °C`） |
 | `leeward` 砖墙外表面 $T_s$ 均值（含湿量） | `13.33 °C`（`7.836 kg/m³`） | `33.43 °C`（`7.974 kg/m³`） |
 | `windward` 砖墙外表面 $T_s$ 均值（含湿量） | `12.55 °C`（`7.836 kg/m³`） | `33.00 °C`（`7.848 kg/m³`） |
+
+表中空栏表示该区域的对应统计量未列出。比较树冠下与开敞路面的差异时，使用同一时刻、同一类区域的均值。正午全路面的长波最小值不能代替开敞区均值。
 
 夜间 `01:00` 时，路面与砖墙由 `26.85 °C` 向 `12.62 °C` 冷空气与夜空散热。在树冠下方 $y \in [120, 130]\text{ m}$，包络面 `air_to_vegetation` 遮挡天空视角，净长波热损失由开敞区 `-51.61 W/m²` 降至 `-31.85 W/m²`，降幅 `38.3%`。
 
@@ -257,10 +260,12 @@ $$\frac{\partial w_s}{\partial p_c}\frac{\partial p_c}{\partial t} = \nabla \cdo
 
 正午 `12:00` 时，太阳位于正南偏东高空，苏黎世 `sunPosVector = (0.109, -0.401, 0.910)`，树荫向北偏投至 $x \in [64, 66]\text{ m}$、 $y \in [120, 134]\text{ m}$。经 `calcLAI` 衰减后，树荫核心短波吸收由开敞中轴 `595.5 W/m²` 降至 `195.4 W/m²`，降幅 `67.2%`，局部最低 `168.4 W/m²`，全补丁最低 `104.8 W/m²`。
 
-铺装表面均温在树荫核心压低至 `39.05 °C`，最低 `27.00 °C`，比开敞中轴 `60.58 °C` 低 `-21.53 °C`，比两侧低风日照带均温 `82.96 °C` 低逾 `43.9 °C`。湿迁移方面，`street` 含 `1.90 m` 土壤层，体平均含湿量保持 `21.309 kg/m³`，两面砖墙保持 `7.85` 至 `7.97 kg/m³`。
+以树荫核心均温减去开敞中轴均温，夜间为 `14.91 − 12.64 = +2.27 K`，正午为 `39.05 − 60.58 = −21.53 K`。夜间冠下长波散热较少，正午树荫核心吸收的短波比开敞中轴少 `400.1 W/m²`，温差符号随之改变。两项温差都针对铺装表面。行人高度气温应从空气域另取同一时刻的剖面。
+
+在材料内部，`street` 区的 `1.90 m` 土壤层体积平均含湿量保持在 `21.309 kg/m³`，两面砖墙为 `7.85` 至 `7.97 kg/m³`。
 
 > [!NOTE]
-> 默认粗网格在树冠范围内分配 `2 × 2 × 4` 共 `16` 个单元。在 `Air Iterations = 120` 步下，正午街谷低风速滞止拐角的局部对流换热系数偏低，未遮荫拐角砖面会出现偏高的瞬时峰值表温 `82.96 °C`。
+> 默认树冠仅占 `2 × 2 × 4` 个空气单元。第 `120` 次空气迭代时，正午未遮阴的低风速路段出现约 `82.96 °C` 的高表温。核对这一读数时，可先加密冠层和近地单元，再增加空气迭代次数，对照同一区域的换热系数和表温。
 
 ## 参考文献
 

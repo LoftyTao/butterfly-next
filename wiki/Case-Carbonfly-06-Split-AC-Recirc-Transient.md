@@ -1,8 +1,8 @@
 # 分体式空调回流映射与动态呼吸瞬态仿真
 
-在夏季或过渡季采用分体式柜机空调的室内环境中，降温过程与空气品质演化呈现出相反的变化趋势。分体式室内机以较大循环风量从下部回风口抽取室内空气，经表冷降温后由上部送风口以高速冷射流送回室内。
+分体空调开机三分钟后，本例房间的平均气温下降了 `6.25 °C`，CO₂ 浓度却上升了约 `21 ppm`。这两个变化可以同时发生。柜机从下部吸入室内空气，把它冷却后从上部送回。空气每经过一次柜机都会与冷端换热，呼出的 CO₂ 也随之回到房间。
 
-此类独立室内机不引入室外新风。人员代谢呼吸排出的二氧化碳随下回风口进入柜机，再以近乎不变的浓度经上送风口重新分布回室内。本文围绕 [`examples/grasshopper/carbonfly/06_split_ac_recirc_transient.gh`](../examples/grasshopper/carbonfly/06_split_ac_recirc_transient.gh) 展开，记录门底缝隙、分体柜机回流映射与动态呼吸人体在无新风房间中的耦合瞬态仿真。
+在 Grasshopper 案例 [`06_split_ac_recirc_transient.gh`](../examples/grasshopper/carbonfly/06_split_ac_recirc_transient.gh) 中，送风温度固定，送风浓度来自回风。先核对设备两端的温度和组分，再把门底缝、口部和室内空气质量变化放到同一份收支中。开篇数据来自第 4 节的早期计算。
 
 该算例对齐德国亚琛工业大学能源效率与可持续建筑研究所开源项目 [`RWTH-E3D/carbonfly`](https://github.com/RWTH-E3D/carbonfly) 的分体式空调回流与动态呼吸配置，英文机构全称为 RWTH Aachen University, Institute of Energy Efficiency and Sustainable Building (E3D)。
 
@@ -50,11 +50,11 @@ $$\frac{\partial (\rho Y_{\text{CO}_2})}{\partial t} + \nabla \cdot (\rho \mathb
 
 分体空调内循环耦合体现在 `ac_supply` 与 `ac_return` 配对边界上。对于温度，`ac_supply` 相对初始室温施加制冷温降 $-10.0\text{ K}$，维持恒定送风温度 $18.0\ ^\circ\text{C}$，即 $291.15\text{ K}$。
 
-对于 `CO2` 与 `air` 组分场，`ac_supply` 采用 OpenFOAM v13 原生零编译 `outletMappedUniformInlet` 边界。每个时间步将配对回风口 `ac_return` 上的质量通量加权平均组分质量分数均匀映射至送风口，以数值方式保障回流气体组分守恒。
+对 `CO2` 与 `air`，`ac_supply` 采用 `outletMappedUniformInlet` 边界。每个时间步先从 `ac_return` 读取按质量通量加权的组分质量分数，再将这个平均值均匀赋给送风口。由此得到的送风成分随回风变化，组分质量流率还要乘以送风口的实际质量流率。
 
 $$Y_{\text{CO}_2,\text{sup}}(t) = \frac{\sum_{f \in \Gamma_{\text{ret}}} \phi_f \thinspace Y_{\text{CO}_2,f}(t)}{\sum_{f \in \Gamma_{\text{ret}}} \phi_f}$$
 
-人体嘴部 `occupant_1_mouth` 使用 OpenFOAM v13 原生 `flowRateInletVelocity` 与正弦波形函数。振幅取 $\dot{V} _ {\text{peak}} = \pi \dot{V} _ E = 3.770 \times 10^{-4}\text{ m}^3/\text{s}$，前半周期呼气相时间平均流量等于分钟通气量 $\dot{V} _ E$。后半周期吸气相由 `inletOutlet` 自动切换为零梯度抽吸室内空气。
+人体嘴部 `occupant_1_mouth` 使用 OpenFOAM v13 原生 `flowRateInletVelocity` 与正弦波形函数。振幅取 $\dot{V} _ {\text{peak}} = \pi \dot{V} _ E = 3.770 \times 10^{-4}\text{ m}^3/\text{s}$。每个 5 秒周期先呼出 0.60 L，再吸入等体积空气。吸气时温度和组分通过 `inletOutlet` 切换到零梯度。
 
 $$\dot{V}_{\text{mouth}}(t) = \pi \dot{V}_E \sin(2\pi f t) = 3.770 \times 10^{-4} \sin(0.4\pi t)\ \text{m}^3/\text{s}$$
 
@@ -69,7 +69,7 @@ $$\frac{\mathrm{d}C}{\mathrm{d}t} = \frac{\dot{V}_E \left(C_{\text{exh}} - C(t)\
 > [!NOTE]
 > 在可压缩理想气体模型下，全室空气在三分钟内由 $28.0\ ^\circ\text{C}$ 冷却至约 $21.8\ ^\circ\text{C}$，引发约 $2$% 以上的气体密度收缩。零表压门底缝 `door_bottom_gap` 会自动发生微量质量交换以维持静压平衡。
 
-## 2. Grasshopper 建模与边界配置
+## 2. 柜机送回风、门底缝与呼吸人体
 
 打开米制单位 Rhino 8 文档并加载 [`06_split_ac_recirc_transient.gh`](../examples/grasshopper/carbonfly/06_split_ac_recirc_transient.gh)。文件打开时全部写盘、求解与后处理开关默认关闭。画布按水平泳道组织房间围护、贴底门缝、分体柜机、回流映射边界与动态呼吸人体。
 
@@ -175,17 +175,19 @@ $$\frac{\mathrm{d}C}{\mathrm{d}t} = \frac{\dot{V}_E \left(C_{\text{exh}} - C(t)\
 | 人体顶面与底面 | `occupant_1_body_top` 与 `body_bottom` | `144` |
 | 人体正弦呼吸嘴部 | `occupant_1_mouth` | `2` |
 
-## 4. 瞬态求解与守恒核验
+## 4. 回风组分映射与门缝流向
 
 ![模型校验、WSL2 Carbonfly 求解与网格检查 Grasshopper 局部画布](assets/carbonfly-06-split-ac-recirc-transient/gh_snippet_04_validate_and_run_cf.png)
 
 第三阶段画布包含 `BF Validate Model`、`BF Run Carbonfly`、`BF Check Mesh` 与 `BF Load Mesh`。默认仅开启 `Validate` 核验 25 片边界与映射回流参数。
 
-将 `Write Case` 与 `Run Solver` 依次设为 `True` 并保持 `Run Mesh` 与 `Stage ext4` 开启，即可执行四核并行建网与 `0` 至 `180 s` 瞬态求解。右侧 `BF Check Mesh` 与 `BF Load Mesh` 从 `case_dir` 读入网格并核查 24 个有效补丁。
+将 `Write Case` 与 `Run Solver` 依次设为 `True` 并保持 `Run Mesh` 与 `Stage ext4` 开启，即可执行建网与 `0` 至 `180 s` 瞬态求解。右侧 `BF Check Mesh` 与 `BF Load Mesh` 从 `case_dir` 读入网格并核查 24 个有效补丁。
 
-四核并行瞬态求解推进 `4,563` 步抵达终点 $t = 179.960\text{ s}$，纯求解耗时 `3,006 s`，全流程耗时 `3,148.26 s`。
+分体空调的回风浓度重新参与送风。本例有室内呼气源，不能使用无源闭式循环的 `transient-excess`。默认 `transient-v13` 与可选的 [`transient-robust`](Case-Carbonfly-05-Dynamic-Respiration.md) 均将步长限制在 0.001 秒以内，目标最大库朗数为 0.5。强化方案在本例核对了前 10 步。
 
-`BF Carbonfly Properties` 默认在 `system/controlDict` 中写出 `maxCo = 1.0` 与 `maxDeltaT = 0.2 s`。但在本算例 `0.80 m/s` 高速送回风射流叠加 `(2, 3)` 风口及 `(4, 5)` 嘴部加密的条件下，局部最小单元体积仅 `6.468e-06 m³`，初段步长由 `0.00323 s` 起步。若全程严格锁定 `maxCo = 1.0`，极少量风口唇缘细格会将全室步长长期压低至毫秒级，使总步数急剧膨胀。比照 [落地扇等温等浓度回流](Case-Carbonfly-09-Fan-Recirc-Transient.md) 的策略，本次求解保持 `maxDeltaT = 0.2 s` 上限并放宽自适应步长的 `maxCo` 容限，使步长平滑放宽至最高 `0.1177 s`、末步 `0.1127 s`，对应末步局部峰值库朗数 `25.41`、全程局部峰值 `30.09`，而全室平均库朗数仅维持在 `0.1544`。在 OpenFOAM v13 `multicomponentFluid` 的一阶隐式欧拉时间离散与双外迭代、双内修正 PIMPLE 框架下，隐式算法具备无条件稳定性，可容忍极少数细单元的较大局部库朗数而不致发散。就瞬态精度权衡而言，每个 `5.0 s` 呼吸周期仍保持约 `44` 个时间步，宏观降温曲线、回流浓度映射与门底质量守恒均保持高保真，仅在风口剪切层极细格点处引入轻微的一阶时间截断耗散。
+下文的 180 秒时序和图件来自早期算例。四核并行瞬态求解经 `4,563` 步推进至 $t = 179.960\text{ s}$，纯求解耗时 `3,006 s`，全流程耗时 `3,148.26 s`。
+
+早期计算放宽了库朗数限制，最大时间步为 0.1177 秒，局部峰值库朗数达到 30.09。全室平均库朗数较低时，风口与嘴部附近仍可能存在时间离散误差。需要研究回流温度或呼吸脉冲时，应缩短步长，再比较送回风通量与同一相位的浓度。
 
 末步第二轮 PIMPLE 外迭代的各场终残差均保持较低量级，其中 `Ux = 3.07e-07`、`Uy = 3.03e-08`、`Uz = 1.85e-07`、`CO2 = 9.27e-07`、`h = 2.04e-07`、`p_rgh = 9.87e-07`、`G = 8.82e-05`、`k = 4.34e-07`、`epsilon = 4.57e-08`。末步全局连续性误差为 `3.50e-11`，累计连续性误差为 `-2.30e-05`。
 
@@ -202,9 +204,9 @@ $$\frac{\mathrm{d}C}{\mathrm{d}t} = \frac{\dot{V}_E \left(C_{\text{exh}} - C(t)\
 | `175.00` | `21.71` | `-3.71` | `822.69` | `822.71` | `-0.229455` | `+0.226598` | `+0.001155` |
 | `179.96` | `21.67` | `-3.67` | `823.29` | `823.30` | `-0.229455` | `+0.226629` | `+0.001182` |
 
-在全时段内，`outletMappedUniformInlet` 维持了空调内循环的二氧化碳质量分数守恒。自 `29.98 s` 至末帧 `179.96 s`，`ac_supply` 与 `ac_return` 之间的通量加权浓度偏差不超过 `0.017 ppm`，相对误差小于 `0.002%`，偏差来源于浓度爬升过程中的单步显式映射滞后。
+先看同一行的两列 CO₂。`29.98 s` 至 `179.96 s` 的记录中，送回风通量加权浓度相差不超过 `0.017 ppm`，说明 `outletMappedUniformInlet` 把回风的组分变化传给了送风。再看旁边的质量流率。若两端流率不同，即使质量分数 $Y$ 相等，单位时间通过的 CO₂ 质量 $\dot mY$ 仍然不同。
 
-温度方面，`ac_supply` 维持 $18.00\ ^\circ\text{C}$ 恒定送风，回风温度 `T_ret` 随降温由 $28.00\ ^\circ\text{C}$ 回落至末帧 $21.67\ ^\circ\text{C}$。各时刻值分别为 `29.98 s` 处 $25.59\ ^\circ\text{C}$、`60.01 s` 处 $23.79\ ^\circ\text{C}$、`119.96 s` 处 $22.33\ ^\circ\text{C}$。送回风温差相应由 `-10.00 K` 收敛至 `-3.67 K`。
+温度的变化不同。`ac_supply` 始终送出 `18.00 °C` 的空气，回风温度从 `28.00 °C` 逐渐降至 `21.67 °C`，两端温差的绝对值从 `10.00 K` 缩小到 `3.67 K`。这正是固定送风温度与回风组分映射同时生效时应观察到的两种响应。
 
 门底缝 `door_bottom_gap` 在三分钟内完成了流向反转。在等体积流量 $0.192\text{ m}^3/\text{s}$ 条件下，低温高密度送风流入 `-0.229455 kg/s` 始终高于高温低密度回风流出 `+0.223654` 至 `+0.226629 kg/s`。
 
@@ -212,7 +214,7 @@ $$\frac{\mathrm{d}C}{\mathrm{d}t} = \frac{\dot{V}_E \left(C_{\text{exh}} - C(t)\
 
 后期 `120` 至 `180 s` 密度蓄积速率降至 `+0.00162 kg/s`，低于送回风质量差 `+0.00283 kg/s`。门底缝反转为向外泄压，末帧为 `+0.001182 kg/s`，占循环质量流量的 `0.515%`。
 
-对末周期 `[175.00, 179.96] s` 进行全域可压缩质量守恒核算，房间内质量蓄积速率 $V _ {\text{fluid}}\thinspace\Delta\bar{\rho}/\Delta t = +0.001662\text{ kg/s}$。四处开放边界净流入质量流量均值为 `+0.001663 kg/s`，包含嘴部 `+2.23e-05 kg/s` 的瞬时脉动，闭合误差低于 `0.001%`。
+在末段 `175.00 s` 至 `179.96 s` 内，取全部开放边界流入质量流率的代数和，包含口部的周期变化。区间平均净流入约为 `0.001663 kg/s`。由同一时段的体积平均密度变化计算，$V_{\mathrm{fluid}}\Delta\bar\rho/\Delta t$ 约为 `0.001662 kg/s`。按所列精度，两者相差约 $10^{-6}\ \mathrm{kg/s}$。这说明门缝流量应与室内质量变化一起核算。
 
 ### 全室降温与无新风二氧化碳累积对照
 
@@ -229,13 +231,13 @@ $$\frac{\mathrm{d}C}{\mathrm{d}t} = \frac{\dot{V}_E \left(C_{\text{exh}} - C(t)\
 
 在 `14.53 h⁻¹` 内循环送风与 $22.0\ ^\circ\text{C}$ 围护壁面协同冷却下，全室体均气温在三分钟内由 $28.000\ ^\circ\text{C}$ 降至 $21.750\ ^\circ\text{C}$，降幅 `6.250 K`。前 60 秒降温 `3.818 K`，占全过程降幅的 `61.1%`。
 
-二氧化碳方面，全室体均浓度由 `800.00 ppm` 线性攀升至 `179.96 s` 的 `820.65 ppm`，净增 `+20.65 ppm`，平均增速 `0.1147 ppm/s`。与零新风箱式解析值 `820.82 ppm` 偏差为 `-0.17 ppm`，差值来源于前期冷却收缩经门底缝吸入的微量 `800 ppm` 空气稀释。
+`179.96 s` 时全室平均 CO₂ 从 `800.00 ppm` 增至 `820.65 ppm`，平均增速为 `0.1147 ppm/s`。零新风箱式模型给出 `820.82 ppm`，两者仅差 `0.17 ppm`。即使每小时循环的空气体积相当于房间容积的 `14.53` 倍，人员排放仍在累积。
 
-末帧空调回送风浓度已达 `823.30 ppm`，比全室体均值高出 `2.65 ppm`。该差值表明内循环优先在 $z < 2.0\text{ m}$ 的人员活动层富集呼出二氧化碳，上部滞留层混合相对滞后。按当前平均增速外推，密闭运行约 `22` 分钟后全室浓度达到 `EN 16798-1` 一类上限 `950 ppm`，约 `29` 分钟后达到 `1,000 ppm`。
+末帧空调送风浓度为 `823.30 ppm`，比全室体积平均值高 `2.65 ppm`。可以把回风口所在的低位区域与上方滞留区分开取样，检查这种差异是否在多个呼吸周期内持续出现。判断室外空气补入量时，应单独统计门缝向室内流入的部分。
 
-## 5. 解耦切片采样与舒适度评估画布
+## 5. 穿过柜机和人体的切片采样
 
-![时间序列采样、七国 IAQ 分级与 Ladybug Tools 可视化 Grasshopper 局部画布](assets/carbonfly-06-split-ac-recirc-transient/gh_snippet_05_post_iaq_preview.png)
+![时间序列采样、IAQ 分级与 Ladybug Tools 可视化 Grasshopper 局部画布](assets/carbonfly-06-split-ac-recirc-transient/gh_snippet_05_post_iaq_preview.png)
 
 第四与第五阶段采用解耦方式采样切片并评估指标，工作流与 [垂直切片热力图与分级](Case-Carbonfly-08-Postprocessing-Heatmap.md) 及 [多监测点时序与 IAQ 评估](Case-Carbonfly-07-Postprocessing-Points.md) 一致。
 
@@ -253,7 +255,7 @@ Gagge (1986) 双节点模型设定 `_rh_ = 50.0`、`_met_ = 1.4`、`_clo_ = 0.5`
 
 左侧共享 `LB Color Range` 索引 `0` 与 `LB Legend Parameters`。右侧由 `Stream Filter` 经 `Preview Layer` 与 `IAQ / Comfort Metric` 菜单切换图层后连入 `LB Preview VisualizationSet`。
 
-## 6. 末帧流场、二氧化碳分布与热舒适结果
+## 6. 室内降温与 CO₂ 累积
 
 以下四张末帧 $t = 179.96\text{ s}$ 切片图在 $X = 2.80\text{ m}$ 垂直中剖面经 Ladybug Tools 无头导出，使用 `LB Color Range` 索引 `0`、`color_mode_ = 1` 连续平滑着色与右侧独立 3D 色标。左右两处矩形留白分别对应柜机内部 `26` 个置空单元与人体躯干内部 `7` 个置空单元。
 
@@ -283,7 +285,7 @@ Gagge (1986) 双节点模型设定 `_rh_ = 50.0`、`_met_ = 1.4`、`_clo_ = 0.5`
 
 冷射流主轴及人体前胸走廊受 `18.0` 至 `20.0 °C` 与 `0.55` 至 `0.80 m/s` 叠加影响，局部 `SET` 降至 **`15.15 °C`**，对应 `PMV_Gagge = -0.92`。背部暖尾流与上部静风层为 `21.5` 至 `23.67 °C`，`PMV_Gagge` 最高 `+0.15`，空间极差达 `8.52 K`。
 
-### 末帧截面统计与七国标准分级
+### 末帧截面统计与七套标准分级
 
 下表列出末帧 `447` 个有效流体采样点的核心统计量。
 

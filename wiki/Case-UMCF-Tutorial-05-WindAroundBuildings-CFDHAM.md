@@ -1,12 +1,12 @@
 # 建筑群风环境与双层 HAM 耦合模拟
 
-城市微气候研究从双栋矩形街谷扩展至真实三维街区时，几何形态、网格策略与热湿耦合方式均发生变化。真实街区由数十栋高度起伏且存在斜向布局的建筑构成，需采用基于三角表面网格的三维八叉树自动贴体网格 `snappyHexMesh`。同时，在街区尺度上逐面绘制薄壳固体会增加维护负担，因而通过 `extrudeMesh` 从贴体表面沿法向自动挤出双层多孔固体网格，并借助 `mappedWall` 耦合对流、辐射与热湿传输。
+从规则街谷转向建筑群，最先需要处理的是不同尺度的几何。空气网格要绕过高层转角，穿过狭窄通道。墙体和地面却需要沿表面法向分出厘米级的材料层。若能让两套网格在表面上逐面配对，就可以分别控制街区绕流和材料内部的计算尺度。
 
-依托 Butterfly-Next 的统一 UMCF 与 HAM 工作流，Grasshopper 画布可直接载入三维街区原生网格。一枚 `BF HAM Set` 搭配双层 `BF HAM Material` 即可派生建筑双层外墙与地面双层基层，驱动 OpenFOAM Foundation 13 的 `bfUrbanHAM` 完成多区域求解，并在行人高度水平切面评估风环境与热湿分布。
+本例在 Grasshopper 中读取街区表面网格，先用 `snappyHexMesh` 划分空气域，再通过 `BF HAM Set` 与 `BF HAM Material` 指定墙体和地面构造。求解后沿两条方向读结果。水平切片用来定位角部强风和背风回流，沿表面法向的剖面则用来追踪夜间降温进入了哪一层材料。
 
 本文对应仓库中的 Grasshopper 案例 [`examples/grasshopper/umcf_tutorials/05_windAroundBuildings_CFDHAM.gh`](../examples/grasshopper/umcf_tutorials/05_windAroundBuildings_CFDHAM.gh)，复刻自 `urbanMicroclimateFoam-tutorials` 中的 `windAroundBuildings_CFDHAM`。
 
-全文介绍物理构型、原生网格与 `snappyHexMesh` 装配、双层多孔构造集、网格质量与求解收敛、解耦水平切片采样，以及风热湿分布与固体剖面。
+下面使用首小时的结果。此时没有太阳短波输入，地面与建筑表面采用隔湿边界。行人高度的水汽场可作为[下一篇加入树群](Case-UMCF-Tutorial-06-WindAroundBuildings-CFDHAM-Veg.md)时的参照。
 
 本案例承接[街谷 Room 级 HAM 与树冠](Case-UMCF-Tutorial-04-StreetCanyon-CFDHAM-Veg.md) 并延伸至[建筑群局部 HAM 与树群](Case-UMCF-Tutorial-06-WindAroundBuildings-CFDHAM-Veg.md)，风环境几何特征也可与[高层街区行人风 AIJ Case D](Case-Classic-05-Tower-District.md) 对照。
 
@@ -46,7 +46,7 @@ $$-\lambda_s \left.\frac{\partial T_s}{\partial n}\right|_{\Gamma} = h_c\left(T_
 
 `ground` 深 `2.0 m` 的底面 `bottom` 保持地温 `10.0 °C`，合 `283.15 K`。气固界面均采用不透湿边界 `CFDHAMfluidMoistureCoupledImpermeable` 与 `CFDHAMsolidMoistureCoupledImpermeable`。
 
-## 2. 原生网格与 SnappyHexMesh 装配
+## 2. 建筑群表面与 snappyHexMesh 设置
 
 在米制单位 Rhino 8 文档打开 [`05_windAroundBuildings_CFDHAM.gh`](../examples/grasshopper/umcf_tutorials/05_windAroundBuildings_CFDHAM.gh) 后，全部写盘与运行开关默认设为 `False`。
 
@@ -91,11 +91,11 @@ $$-\lambda_s \left.\frac{\partial T_s}{\partial n}\right|_{\Gamma} = h_c\left(T_
 
 下方 `BF UMCF Weather` 设 `Wind (m/s) = 5.0`、`Wind Dir (deg) = 270` 与 `Temp Offset (K) = 0.0`。`epw_file_` 悬空时默认调用苏黎世夏季晴日 `24` 小时气象序列。
 
-## 4. 总装求解、贴体与挤出网格质量
+## 4. 空气贴体网格与固体分层网格
 
 第三阶段由 `BF UMCF Properties` 汇总模型、气象与构造集，交由 `BF Run UMCF` 自动编排多区域建网、辐射预计算与求解，并衔接 `BF Check Mesh` 核查空气域网格。
 
-![BF UMCF Properties 参数总装、BF Run UMCF 求解执行与 BF Check Mesh 核查 Grasshopper 局部画布](assets/umcf-tutorial-05-windaroundbuildings-cfdham/gh_snippet_03_umcf_props_and_run.png)
+![BF UMCF Properties 参数设置、BF Run UMCF 求解执行与 BF Check Mesh 核查 Grasshopper 局部画布](assets/umcf-tutorial-05-windaroundbuildings-cfdham/gh_snippet_03_umcf_props_and_run.png)
 
 `BF UMCF Properties` 接收 `_model`、`weather_` 与 `ham_set_`。`_end_time_` 设为 `60` 范围 `5` 至 `1000`，`_solver_ = bfUrbanHAM`，`_hours_` 默认 `1` 对应 `3600 s`。
 
@@ -148,7 +148,7 @@ $$-\lambda_s \left.\frac{\partial T_s}{\partial n}\right|_{\Gamma} = h_c\left(T_
 
 默认参数下，前处理与第 `1` 小时求解总耗时 `148.28 s`。`surfaceFeatures` 耗时 `0.09 s`，`snappyHexMesh` 耗时 `17.44 s`。辐射预处理将空气边界面聚类为 `297` 个长波粗面，`solarRayTracingGen` 针对 `241` 个受照粗面计算太阳遮挡系数。
 
-`bfUrbanHAM` 核心 CPU 时间 `80.29 s`，墙钟 `86 s`，执行 `60` 次空气 SIMPLE 内迭代与 `94` 个固体自适应子步。固体时间步自 `6.00 s` 增至上限 `100.0 s`，末步截断为 `75.35 s`。空气域初始残差列于下表。
+`bfUrbanHAM` 的 CPU 时间为 `80.29 s`，实际运行约 `86 s`。空气域执行 `60` 次 SIMPLE 迭代。两个固体区合计记录了 `94` 个自适应子步，步长由 `6.00 s` 增至上限 `100.0 s`，末步截短至 `75.35 s`。各区都从本小时起点推进到 `3600 s`，计算模拟时长时不能把不同区域的时间相加。下表列出空气域的初始残差。
 
 | 求解变量 | 第 1 步残差 | 第 15 步残差 | 第 30 步残差 | 第 60 步残差 |
 | :--- | :---: | :---: | :---: | :---: |
@@ -162,13 +162,15 @@ $$-\lambda_s \left.\frac{\partial T_s}{\partial n}\right|_{\Gamma} = h_c\left(T_
 
 第 `60` 步时，流向速度 $U_x$、显焓 $h$ 与耗散率 $\varepsilon$ 初始残差降至 `3.6e-03` 至 `3.7e-03`。横向与垂向速度 $U_y$、 $U_z$ 及压强 $p _ {\text{rgh}}$ 仍位于 `1.8e-02` 至 `6.0e-02` 量级。
 
-固体域采用 `DIC` 预处理共轭梯度法 PCG 迭代 `1` 至 `2` 步收敛，第 `94` 步末 $p_c$ 残差 `1.38e-19`， $T_s$ 残差 `5.59e-16`。
+固体域采用 `DIC` 预处理共轭梯度法 PCG 迭代 `1` 至 `2` 步收敛，最后一个固体子步结束时 $p_c$ 残差 `1.38e-19`， $T_s$ 残差 `5.59e-16`。
 
 质量通量 `phi` 积分显示，`west` 入流 `-515,498.13 kg/s`，`east` 出流 `+416,951.67 kg/s`，`north` 溢出 `+57,878.35 kg/s`，`south` 溢出 `+40,697.15 kg/s`，`top` 为 `0.00 kg/s`。
 
 总出流 `+515,527.17 kg/s`，净余量 `+29.04 kg/s`，相对入流误差 `5.63e-05` 合 `0.0056%`。瞬时局部与全局连续性误差分别为 `2.48e-06` 与 `9.68e-07`。南北两侧承担约 `19.1%` 的绕流质量排泄。
 
-## 5. 解耦行人高度水平切片管线
+只累计东侧出口会留下约五分之一的流量缺口。把北、南两侧的出流都加回来，才得到上面的净余量。检查街区风洞时，可以先按补丁列出有符号通量，再逐一确认哪些外边界实际允许空气流出。
+
+## 5. 行人高度的水平切片
 
 第四阶段构建面向 `z = 1.5 m` 行人高度平面的解耦后处理管线，支持自由调整高程或切换小时步。
 
@@ -182,7 +184,7 @@ $$-\lambda_s \left.\frac{\partial T_s}{\partial n}\right|_{\Gamma} = h_c\left(T_
 
 下方 `LB Color Range` 索引 `0` 与 `LB Legend Parameters` 提供图例，经 `LB Preview VisualizationSet` 预览。
 
-## 6. 行人高度风热湿分布与固体剖面
+## 6. 街区绕流与双层构造的温湿度剖面
 
 ### 6.1 行人高度水平切面分布
 
@@ -216,6 +218,8 @@ $$-\lambda_s \left.\frac{\partial T_s}{\partial n}\right|_{\Gamma} = h_c\left(T_
 
 向东进入街区后，建筑形阻耗散动量。全切片 `62.2%` 空间风速低于 `1.0 m/s`，`29.5%` 位于 `1.0` 至 `2.0 m/s`，`5.9%` 位于 `2.0` 至 `3.0 m/s`，仅 `2.4%` 超过 `3.0 m/s`。核心区逆流占比 `57.2%`，平均 $U_x$ 为 `+0.061 m/s`，东侧尾流区均速降至 `0.798 m/s`。
 
+核心区超过一半的点满足 $U_x<0$，而平均 $U_x$ 仍略大于零。回流占比只统计方向，每个点权重相同。分量均值还保留速度大小，少数较强的正向气流可以抵消较多较弱的回流。要判断行人感受到的风速，还应查看速度幅值。
+
 在 `field_T.svg` 中，南北外侧广场紧邻初始 `26.85 °C` 暖地面，均温达 `22.19 °C`。核心区均温较低为 `20.14 °C`，高层将 `12.62 °C` 冷空气下洗至行人高度，中北部高层通道 $(141.25,\thinspace 88.75)\text{ m}$ 处出现最低温 `13.87 °C`。东侧滞止墙角与窄院落最高仍达 `26.85 °C`。
 
 与[街谷纯空气域 CFD](Case-UMCF-Tutorial-01-StreetCanyon-CFD.md) 的固定湿壁面或[街谷土壤 HAM 与草地](Case-UMCF-Tutorial-03-StreetCanyon-CFDHAM-Grass.md) 的草地蒸散不同，本算例界面隔湿且无水汽源汇。
@@ -247,7 +251,7 @@ $$-\lambda_s \left.\frac{\partial T_s}{\partial n}\right|_{\Gamma} = h_c\left(T_
 
 在 `buildings` 区域，外表面均温 `1` 小时内由 `26.85 °C` 降至 `18.88 °C`，极差 `10.75 K`，高空屋顶与迎风面低至 `14.15 °C`，背风巷道墙面维持 `24.90 °C`。
 
-跨越 `d = 0.10 m` 进入导热系数 $0.034\text{ W/(m}\cdot\text{K)}$ 的保温层后热扩散被阻断。`d = 0.12 m` 处形成 `25.91 °C` 蓄热峰，内表面 `interior` 极差压缩至 `0.29 K`，位于 `22.19` 至 `22.48 °C`。
+进入导热系数为 `0.034 W/(m K)` 的保温层后，热量向内传递得更慢。距外表面 `0.12 m` 处仍有 `25.91 °C`，室内侧表面为 `22.19` 至 `22.48 °C`。与外表面的 `10.75 K` 极差相比，内表面的极差只有 `0.29 K`。这里比较的是首小时同一时刻不同深度的空间分布。若要测量温度峰值穿过构造的时间，还要追踪多个小时的同一材料柱。
 
 在 `ground` 区域，混凝土表层 $\lambda_1 = 1.35\text{ W/(m}\cdot\text{K)}$ 顶面均温降至 `17.22 °C`，极差 `8.46 K`，遮挡街巷维持 `24.01 °C`。夜间冷却波仅下渗约 `0.34 m`，`d = 0.335 m` 已恢复 `26.84 °C`，`0.53` 至 `1.04 m` 保持初始 `26.85 °C`。
 

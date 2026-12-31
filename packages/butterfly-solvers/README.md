@@ -40,9 +40,16 @@ export LD_LIBRARY_PATH="$root/lib:$LD_LIBRARY_PATH"
 
 工程应用前需针对具体工况单独验证收敛、守恒与网格敏感性。
 
+## 可选的 Carbonfly 壁面函数与差值输运库
+
+在仓库根目录执行 `.\.venv\Scripts\python.exe -m butterfly_solvers.carbonfly`，可单独构建 `libbfCarbonflySteady.so`。Windows 默认使用 WSL2 Ubuntu-24.04，可通过 `--distro` 指定其他发行版。构建在临时目录内完成，产物安装到 Linux 用户的 `~/.local/share/butterfly-solvers/carbonfly13/`，不需要先安装 UMCF。该库独立于常规构建和 `--check`。直接在 Linux 运行算例前，将此目录加入 `LD_LIBRARY_PATH`。Butterfly 的 WSL2 执行器会自动加载该路径。
+
+该库提供平滑的湍流耗散率壁面函数和无室内 CO₂ 源算例的差值输运模块。`transient-robust` 仅使用其中的壁面函数，仍由 OF13 的 `multicomponentFluid` 求解。`steady-excess` 和 `transient-excess` 共用 `bfCarbonflySteady` 模块。后者仅允许显式开启 `cfUniformRecirculation` 的无源、无过滤闭式循环，写出器会检查送回风配对。适用条件见 [Carbonfly 使用说明](../butterfly-carbonfly/README.md#cli)与 [Wiki 建模与核验方法](../../wiki/Guide-Methodology.md)。
+
 ## 来源与许可
 
 许可证：[GPL-3.0-or-later](LICENSE)，各源文件保留原版权与许可声明。上游来源为 OpenFOAM Foundation 与 ETH Zurich / Empa 的 Aytac Kubilay 等维护的 OpenFOAM-BuildingPhysics。
 
 - `modules/urbanMicroclimate`：基于 Butterfly OF13 `fluid` 模块整理，2026-12-29 合并太阳得热、蒸散水汽与植被阻力方向修正。
+- `modules/bfCarbonflySteady` 基于 OpenFOAM Foundation 13 的 `epsilonWallFunction` 和 `multicomponentFluid/thermophysicalPredictor.C`，保留原许可。2026-12-31 增加过渡区插值和稳态二元混合物差值输运。
 - `bfUrbanHAM`：基于 [`urbanMicroclimateFoam` commit `5da4b3a`](https://github.com/OpenFOAM-BuildingPhysics/urbanMicroclimateFoam/tree/5da4b3a5efce8e94cf5284a234bd83196ca3556e)。2026-12-29 移植至 OF13，调整了程序名、分布式表面搜索、网格查询、混合层、辐射边界与湍流模型接口。

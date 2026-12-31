@@ -1,12 +1,12 @@
-# 建筑群局部多孔构造覆写与树群植被协同微气候模拟
+# 建筑群的局部地面构造与树群热湿效应
 
-城市街区尺度的室外热风环境同时受建筑群绕流、围护结构与地基蓄热传湿、树群阻滞与蒸腾以及复杂长短波辐射遮蔽支配。实际工程建模中常需借助构造集批量管理建筑立面材料，同时对特定地面进行显式局部覆写，并在院落引入三维树群评估减风增湿与遮荫效应。
+建筑群中大部分围护结构可以共用一套构造，但地面往往有单独的材料和分层要求。本例保留上一例的建筑墙体，只为地面另设构造，再在合院中加入树群。求解前可以先从各区的材料顺序和网格层数判断局部设置是否生效。
 
-Butterfly-Next 允许在同一 Grasshopper 画布中并行汇入 `BF HAM Set` 预设构造集、`BF HAM Region` 局部显式覆写与 `BF UMCF Vegetation` 三维树群。各路输入共同驱动贴体网格、双层挤出固体网格、植被辐射衰减预计算与 `bfUrbanHAM` 四区域耦合求解。
+Grasshopper 画布上的三条支路分别承担不同任务。`BF HAM Set` 提供建筑和地面的默认构造，`BF HAM Region` 指定要单独处理的 `ground`，`BF UMCF Vegetation` 定义树冠体积与叶片属性。树冠与空气网格的位置关系决定哪些单元受到阻力与热湿源项的影响。
 
 本文围绕仓库中的 Grasshopper 案例 [`examples/grasshopper/umcf_tutorials/06_windAroundBuildings_CFDHAM_veg.gh`](../examples/grasshopper/umcf_tutorials/06_windAroundBuildings_CFDHAM_veg.gh) 展开，对应 `urbanMicroclimateFoam-tutorials` 中的 `windAroundBuildings_CFDHAM_veg`。
 
-全文介绍四区域控制方程、原生网格装配、三条并行泳道配置、建网与求解诊断、行人高度采样管线及固体剖面。本案例与[建筑群 SnappyHexMesh 与 HAM](Case-UMCF-Tutorial-05-WindAroundBuildings-CFDHAM.md) 和[街谷 Room 级 HAM 与树冠](Case-UMCF-Tutorial-04-StreetCanyon-CFDHAM-Veg.md) 直接关联。
+解读结果时，将[无树建筑群](Case-UMCF-Tutorial-05-WindAroundBuildings-CFDHAM.md)的首小时作为参考，并在本例中比较行人高度和冠层中部。若要了解树冠如何改变白天短波与夜间长波，可参阅[街谷树冠的昼夜对照](Case-UMCF-Tutorial-04-StreetCanyon-CFDHAM-Veg.md)。
 
 ## 1. 街区构型、局部覆写与树群方程
 
@@ -49,7 +49,7 @@ $$R_{n,l} = Q_{\text{sens},l} + Q_{\text{lat},l} = \frac{2\rho c_p}{r_a}\left(T_
 
 净辐射 $R _ {n,l}$ 结合 `calcLAI` 输出的短波散度与长波通量迭代求解叶温 $T_l$，并以 $\dot{m} _ v = \text{LAD}\cdot Q _ {\text{lat},l} / L_v$ 注入蒸腾水汽。
 
-## 2. 原生网格装配与气象配置
+## 2. 街区表面网格与气象边界
 
 在米制单位 Rhino 8 文档中打开 [`06_windAroundBuildings_CFDHAM_veg.gh`](../examples/grasshopper/umcf_tutorials/06_windAroundBuildings_CFDHAM_veg.gh) 后，全部写盘与运行开关默认设为 `False`。第一阶段接收原生建筑与地形三角网格，配置背景六面体与贴体网格控制，并建立 `BF Model` 与逐时气象对象。
 
@@ -77,7 +77,7 @@ $$R_{n,l} = Q_{\text{sens},l} + Q_{\text{lat},l} = \frac{2\rho c_p}{r_a}\left(T_
 
 合院广场西侧与东侧为 `30.0 m` 板楼，北侧邻接 `38.0 m` 退台塔楼，南侧由 `9.0 m` 裙房开放衔接。中央 `12` 株树冠围成 `3` 列 `5` 行中空矩形林带，冠层高度处于 `3.0` 至 `11.0 m`。蓝色线框标示 `250 m` 乘 `180 m` 行人采样平面，覆盖 $x \in [0, 250]\text{ m}$、 $y \in [0, 180]\text{ m}$。
 
-## 3. 构造集、局部覆写与树群并行泳道
+## 3. 默认墙体、局部地基与树冠设置
 
 第二阶段通过三条独立的水平泳道分别定义默认建筑构造集、显式局部覆写地基与三维树群植被。
 
@@ -96,17 +96,17 @@ $$R_{n,l} = Q_{\text{sens},l} + Q_{\text{lat},l} = \frac{2\rho c_p}{r_a}\left(T_
 
 底部第三泳道将载入 `trees.stl` 的 `Trees Mesh` 接入名为 `District Trees` 的 `BF UMCF Vegetation` 端口 `canopy_geo_`。设 `_name_ = trees`、`_kc_ = 0.5`，滑块 `Tree LAD (m2/m3)` 设 `_lad_ = 1.0`，范围 `0.2` 至 `3.0`。输出 `feature` 同时注册多孔阻力与辐射衰减参数。
 
-## 4. 五路总装、四区域建网与求解诊断
+## 4. 四区域网格与空气、固体迭代记录
 
 第三阶段由 `BF UMCF Properties` 汇集基础模型、气象、默认构造集、局部覆写与树群特征全部五路输入，交由 `BF Run UMCF` 执行全部 `38` 步前处理与耦合求解。
 
-![五路属性总装、求解启动与空气域网格质检 Grasshopper 局部画布](assets/umcf-tutorial-06-windaroundbuildings-cfdham-veg/gh_snippet_03_umcf_props_and_run.png)
+![五路属性设置、求解启动与空气域网格质检 Grasshopper 局部画布](assets/umcf-tutorial-06-windaroundbuildings-cfdham-veg/gh_snippet_03_umcf_props_and_run.png)
 
 左侧 `BF UMCF Properties` 依次接收 `_model`、迭代滑块 `Air Iterations = 30` 接入 `_end_time_`、树群 `features_`、气象 `weather_`、地面覆写 `ham_regions_` 与构造集 `ham_set_`。画布默认将 `Air Iterations` 设为 `30` 系面向四区域大网格教程的快速演示迭代上限，可在数分钟内跑通完整耦合链路；由于第 `30` 步时空气域 $p _ {\text{rgh}}$ 与 $w$ 初始残差仍停留在 `1e-2` 量级，正式工程计算应调大该迭代上限直至残差充分收敛。
 
 下方设 `_solver_ = bfUrbanHAM`、`_hours_ = 1`、`_max_step_ = 100`、`damping_ = 60` 与 `Fine Grid = False`。
 
-右侧 `BF Run UMCF` 接收总装 `model`，由 `Write Case` 与 `Run UMCF` 控制写出与运行。其中 `run_` 需配合 `_write = True` 使用并支持三态控制，传入 `0` 或 `False` 仅写盘不求解，传入 `1` 或 `True` 写盘并启动带实时残差监控窗口的求解进程，传入 `2` 则写盘并在静默后台执行。`case_dir` 接入 `BF Check Mesh`，设 `region_ = air` 核查贴体空气网格。
+右侧 `BF Run UMCF` 接收上游 `model`，由 `Write Case` 与 `Run UMCF` 控制写出与运行。其中 `run_` 需配合 `_write = True` 使用并支持三态控制，传入 `0` 或 `False` 仅写盘不求解，传入 `1` 或 `True` 写盘并启动带实时残差监控窗口的求解进程，传入 `2` 则写盘并在静默后台执行。`case_dir` 接入 `BF Check Mesh`，设 `region_ = air` 核查贴体空气网格。
 
 ### 4.1 四区域非结构网格与树群单元
 
@@ -124,6 +124,8 @@ $$R_{n,l} = Q_{\text{sens},l} + Q_{\text{lat},l} = \frac{2\rho c_p}{r_a}\left(T_
 
 > [!NOTE]
 > 默认粗网格下 `surfaceToCell` 启用了 `includeCut true`，树冠底面 $z = 3.0\text{ m}$ 切穿的底层 `3.75 m` 单元亦被纳入 `trees` 多孔区，使冠下近地空气直接受到拖曳与微弱蒸腾作用。
+
+因此，几何图上 `1.5 m` 的采样点虽低于树冠底面，其所在的空气单元仍可能被计入 `trees`。可以先把 `1.5 m` 与 `7.0 m` 两张切片叠到网格剖面上，确认各自穿过的单元。研究冠下净空时，应优先细化冠底附近的垂向网格。
 
 全部四个区域通过 `checkMesh` 零失败项检验，指标与共轭补丁统计列于下两表。
 
@@ -163,11 +165,13 @@ $$R_{n,l} = Q_{\text{sens},l} + Q_{\text{lat},l} = \frac{2\rho c_p}{r_a}\left(T_
 | $k$ | `1.00e+00` | `2.98e-02` | `2.38e-02` | `6.82e-05` |
 | $\varepsilon$ | `9.28e-01` | `3.12e-02` | `1.10e-02` | `2.22e-05` |
 
+第 `30` 步的 `w` 初始残差为 `8.93e-02`，高于第 `16` 步的 `1.53e-02`。同一步线性求解的最终残差虽降到 `2.52e-04`，仍需检查后续迭代中的变化。下文夜间湿度增量很小，比较树群前后的水汽含量前，应统一空气迭代次数，并核对迎风与背风测点的差值是否稳定。
+
 对 `3600/air/phi` 积分核查，`west` 进气流量 `-515,498.13 kg/s`，`east` 出流 `+391,899.66 kg/s`，`north` 出流 `+63,701.45 kg/s`，`south` 出流 `+59,939.10 kg/s`，总出流 `+515,540.21 kg/s`。`top`、`ground` 与 `buildings` 通量为零。净质量误差 `+42.08 kg/s`，相对进流量为 `8.16e-05`。
 
 两块固体域各自自 `dt = 6.0 s` 递增至 `maxDeltaT = 100.0 s`，经 `47` 个子步抵达 `3600 s`，末步 `75.35 s`，并每隔 `600 s` 刷新一次 `vegetation` 长波换热通量。每子步经 `2` 次 Picard 迭代将 $p_c$ 最终残差降至 `1.38e-19`， $T_s$ 最终残差降至 `5.68e-16`。
 
-## 5. 解耦行人高度采样管线
+## 5. 行人高度与冠层中部的采样
 
 第四阶段采用独立后置采样管线，支持随时调整高度 `Slice Z (m)`、切换场量或更改色标，无需重算主程序。
 
@@ -181,7 +185,7 @@ $$R_{n,l} = Q_{\text{sens},l} + Q_{\text{lat},l} = \frac{2\rho c_p}{r_a}\left(T_
 
 `List Item` 与 `Hour Index` 选第 `0` 帧 `t = 3600 s` 送入 `BF Load Probe Result`。配合 `Field`、`color_mode_ = 1`（`color_mode_` 共支持 `0` 单元常色、`1` 连续平滑、`2` 格心点与 `3` 邻域平滑四种模式）、`LB Color Range` 索引 `0` 与 `LB Legend Parameters`，经 `LB Preview VisualizationSet` 预览。
 
-## 6. 微气候效应与双层固体剖面解析
+## 6. 树群附近的热湿分布与材料剖面
 
 ### 6.1 行人高度与树冠中层空间对比
 
@@ -212,7 +216,7 @@ $$R_{n,l} = Q_{\text{sens},l} + Q_{\text{lat},l} = \frac{2\rho c_p}{r_a}\left(T_
 
 全空气域 `256` 个树冠单元叶温 $T_l$ 均值 `13.97 °C`，合 `287.12 K`，范围 `13.37` 至 `15.79 °C`，与冠层中层气温 `13.98 °C` 接近。夜间短波为零使气孔阻力 $r_s$ 升至均值 `1,718.9 s/m`，范围 `1,662.2` 至 `1,869.0 s/m`，超过最小气孔阻力 `150 s/m` 的 `11` 倍。
 
-在 `field_w.svg` 中，迎风区因建筑与地面隔湿边界守恒于 `0.00744764 kg/kg`。气流穿过树群后，蒸腾水汽随东向与东北向尾流扩散累积，在 `Z = 1.5 m` 形成峰值 `0.00745299 kg/kg`，较来流抬升 `+5.35e-06 kg/kg`；`Z = 7.0 m` 峰值达 `0.00745329 kg/kg`。
+迎风区的水汽含量为 `0.00744764 kg/kg`。行人高度与冠层中部的峰值分别为 `0.00745299` 和 `0.00745329 kg/kg`，换算后仅比迎风区高 `0.00535` 和 `0.00565 g/kg`。读湿度图时应先看色标跨度。现有记录能定位这组小幅差异，尚不足以把它全部归因于夜间蒸腾。
 
 对 `3600/vegetation/qr` 通量统计显示，`ground` 平均净长波通量 `-70.35 W/m²`，最大散热 `-105.26 W/m²`。遮蔽处散热缓和至 `-13.22 W/m²`。
 
@@ -235,10 +239,12 @@ $$R_{n,l} = Q_{\text{sens},l} + Q_{\text{lat},l} = \frac{2\rho c_p}{r_a}\left(T_
 
 `ground` 外表面均温降至 `17.17 °C`，遮蔽处最暖 `23.93 °C`，远场最冷 `15.54 °C`。`0.10 m` 混凝土 `3` 层由浅至深升至 `19.14 → 22.53 → 24.89 °C`。跨过 $z = -0.10\text{ m}$ 进入 `1.90 m` 土壤 `7` 层后，各单元中心维持在 `26.66 °C` 左右，底面 $z = -2.00\text{ m}$ 固定于 `10.00 °C`。
 
+从地面剖面可数出混凝土 `3` 层、土壤 `7` 层。再回到建筑剖面，最外侧仍为 `5` 层砖，内部是保温层。两处一起核对，才能确认局部设置作用在 `ground` 上，同时保留了 `buildings` 的默认构造。
+
 两套固体的材料交界面毛细压力 $p_c$ 保持连续，建筑砖表层降至 `-1.014e+07 Pa`，交界面过渡至 `-1.001e+07 Pa`；地面维持在 `-1.000e+07 Pa` 附近。体积含湿量 $w_s$ 在界面处随材料特征曲线阶跃，`buildings` 由 `7.82` 至 `7.86 kg/m³` 跃至 `38.80 kg/m³`，`ground` 由 `119.66 kg/m³` 跃至 `32.36 kg/m³`。
 
 > [!NOTE]
-> 默认 `Hours (1-24) = 1` 对应夜间无日照首小时。若将模拟推进至正午高辐照时段，气孔阻力降低后蒸腾水汽羽流幅值将显著放大并产生潜热降温。
+> 本页记录只覆盖夜间第一个小时。分析日照条件下的蒸腾时，可把 `Hours` 调到 `12`，用 `times` 确认正午帧，再从同一批树冠单元读取叶温、气孔阻力和水汽含量，和首小时逐项比较。
 
 ## 参考文献
 

@@ -1,8 +1,8 @@
 # 平行板层流 Poiseuille 流动
 
-两块静止平行平板间的稳态不可压缩层流称为平面 Poiseuille 流动，是流体力学中存在封闭解析解的经典问题。在充分发展状态下，对流项消失，流向压力梯度与黏性剪切力精确平衡。
+两块平行板之间的充分发展层流有一个便于核对的特征。流体沿程不断损失压力，速度剖面却保持不变。沿流向的压力梯度恰好平衡壁面黏性剪切，因此可以从同一组输入独立计算速度、压降与涡量。
 
-此时速度呈二次抛物线分布，压力沿流向线性递减，展向涡量呈线性反对称分布。本文围绕 Grasshopper 案例 [`examples/grasshopper/benchmarks/04_plane_poiseuille.gh`](../examples/grasshopper/benchmarks/04_plane_poiseuille.gh) 展开，记录全原生参数化矩形建模、抛物线入口设定、均匀结构化挤出网格、稳态求解与解析解误差对照以及流场切片解读。
+在 Grasshopper 案例 [`04_plane_poiseuille.gh`](../examples/grasshopper/benchmarks/04_plane_poiseuille.gh) 中，入口直接给定抛物线。先用平均速度确定抛物线系数，再沿通道比较中段和出口剖面。最后分别从边界通量和规则探针估计流量，考察取样方式会带来多大差别。
 
 ## 1. 物理问题与解析解推导
 
@@ -47,13 +47,13 @@ $$\omega_z(y) = \frac{\partial u_y}{\partial x} - \frac{\partial u_x}{\partial y
 
 右侧四个并行 `List Item` 分别以索引 `0`、`2`、`1` 与 `3` 提取底边 `Bottom`、顶边 `Top`、出口边 `Outlet` 与入口边 `Inlet`，位置为 $y = 0$、 $y = 0.4\text{ m}$、 $x = 4.0\text{ m}$ 与 $x = 0$。底边与顶边经 `Merge` 节点 `Wall Edges` 合并。
 
-下方 Ladybug Tools 平面拓扑图给出了 `Channel Quad` 与四条拆解边的空间位置，并标注了后续参与网格划分的流向边与展向边。
+下图标出了 `Channel Quad` 的四条边。沿底壁设置流向分段，沿入口设置高度方向的分段，厚度则由后续挤出单独控制。
 
 ![平行板通道平面拓扑与四条边界边标注图](assets/benchmark-04-plane-poiseuille/geom_edges_top.svg)
 
-### 抛物线入口与三组边边界绑定
+### 抛物线入口与三组边界绑定
 
-![抛物线速度入口与三组边边界绑定 Grasshopper 局部画布](assets/benchmark-04-plane-poiseuille/gh_snippet_02_parabola_boundaries.png)
+![抛物线速度入口与三组边界绑定 Grasshopper 局部画布](assets/benchmark-04-plane-poiseuille/gh_snippet_02_parabola_boundaries.png)
 
 三条并行 `BF Edge Boundary` 支路完成物理条件绑定。第一条将 `Wall Edges`、文本面板 `walls` 与默认无滑移 `BF Wall` 的 `bc` 输出绑定。第二条将 `Outlet`、面板 `outlet` 与零参考压 `BF Outlet` 绑定。
 
@@ -78,7 +78,7 @@ $$\omega_z(y) = \frac{\partial u_y}{\partial x} - \frac{\partial u_x}{\partial y
 
 单块矩形直通道无几何拐角或障碍物，采用正交均匀笛卡尔结构网格即可离散求解。
 
-![流向与展向网格划分及挤出建模 Grasshopper 局部画布](assets/benchmark-04-plane-poiseuille/gh_snippet_03_grading_model.png)
+![流向与高度方向的网格划分及挤出建模 Grasshopper 局部画布](assets/benchmark-04-plane-poiseuille/gh_snippet_03_grading_model.png)
 
 上游 `Channel Quad` 经原生 `Mesh Surface` 节点 `Quad Mesh` 转化为单块四边形网格，`U` 与 `V` 均设为 `1`，连入 `BF Extruded Mesh` 的 `_quads` 端口。
 
@@ -87,9 +87,9 @@ $$\omega_z(y) = \frac{\partial u_y}{\partial x} - \frac{\partial u_x}{\partial y
 两条支路的 `ratio_` 均留空，默认等间距拉伸比 `1.0`，经 `Merge` 节点 `Gradings` 连入 `BF Extruded Mesh` 的 `grading_` 端口。
 
 > [!NOTE]
-> 展向选用奇数 `41` 格使第 21 行单元中心恰好位于通道对称中线 $y = 0.20\text{ m}$ 上，无需插值即可直接对比理论峰值流速。
+> 画布上 `Span Cells` 沿入口边计数，对应两板之间的 $Y$ 方向。取奇数 `41` 格时，第 `21` 行单元中心恰好位于 $y=0.20\ \mathrm m$，可直接与理论峰值比较。展向 $Z$ 只挤出一层。
 
-`BF Extruded Mesh` 的 `_boundaries` 接收 `Boundaries`，`_cell_size` 接入回退尺寸 `0.05`，`_depth` 接入单层厚度 `0.01`。`_cell_size` 是 `BF Extruded Mesh` 的必填兜底参数，用于为未被 `BF Edge Grading` 指定的拓扑带按最长边除以该尺寸向上取整自动分段。本算例单块矩形的流向与展向边均已由 `Stream Grade` 与 `Span Grade` 显式覆盖，因此 `0.05` 被完全覆盖而不改变单元数，仅在用户断开某条引导支路时作为回退尺度生效。
+`BF Extruded Mesh` 的 `_boundaries` 接收 `Boundaries`，`_cell_size` 接入回退尺寸 `0.05`，`_depth` 接入单层厚度 `0.01`。`_cell_size` 是 `BF Extruded Mesh` 的必填兜底参数，用于为未被 `BF Edge Grading` 指定的拓扑带按最长边除以该尺寸向上取整自动分段。本算例单块矩形的底边与入口边均已由 `Stream Grade` 与 `Span Grade` 显式覆盖，因此 `0.05` 被完全覆盖而不改变单元数，仅在用户断开某条引导支路时作为回退尺度生效。
 
 组件生成 $110 \times 41 = 4,510$ 个六面体单元并自动设置前后 `empty` 面。最右侧 `BF Model` 接收 `faces` 与 `mesh_settings`，`_study_type_` 设为 `indoor`，`_name_` 设为 `04_plane_poiseuille`。
 
@@ -101,7 +101,7 @@ ParaView 无头渲染 `Surface With Edges` 平行投影视图如下，网格线�
 
 ![入口段局部结构化网格特写 ParaView 无头渲染图](assets/benchmark-04-plane-poiseuille/mesh_zoom.png)
 
-下表给出 `checkMesh` 质量指标与边界面数统计。最大与平均非正交角均为 `0.0°`，最大扭曲度处于舍入零量级。流向尺寸 $\Delta x = 4.0/110 = 0.03636\text{ m}$ 与展向尺寸 $\Delta y = 0.4/41 = 0.009756\text{ m}$ 之比等于表中报告的最大长宽比 `3.7273`。
+下表给出 `checkMesh` 质量指标与边界面数统计。最大与平均非正交角均为 `0.0°`，最大扭曲度处于舍入零量级。流向尺寸 $\Delta x = 4.0/110 = 0.03636\text{ m}$ 与高度方向尺寸 $\Delta y = 0.4/41 = 0.009756\text{ m}$ 之比等于表中报告的最大长宽比 `3.7273`。
 
 | 检查指标 | 数值结果 |
 | :--- | :---: |
@@ -151,17 +151,27 @@ ParaView 无头渲染 `Surface With Edges` 平行投影视图如下，网格线�
 | 流向压力梯度 $dp/dx$ | `-0.015000 m/s²` | `-0.014987 m/s²` | 相对误差 `0.0840%` |
 | 通道总压降 $\Delta p$ | `0.060000 m²/s²` | `0.059950 m²/s²` | 相对误差 `0.0840%` |
 | 中段与出口涡量剖面 $\omega_z(y)$ | $-6\bar{U}(\frac{1}{H}-\frac{2y}{H^2})$ | 最大差 `2.55e-03 s⁻¹` | $L_2$ 误差 `0.0891%` |
-| 进出口边界面单宽流量守恒 | `0.080000 m²/s` | `0.080024 m²/s` | 守恒差 `7.5e-08%` |
+| 单宽流量与解析积分对照 | `0.080000 m²/s` | `0.080024 m²/s` | 相对偏差 `0.0297%` |
 
 中段与出口探针速度剖面的 $L_2$ 相对误差均约 `0.071%`，原始计算网格中心上的 $L_2$ 误差为 `0.036%`，全通道横向速度最大值仅 `5.00e-05 m/s`。对 80 列探针断面平均压力作最小二乘线性回归，拟合斜率 `-0.014987 m/s²` 相对理论值 `-0.015000 m/s²` 的误差为 `0.0840%`，决定系数 $R^2 = 0.9999995$，截面内横向压力极差中位数为 `2.56e-09 m²/s²`。
 
 在涡量方面，`80` 乘 `20` 规则探针网格距壁面最近的两行面心位于 $y = 0.01\text{ m}$ 与 $y = 0.39\text{ m}$，对应理论值 $\mp 2.85000\text{ s}^{-1}$。中段与出口实测极值为 $\mp 2.84745\text{ s}^{-1}$ 与 $\mp 2.84746\text{ s}^{-1}$， $L_2$ 相对误差为 `0.0891%`。
 
-在流量守恒方面，直接积分进出口两个 41 面物理边界得到的单宽流量均为 `0.08002380 m²/s`，相对守恒误差为 `7.5e-08%`。较连续解析值 `0.08000000 m²/s` 高出的 `2.38e-05 m²/s`，等于 41 格中点法对二次抛物线的离散截断项 $\frac{1}{12}\Delta y^2 \cdot |u''| \cdot H$。
+### 进出口流量相等时为何仍有积分偏差
+
+直接累加入口和出口各 `41` 个面的通量，两端单宽流量按所示精度均为 `0.08002380 m²/s`，彼此相差约 `7.5e-08%`。这个差值检查流量在通道内是否守恒。若同连续抛物线的积分 `0.08000000 m²/s` 比较，则两端都高出约 `0.0297%`。
+
+这项偏差可以从入口的离散方式直接算出。把高度 $H$ 等分为 $N$ 段，格宽为 $\Delta y=H/N$。对每段用中点速度代表全段，二次抛物线向下弯曲，中点值略高于段平均值。对全部小段求和得到
+
+$$Q_N-Q=\frac{H\,\Delta y^2}{24}\left\lvert\frac{\mathrm d^2u_x}{\mathrm dy^2}\right\rvert=\frac{Q}{2N^2},\qquad Q=\bar U H.$$
+
+代入 $N=41$ 得到 `2.38e-05 m²/s`，与上面的差值相符。将 `Span Cells` 从 `41` 调到 `82`，这项积分偏差应缩小到原来的四分之一。此时计算网格变成偶数层，核对中线速度时要注意两排中心都偏离中线。
 
 按 `80` 乘 `20` 规则探针面心作中点积分时，近入口列 $x = 0.025\text{ m}$ 为 `0.079890 m²/s`，中段与近出口列均为 `0.080042 m²/s`，断面相对偏差为 `0.1905%`。
 
-## 5. 解耦后置采样与视口预览
+探针的两列端点都在流体内部，速度还经过插值。用这些点重建剖面适合检查形状，核对求解器的通量守恒则应采用物理边界上的面积分。
+
+## 5. 沿通道布置剖面探针
 
 ![规则采样网格后置提取与 Ladybug Tools 预览 Grasshopper 局部画布](assets/benchmark-04-plane-poiseuille/gh_snippet_05_post_and_preview.png)
 
@@ -175,7 +185,7 @@ ParaView 无头渲染 `Surface With Edges` 平行投影视图如下，网格线�
 
 `LB Color Range` 索引 `0`（Ladybug Tools 内置默认彩虹色带）经 `LB Legend Parameters` 连入 `legend_par_`，输出 `VisualizationSet` 至 `LB Preview VisualizationSet` 呈现于 Rhino 视口。
 
-## 6. 流场切片解读
+## 6. 速度、压力与涡量的沿程变化
 
 以下三张切片图采用 `LB Color Range` 索引 `0`、默认连续图例与 `color_mode_ = 1`，经 Ladybug Tools `VisualizationSet.to_svg` 无头导出。
 
@@ -189,7 +199,7 @@ ParaView 无头渲染 `Surface With Edges` 平行投影视图如下，网格线�
 
 速度色带呈平行于壁面的水平条纹并关于中线 $y = 0.20\text{ m}$ 对称。近壁采样层 $y = 0.01\text{ m}$ 与 $0.39\text{ m}$ 速度为 `0.029 m/s`。
 
-因展向探针为偶数 20 格，最靠近中线的两行面心位于 $y = 0.19\text{ m}$ 与 $0.21\text{ m}$，解析值为 `0.29925 m/s`，采样核心区读数为 `0.299 m/s`。自 $x = 0$ 至 $x = 4.0\text{ m}$ 色带边界平直无畸变。
+因高度方向有 `20` 行探针，最靠近中线的两行面心位于 $y = 0.19\text{ m}$ 与 $0.21\text{ m}$，解析值为 `0.29925 m/s`，采样核心区读数为 `0.299 m/s`。自 $x = 0$ 至 $x = 4.0\text{ m}$ 色带边界平直无畸变。
 
 ### 压力场与展向涡量
 

@@ -1,8 +1,8 @@
 # 天窗中庭混合对流
 
-带有中央高位屋顶天窗的大跨度中庭，是建筑自然通风中利用热压拔风排热的典型空间。室外冷空气从底层低位进风口送入，经温热地面升温后密度降低并产生浮力。热羽流上升汇入顶部天窗竖井，并在高低开口高差形成的烟囱效应下经天窗高位排风口排出。该过程同时包含机械进风射流惯性与地面热源诱导的热压浮力，属于室内混合对流。
+冷空气从中庭西侧低位风口水平送入，先沿热地板前进，随后在东墙附近上升，最后从屋顶天窗排出。低位入口给定了速度，地板加热又使空气获得浮力。要区分这两种作用，可以沿射流路径看速度转向，再用送排风温差估算空气带走的热量。
 
-本文围绕 Grasshopper 案例 [`examples/grasshopper/classics/06_roof_lantern.gh`](../examples/grasshopper/classics/06_roof_lantern.gh) 展开。全文依次说明浮力控制方程、阿基米德数、水密倒 T 型天窗中庭搭建、自动贴体网格、`RealizableKE` 稳态求解以及解耦后置切片可视化与守恒核验。
+在 Grasshopper 案例 [`06_roof_lantern.gh`](../examples/grasshopper/classics/06_roof_lantern.gh) 中，`BF Indoor Airflow Recipe` 同时处理入口动量与浮力。由于进风速度固定，本例适合研究给定风量下的排热路径。若要预测自然通风量，还需让开口流量随压差变化。
 
 相关纯自然对流与强制等温送风基准见 [封闭热方腔自然对流](Case-Classic-04-Heated-Cavity.md) 与 [IEA Annex 20 槽口送风](Case-Classic-02-Annex20-Slot.md)，建筑热环境耦合案例见 [室内 Carbonfly 与 Honeybee Energy 耦合](Case-Workflow-02-Indoor-Carbonfly-HB-Energy.md)。
 
@@ -28,7 +28,7 @@ $$Ar_h = \frac{g \beta \Delta T h_{\text{in}}}{U_0^2} = 0.803, \qquad Ar_H = \fr
 
 在进风口局部尺度 $Ar_h = 0.803 \sim O(1)$，水平射流动量与热浮力处于同一量级，冷空气沿地面向中庭深处推进。在主中庭高度与天窗高差尺度 $Ar_H = 5.354$、 $Ar _ {\Delta z} = 7.094$ 均大于 1，竖向输运与天窗排风由浮力占优。
 
-求解器调用 OpenFOAM Foundation v13 稳态可压缩浮力流体模块 `fluid`，状态方程为 `incompressiblePerfectGas`，即 $\rho = p _ {\text{ref}} / (R _ {\text{air}} T)$，其中 $c_p = 1005\text{ J/(kg}\cdot\text{K)}$、 $Pr = 0.71$。引入去除静水压头后的动态压力 $p _ {\text{rgh}} = p - \rho \mathbf{g} \cdot \mathbf{x}$，并结合 Realizable $k\text{-}\varepsilon$ 湍流闭合求解以下方程。
+求解器调用 OpenFOAM Foundation v13 稳态可压缩浮力流体模块 `fluid`，状态方程为 `incompressiblePerfectGas`，即 $\rho = p _ {\text{ref}} / (R _ {\text{air}} T)$，其中 $c_p = 1005\text{ J/(kg}\cdot\text{K)}$、 $Pr = 0.71$。引入去除静水压头后的修正压力 $p _ {\text{rgh}} = p - \rho \mathbf{g} \cdot \mathbf{x}$，并结合 Realizable $k\text{-}\varepsilon$ 湍流闭合求解以下方程。
 
 $$\nabla \cdot (\rho \mathbf{u}) = 0$$
 
@@ -146,26 +146,30 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot \left[\left(\frac{\mu}{Pr} + \
 
 面板 `RealizableKE` 接入 `BF Turbulence Model` 的 `_model_` 端口，选用 Shih 等人（1995）提出的可实现 $k\text{-}\varepsilon$ 湍流模型，输出 `turbulence` 连入 `BF Indoor Airflow Recipe` 的 `turbulence_` 端口。
 
-顶部 `Buoyant` 布尔开关设为 `True` 并接入 `_buoyant_` 端口，配方切换至底层 `fluid` 求解器、`incompressiblePerfectGas` 状态方程、稳态 PIMPLE 耦合与动态压力 $p _ {\text{rgh}}$。
+顶部 `Buoyant` 布尔开关设为 `True` 并接入 `_buoyant_` 端口，配方切换至底层 `fluid` 求解器、`incompressiblePerfectGas` 状态方程、稳态 PIMPLE 耦合与修正压力 $p _ {\text{rgh}}$。
 
 默认参考室内气温 `_ref_temp_c_` 为 `20.0 °C` 即 `293.15 K`。与完全封闭且无进排风的 [封闭热方腔自然对流](Case-Classic-04-Heated-Cavity.md) 选用冷热壁中值 `25.0 °C` 不同，本算例为持续引入 `20.0 °C` 室外冷新风的开放通风空间，以室外环境参考温度初始化全场可使室内初始密度与入口来流密度 $\rho_0 = 1.2043\text{ kg/m}^3$ 保持一致，避免入口边界处出现非物理初始浮力阶跃。滑块 `Iterations` 当前设为 `800`，范围 `50` 至 `2000`，接入 `_end_time_` 端口。`model_` 接收上游 `BF Model`，`Write Only` 与 `Run CFD` 默认关闭。
 
-### 迭代收敛与热湿平衡核对
+### 迭代记录、质量收支与显热排出
 
-将 `Run CFD` 切为开启状态后，求解器执行建网、质量检验与 800 步浮力耦合迭代。稳态浮力模式启用 `momentumPredictor no`，松弛因子设为 `p_rgh = 0.7`、`U = 0.3` 与 `h = 0.3`（湍流输运方程 `k` 与 `epsilon` 维持 `0.7`）。在变密度热浮力迭代中，温度变化直接通过密度梯度反馈至动量源项，若沿用等温算例的 `p = 0.3`、`U = 0.7` 配置并开启旧压场动量预测，易触发浮升羽流与压力修正的交替振荡发散。关闭动量预测器并对速度与显焓方程施加强欠松弛（`0.3`），同时赋予动态压力较高的松弛因子（`0.7`）以快速建立热压静水平衡，能够显著增强浮力源项耦合的数值稳定性。第 800 步单步全局连续性误差收敛至 `2.88e-09`，残差记录如下表。
+打开 `Run CFD` 后，求解器依次建网、检查网格并进行浮力耦合迭代。稳态配方关闭动量预测器，松弛因子取 `p_rgh = 0.7`、`U = 0.3`、`h = 0.3`，湍流输运方程 `k` 与 `epsilon` 取 `0.7`。较小的速度和焓松弛因子限制了每轮温度变化经密度与浮力反馈给速度场的幅度。第 `800` 步全局连续性误差为 `2.88e-09`，各方程残差如下。
 
 | 物理量 | 第 5 步初始残差 | 第 800 步初始残差 | 第 800 步最终残差 |
 | :--- | :---: | :---: | :---: |
 | 显焓 $h$ | `7.78e-02` | `1.32e-03` | `4.41e-05` |
-| 动态压力 $p _ {\text{rgh}}$ | `1.22e-01` | `4.27e-04` | `3.78e-06` |
+| 修正压力 $p _ {\text{rgh}}$ | `1.22e-01` | `4.27e-04` | `3.78e-06` |
 | 湍动能 $k$ | `1.30e-01` | `4.34e-04` | `3.72e-05` |
 | 湍流耗散率 $\varepsilon$ | `4.13e-02` | `5.09e-04` | `3.95e-05` |
 
 第 800 步进出口积分结果显示，入口 `inlet` 质量流量为 `0.16306735 kg/s`，天窗出口 `outlet` 质量流量为 `0.16306743 kg/s`，守恒相对误差为 `0.000048%`。入口温度恒为 `20.000 °C`，密度 `1.2043 kg/m³`。出口面积加权平均温度为 `20.466 °C`，净温升 `+0.466 K`，密度降至 `1.2024 kg/m³`。
 
-质量流量加权平均排风温度为 `20.458 °C`，净温升 $\Delta T _ {\text{out}} = +0.458\text{ K}$。按 $c_p = 1005\text{ J/(kg}\cdot\text{K)}$ 核算，全中庭经热地板带走的净显热功率为 $\dot{Q} = \dot{m} c_p \Delta T _ {\text{out}} = 75.02\text{ W}$。地板补丁平均对流热流密度约 `13.44 W/m²`，对应平均对流换热系数约 $1.39\text{ W/(m}^2\cdot\text{K)}$。全计算域体积平均气温为 `20.282 °C`。
+面积平均使每平方米出口具有相同权重。计算排热功率时，速度较大的区域在同一时间内排出更多空气，应按质量流率加权。天窗排风温度按这种方法得到 `20.458 °C`，比面积平均值低 `0.008 K`。以入口温度为基准，
 
-## 5. 解耦后置切片采样与 Ladybug Tools 可视化
+$$\dot Q=\dot m c_p(T_{\mathrm{out}}-T_{\mathrm{in}})\approx0.163067\times1005\times0.458\ \mathrm W\approx75\ \mathrm W.$$
+
+按原始数据计算为 `75.02 W`。地板补丁平均对流热流密度约为 `13.44 W/m²`，平均对流换热系数约为 `1.39 W/(m² K)`。全域体积平均气温为 `20.282 °C`，低于排风温度。直接用全域均温代替排风温度，会低估天窗带走的显热。
+
+## 5. 中庭与天窗的纵剖面采样
 
 ![XZ 纵剖面规则探针采样与 Ladybug Tools 可视化 Grasshopper 局部画布](assets/classic-06-roof-lantern/gh_snippet_05_post_and_preview.png)
 
@@ -181,17 +185,17 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot \left[\left(\frac{\mu}{Pr} + \
 
 下方链条将 `result_json` 接入 `BF Load Probe Result` 的 `_probe_result` 端口。值列表 `Field` 提供 `U`、`T` 与 `p_rgh` 切换项连入 `_field_`，面板 `1` 接入 `color_mode_` 启用连续平滑着色。该端口支持四种显示模式，分别为 `0` 逐单元分块着色、`1` 共享顶点反距离加权连续着色、`2` 保留精确面心值的连续着色以及 `3` 邻域加权滤波平滑预览。面板 `0` 经 `LB Color Range`（索引 `0` 对应默认原生彩虹色带）与 `LB Legend Parameters` 连入 `legend_par_`，输出 `VisualizationSet` 至 `LB Preview VisualizationSet`。
 
-## 6. 流场结构解读与温度分层
+## 6. 从低位进风口到天窗的气流路径
 
 以下三张 $XZ$ 纵剖流场云图采用与 Grasshopper 画布一致的 `LB Color Range` 索引 `0`、默认外置 3D 连续图例与 `color_mode_ = 1` 连续着色设置，经 Ladybug Tools 无头管线导出。天窗外侧屋顶上方的 `480` 个域外置空探针自动留白。
 
-温度切片单位为摄氏度 $T\ (^\circ\text{C})$。动态压力切片以出口参考大气压 $p _ {\text{ref}} = 101325\text{ Pa}$ 为零点呈现相对动态压力 $\Delta p _ {\text{rgh}} = p _ {\text{rgh}} - 101325\text{ Pa}$。全切片最大展向分速度为 $|U_y| _ {\max} = 0.00106\text{ m/s}$，约为入口风速的 `0.21%`，前后对称面维持准二维剖面流动。
+温度切片单位为摄氏度 $T\ (^\circ\text{C})$。修正压力切片以出口参考大气压 $p _ {\text{ref}} = 101325\text{ Pa}$ 为零点呈现相对修正压力 $\Delta p _ {\text{rgh}} = p _ {\text{rgh}} - 101325\text{ Pa}$。全切片最大展向分速度为 $|U_y| _ {\max} = 0.00106\text{ m/s}$，约为入口风速的 `0.21%`，前后对称面维持准二维剖面流动。
 
 ![天窗中庭温度场切片 Ladybug Tools 可视化图](assets/classic-06-roof-lantern/field_T.svg)
 
 ![天窗中庭速度幅值切片 Ladybug Tools 可视化图](assets/classic-06-roof-lantern/field_U.svg)
 
-![天窗中庭相对动态压力切片 Ladybug Tools 可视化图](assets/classic-06-roof-lantern/field_p_rgh.svg)
+![天窗中庭相对修正压力切片 Ladybug Tools 可视化图](assets/classic-06-roof-lantern/field_p_rgh.svg)
 
 ### 贴地冷射流、东墙上升热羽流与天窗拔风路径
 
@@ -215,16 +219,18 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot \left[\left(\frac{\mu}{Pr} + \
 
 去除贴近热地板的单层热边界层 $z = 0.102\text{ m}$ 后，从 $z = 0.91\text{ m}$ 水平均值 `20.154 °C` 向上呈现平滑正向分层。 $z = 2.13\text{ m}$ 处为 `20.215 °C`， $z = 3.76\text{ m}$ 处为 `20.403 °C`，天窗喉部 $z = 4.16\text{ m}$ 处达峰值 `20.446 °C`，最终经均温 `20.466 °C` 的高位排风口排热。
 
-### 动态压力场与总压降核算
+### 修正压力与进出口压差
 
-贴地冷射流撞击东墙底角时，在 `(11.90, 0.30) m` 处形成全场最高驻点动态压力 `+0.2682 Pa`。东墙上升羽流冲击东侧屋顶拐角处形成次级正压区。气流绕过东南天窗内凹拐角急转向上时，在 `(7.50, 4.57) m` 处形成最低动态压力 `-0.0465 Pa`，全场跨度 `0.3147 Pa`。关键守恒与热力学指标汇总如下表。
+切片中的 $p_{\mathrm{rgh}}$ 已扣除静水压头。它与由速度计算的动压 $\rho U^2/2$ 含义不同。前者可以在同一参考值下比较各处压力，后者只取决于密度与速度大小。图上最高点与最低点的差值也不同于进出口之间的压差。
+
+贴地冷射流撞击东墙底角时，在 `(11.90, 0.30) m` 处形成全场最高驻点修正压力 `+0.2682 Pa`。东墙上升羽流冲击东侧屋顶拐角处形成次级正压区。气流绕过东南天窗内凹拐角急转向上时，在 `(7.50, 4.57) m` 处形成最低修正压力 `-0.0465 Pa`，全场跨度 `0.3147 Pa`。关键守恒与热力学指标汇总如下表。
 
 | 核验指标 | 计算结果 | 物理特征说明 |
 | :--- | :---: | :--- |
 | 入口与出口质量流量 | `0.163067 kg/s` | 质量守恒相对误差 `0.000048%` |
 | 排风净温升 $\Delta T _ {\text{out}}$ | `+0.458 K` | 入口 `20.000 °C` 升至出口 `20.458 °C` |
 | 中庭净显热排热功率 $\dot{Q}$ | `75.02 W` | 地板平均对流热流约 `13.44 W/m²` |
-| 入口至出口动态压差 $\Delta p _ {\text{rgh,in}}$ | `+0.1994 Pa` | 与动压头 `0.151 Pa` 及热压同量级 |
+| 入口至出口修正压差 $\Delta p _ {\text{rgh,in}}$ | `+0.1994 Pa` | 与动压头 `0.151 Pa` 及热压同量级 |
 | 天窗外侧域外置空探针数 | `480 / 1,920` | 位于屋顶外虚空区且索引零错位 |
 
 > [!NOTE]

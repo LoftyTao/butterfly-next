@@ -1,8 +1,8 @@
-# 室内 Carbonfly CO2 输运与 Honeybee Energy 耦合工作流
+# 从 Honeybee Energy 壁温到 Carbonfly 室内气流与 CO₂ 分布
 
-室内通风与空气品质评估同时受到围护结构非均匀热边界、机械送回风射流以及人员体表热羽流与局地呼气二氧化碳排放的共同控制。若脱离建筑能耗模拟随意假定等温壁面，或脱离真实几何尺度将整面墙体当作呼吸源，所得流场与浓度场便难以反映真实办公空间的物理机制。Butterfly-Next 在同一 Grasshopper 画布内串联了 Honeybee Energy 建筑能耗模拟、动态围护热边界耦合、吊顶局部送回风口、参数化 LOD0 坐姿人体模型与 OpenFOAM Foundation v13 多组分浮力辐射求解器，并衔接解耦切片采样、EN 16798-1 空气品质分级与 Gagge 双节点热舒适评估。
+北京夏季午后，办公间的空调把室温维持在 `24 °C`，南向玻璃内表面却可达到 `30.28 °C`。在 CFD 模型中，玻璃附近的空气会受到这项温差的影响。如果给所有围护面统一指定室温，窗边这部分浮力驱动就会消失。
 
-本文以仓库中的端到端 Grasshopper 案例 [`examples/grasshopper/02_indoor_carbonfly_co2_and_hb_energy.gh`](../examples/grasshopper/02_indoor_carbonfly_co2_and_hb_energy.gh) 为主线，研究北京夏季午后工况下一座带南向采光外窗的标准单人办公间。全文按画布从左至右的顺序解析 Honeybee Energy 热模型与 EnergyPlus 模拟、围护结构转换与吊顶送回风口及 LOD0 人体搭建、能耗 SQL 热边界耦合与 Carbonfly 多组分配置、贴体网格质量与稳态收敛特征、解耦切片采样及室内空气品质与双节点热舒适结果。
+在 Grasshopper 案例 [`02_indoor_carbonfly_co2_and_hb_energy.gh`](../examples/grasshopper/02_indoor_carbonfly_co2_and_hb_energy.gh) 中，Honeybee Energy 先求出设计周内各围护面的温度。画布从中选取一个小时，把室内侧表面温度交给 Carbonfly 作为固定边界，送风口和人体仍由各自的组件控制。随后分别在穿过口部的竖向剖面和坐姿呼吸高度的水平面上读取浓度与热舒适指标。
 
 ## 1. 物理问题与控制方程
 
@@ -68,13 +68,15 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 ![中心竖向剖面几何尺度、热边界与呼吸带位置拓扑图](assets/workflow-02-indoor-carbonfly-hb-energy/geom_room_plan.svg)
 
-## 4. 贴体网格、EnergyPlus 热边界耦合与 Carbonfly 配置
+## 4. 将 EnergyPlus 壁温传给室内模型
 
 ![贴体网格组装、EnergyPlus SQL 耦合与 Carbonfly 多组分配置局部画布](assets/workflow-02-indoor-carbonfly-hb-energy/gh_snippet_03_model_sql_carbonfly.png)
 
 左侧由 `BF BlockMesh Settings` 构建覆盖 $[-0.25, 4.25] \times [-0.25, 4.25] \times [-0.25, 3.25]\text{ m}$、背景单元尺寸 `0.25 m` 的外扩背景盒，连入 `BF SnappyHexMesh Settings` 并以房间内部点 `(0.5, 2.0, 1.5) m` 作为保留域定位点，启用 4 核并行建网。加密尺度分工上，表面加密面向吊顶送回风口与人体躯干外包络，将贴壁尺度控制在约 `0.1 m` 量级（`(2, 3)` 级对应约 `0.0625` 至 `0.125 m`）以分辨风口射流剪切层与人体热羽流外形；针对人体呼吸带与口部紧邻区的体加密及高阶局部细化进一步压缩至 `0.05 m` 及以下尺度（口部 `(4, 5)` 级），从而在控制总单元规模的同时准确捕捉剧烈的二氧化碳浓度梯度。`BF Model` 汇总 `All Faces` 与贴体网格设置，输出研究类型为 `indoor` 的 `indoor_carbonfly_hb_energy` 模型。
 
-模型随后直接流经 `BF Apply HB Energy SQL`，其 `_sql_file` 端口直连阶段 1 `HB Model to OSM` 的 `sql` 输出。参数 `_hoy_` 设为 `4839` 对应 7 月 21 日 15 时夏季高峰工况（前 `201` 整天合 $201 \times 24 = 4{,}824$ 小时再加 `15` 时），`_side_` 设为 `inside` 读取室内侧壁面温度，`_apply_airflow_` 设为 `False` 以保留吊顶局部散流器的精确送风速度。开关 `Apply SQL` 待机时无损透传模型供几何预览，开启后组件自动匹配全部七张围护表面并更新 `WallBC.temperature_k` 与流体参考温度。下表列出 EnergyPlus 在 `HOY = 4839` 耦合写入的各表面真实内表面温度，室内热区平均气温为 `24.00 °C`，受太阳透射与吸热影响的南向玻璃窗达到最高温度 `30.28 °C`，屋顶内表面受太阳辐射传热升至 `28.35 °C`。
+将 `HB Model to OSM` 的 `sql` 输出接入 `BF Apply HB Energy SQL` 的 `_sql_file`。`_hoy_ = 4839` 指向 7 月 21 日 15 时，`_side_ = inside` 选择室内侧表面温度。保持 `_apply_airflow_ = False`，让 `BF HVAC Inlet` 继续控制吊顶散流器的速度。
+
+`Apply SQL` 关闭时，模型直接通过组件，适合检查几何。打开后，先从 `report` 核对时刻、表面侧别和匹配数量，再按名称检查下表中的七个围护面。若缺少南窗，优先检查能耗模型是否输出内表面温度，以及转换后是否保留了 `south_window` 标识。
 
 | 围护补丁标识符 | 表面语义类型 | EnergyPlus 内表面温度 |
 | :--- | :--- | :---: |
@@ -86,13 +88,15 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 | `office_room_Bottom` | `Floor` | `27.61 °C` |
 | `office_room_Back` | `Wall` | `27.60 °C` |
 
-耦合完成的模型直接送入 `BF Carbonfly Properties`。组件设定 `_sim_mode_ = steady`、`_solver_mode_ = multicomponent`、室内初始背景二氧化碳 `400 ppm`、初始气温 `24.0 °C`，开启 P1 辐射 `_radiation_ = True` 与 `RNGkEpsilon` 湍流模型，最大迭代步数 `_end_time_ = 800`，写出间隔 `200`。稳态多组分浮力与辐射强耦合迭代收敛较慢，选用 `800` 步可在较短运行时间内使速度、二氧化碳组分与辐射场平稳衰减至 $10^{-3}$ 量级，而每 `200` 步写出一次共保留 `4` 个时间目录，既便于中途抽检收敛趋势又避免写出冗余磁盘文件。
+在这一小时，南窗比热区空气高 `6.28 K`，屋顶内表面高 `4.35 K`。这两处温差可用来核对壁温传递。改变 `_hoy_` 后，应重新应用 SQL 并在新的算例目录中求解。切换下游切片的帧索引，只会读取已有 CFD 结果。
+
+耦合完成的模型直接送入 `BF Carbonfly Properties`。组件设定 `_sim_mode_ = steady`、`_solver_mode_ = multicomponent`、室内初始背景二氧化碳 `400 ppm`、初始气温 `24.0 °C`，开启 P1 辐射 `_radiation_ = True` 与 `RNGkEpsilon` 湍流模型。画布的 `_end_time_ = 800` 表示迭代上限，`_write_int_ = 200` 表示每 200 步保存一次流场。
 
 ## 5. 模型检核、网格质量与多组分稳态求解
 
 ![模型校验、Carbonfly 求解执行、网格检查与解耦采样局部画布](assets/workflow-02-indoor-carbonfly-hb-energy/gh_snippet_04_validate_solve_probe.png)
 
-画布第三阶段将配置完成的 `Carbonfly Model` 并行接入 `BF Validate Model` 与 `BF Run Carbonfly`。默认开启的 `BF Validate Model` 在不启动 WSL2 的情况下即可返回校验通过状态。确认环境就绪后，开启 `BF Run Carbonfly` 的 `Write Case` 与 `Run Solver`（对应 `_write` 与 `run_` 端口，其中 `run_` 取 `0` 或 `False` 仅写出算例目录，取 `1` 或 `True` 启动带实时残差与按键控制的交互式终端监控窗口，取 `2` 则在后台静默运行），组件自动在 WSL2 OpenFOAM Foundation v13 中经原生 `ext4` 暂存目录执行 4 核并行 `snappyHexMesh` 与 `foamRun -solver multicomponentFluid`，完成后将 `case_dir` 传给 `BF Check Mesh` 核验网格，并将 `solution` 传给 `BF Run PostProcess`。
+把已经应用壁温的 `Carbonfly Model` 同时接到 `BF Validate Model` 和 `BF Run Carbonfly`。确认模型通过检查后，先打开 `Write Case`，核对 `report` 中的求解方案，再打开 `Run Solver`。建网后将 `case_dir` 接到 `BF Check Mesh`，计算完成后将 `solution` 接到 `BF Run PostProcess`。
 
 ### 贴体计算网格质量
 
@@ -135,7 +139,9 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 ### 多组分求解残差演变
 
-4 核并行 `multicomponentFluid` 完成 `800` 步稳态迭代总耗时 `40.36 s`。各控制方程在第 10 步、第 200 步、第 400 步与第 800 步的初始残差演变见下表，速度、二氧化碳组分、P1 辐射强度 $G$、显焓与湍流场均平稳收敛。
+采用 [`steady-staged` 分阶段方案](Guide-Methodology.md)时，先检查 `BF Apply HB Energy SQL` 的输出，确认目标时刻的内表面温度已传给围护面。将 `BF Carbonfly Properties` 的 `_end_time_` 调至 5,000，`_delta_t_` 设为 1，再把 `steady-staged` 接入 `BF Run Carbonfly` 的 `_numerics_`。预热和第二阶段共用这个迭代上限。未应用 SQL 的预览模型具有不同的热边界。
+
+下表及后续切片来自早期 800 步计算。第 800 步的 `p_rgh` 初始残差为 `1.37e-02`，高于当前 `1e-5` 的目标。这组结果用于说明热边界传递与后处理，评估稳态浓度前需另行确认收敛。
 
 | 求解变量 | 第 10 步残差 | 第 200 步残差 | 第 400 步残差 | 第 800 步残差 |
 | :--- | :---: | :---: | :---: | :---: |
@@ -149,7 +155,7 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 | $k$ | `5.99e-02` | `2.22e-02` | `1.26e-02` | `8.14e-03` |
 | $\varepsilon$ | `5.96e-02` | `1.27e-02` | `5.42e-03` | `3.23e-03` |
 
-## 6. 解耦切片采样、IAQ 分级与双节点热舒适结果
+## 6. 竖向呼气羽流与水平呼吸带
 
 ![流场加载、Carbonfly IAQ 与 Gagge 热舒适及视口预览局部画布](assets/workflow-02-indoor-carbonfly-hb-energy/gh_snippet_05_iaq_comfort_preview.png)
 
@@ -182,13 +188,15 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 ![中心竖向剖面人员呼气二氧化碳羽流分布可视化图](assets/workflow-02-indoor-carbonfly-hb-energy/field_CO2.svg)
 
-二氧化碳浓度切片图按 `400` 至 `1200 ppm` 标定色标，清晰捕捉到了从 `occupant_1_mouth` 向前上方抬升的局地高浓度呼气羽流。受 `36.0 °C` 呼气温差与 `34.0 °C` 躯干热羽流共同浮升作用，呼出气体在口部前方数厘米内达到 `2718.8 ppm` 峰值，并随即被来自南侧的 `400 ppm` 空调新风剪切稀释。按 EN 16798-1 评价，竖向剖面中仅口部紧邻区域 `0.17%` 落入 `Category IV` 与 `0.09%` 落入 `Category III`，在 `4.2 ACH` 机械新风保障下，房间其余 `99.74%` 空间均维持在优质 `Category I` 水平，全剖面均值为 `416.8 ppm`，95 分位数为 `457.1 ppm`。
+竖向剖面穿过 `occupant_1_mouth`，高浓度呼气沿体表热羽流向前上方抬升。图例上限为 `1,200 ppm`，口部附近采样峰值却达到 `2,718.8 ppm`，需要从数值输出读取。剖面均值为 `416.8 ppm`，95 分位为 `457.1 ppm`。按 `EN 16798-1` 分级，该剖面有效点中一类占 `99.74%`，三类和四类分别占 `0.09%` 与 `0.17%`。
 
 ### 坐姿呼吸带 Gagge 双节点热舒适分布
 
 ![坐姿呼吸带水平切面 Gagge 标准有效温度 SET 可视化图](assets/workflow-02-indoor-carbonfly-hb-energy/field_SET.svg)
 
-在 $z = 1.18\text{ m}$ 坐姿呼吸带水平切面上，全部 `1,016` 个有效点位处于 `Category I` 区间（均值 `407.3 ppm`，口部正前方峰值 `812.9 ppm`）。Gagge 双节点模型给出平均核心体温 `36.87 °C`、平均皮肤温度 `34.04 °C`、标准有效温度 `SET` 介于 `23.41 °C` 至 `26.07 °C`（均值 `25.27 °C`），对应 `PMV_Gagge` 介于 `+0.10` 至 `+0.74`（均值 `+0.54`）。空间分布图上，位于南侧冷风射流下冲区呈深蓝色凉爽区（`SET ≈ 23.4 °C`），而远离送风口的西北侧角部与人体紧邻热羽流区呈橙红色偏暖区（`SET ≈ 26.0 °C`），完整体现了建筑围护得热、送风气流组织与人体生理散热之间的空间耦合。
+换到 $z=1.18\ \mathrm m$ 的水平面，`1,016` 个有效点均属于一类，均值为 `407.3 ppm`，最高为 `812.9 ppm`。这张切片与竖向剖面覆盖的点不同，局部峰值相差很大。若要考察呼吸区暴露，可在口部附近增加不同高度的测点，避免把单张水平面的分级推广到整个房间。
+
+水平面上的平均核心温度为 `36.87 °C`，平均皮肤温度为 `34.04 °C`。`SET` 范围为 `23.41` 至 `26.07 °C`，均值为 `25.27 °C`。`PMV_Gagge` 范围为 `+0.10` 至 `+0.74`，均值为 `+0.54`。南侧冷射流下冲区较凉，西北角和人体热羽流附近偏暖。若要单独判断非均匀壁温的影响，可固定风口、人体与网格，再与统一壁温的收敛结果逐点比较。
 
 ## 参考文献
 

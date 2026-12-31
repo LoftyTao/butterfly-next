@@ -38,6 +38,7 @@ from butterfly_grasshopper.manifest import discover_component_files, parse_compo
 # Classic GhPython ZuiPythonComponent GUID (shared with Ladybug Tools .ghuser objects
 # so live HB Model / HB SensorGrid / LB VisualizationSet wires work natively in Rhino 8).
 GHPYTHON_COMPONENT_GUID = '410755b1-224a-4c1e-a407-bf32fb45ea7e'
+GRASSHOPPER_PLUGIN_GUID = 'b45a29b1-4343-4035-989e-044e8580d9cf'
 
 DEFAULT_USER_OBJECTS_ROOT = os.path.join(
     os.environ.get('APPDATA', os.path.expanduser('~')),
@@ -224,11 +225,27 @@ def build_user_object_plan(output_root=None, package_root=None):
 
 
 def _load_rhino_gh_runtime():
-    """Import Grasshopper assemblies only inside Rhino 8."""
+    """Import Grasshopper assemblies inside Rhino 8, loading Grasshopper if needed."""
     import clr
-    clr.AddReference('Grasshopper')
-    clr.AddReference('GH_IO')
     import System
+    import System.Reflection  # noqa: F401
+    try:
+        import Rhino
+        gh_guid = System.Guid(GRASSHOPPER_PLUGIN_GUID)
+        Rhino.PlugIns.PlugIn.LoadPlugIn(gh_guid)
+        gh_plugin = Rhino.RhinoApp.GetPlugInObject(gh_guid)
+        if gh_plugin is not None and hasattr(gh_plugin, 'LoadEditor'):
+            gh_plugin.LoadEditor()
+    except Exception:
+        pass
+    try:
+        clr.AddReference('Grasshopper')
+        clr.AddReference('GH_IO')
+    except Exception as exc:
+        raise RuntimeError(
+            'Could not load Grasshopper assemblies. Run inside Rhino 8 after '
+            'launching Grasshopper: {}'.format(exc)
+        )
     import Grasshopper
     import Grasshopper.Kernel as gh
     return clr, System, Grasshopper, gh
@@ -344,6 +361,97 @@ def _same_legacy_object(path, staged):
         return False  # Unknown format or corrupt file. Never assume ownership.
 
 
+def packaged_user_object_path(package_root, tab_folder, name):
+    """Return the pre-built ``.ghuser`` file path bundled inside ``butterfly_grasshopper``."""
+    return os.path.join(package_root, tab_folder, 'user_objects', '{}.ghuser'.format(name))
+
+
+def discover_packaged_user_objects(package_root=None):
+    """Return ``(present_map, missing_names)`` for bundled ``.ghuser`` files.
+
+    ``present_map`` maps component name to its bundled ``.ghuser`` file path.
+    """
+    pkg_root = package_root or os.path.dirname(os.path.abspath(__file__))
+    plan = build_user_object_plan(package_root=pkg_root)
+    present = {}
+    missing = []
+    for item in plan:
+        src = packaged_user_object_path(pkg_root, item['tab_folder'], item['name'])
+        if os.path.isfile(src):
+            present[item['name']] = src
+        else:
+            missing.append(item['name'])
+    return present, missing
+
+
+def plan_packaged_user_object_updates(output_root, package_root=None, clean_legacy=True):
+    """Plan transactional installation of bundled ``.ghuser`` files without Rhino.
+
+    Uses the exact same ``butterfly_next_objects.json`` receipt format and safety
+    guarantees as ``build_all_user_objects()`` so CLI installs and in-Rhino rebuilds
+    interoperate cleanly.
+
+    Returns:
+        Tuple ``(updates, target_files, cleaned, preserved)``.
+    """
+    pkg_root = package_root or os.path.dirname(os.path.abspath(__file__))
+    out_root = os.path.abspath(output_root or DEFAULT_USER_OBJECTS_ROOT)
+    plan = build_user_object_plan(output_root=out_root, package_root=pkg_root)
+    if not plan:
+        raise ValueError('No components found. Check the Butterfly source installation.')
+
+    receipt = os.path.join(out_root, RECEIPT_NAME)
+    previous = read_file(receipt)
+    tracked = _read_receipt(out_root, previous)
+    updates = []
+    target_files = []
+    active = set()
+
+    for item in plan:
+        key = '{}/{}.ghuser'.format(item['tab_folder'], item['name'])
+        path = _object_path(out_root, key)
+        if _path_key(path) != _path_key(item['ghuser_path']) or key.lower() in active:
+            raise ValueError('Duplicate or mismatched target: {}'.format(path))
+        active.add(key.lower())
+
+        src = packaged_user_object_path(pkg_root, item['tab_folder'], item['name'])
+        data = read_file(src)
+        if not data:
+            raise IOError('Missing or empty bundled Grasshopper UserObject: {}'.format(src))
+
+        current = read_file(path)
+        expected = digest(current)
+        new_digest = digest(data)
+        if current is not None and tracked.get(key) != expected:
+            if expected == new_digest:
+                data = current  # Adopt identical existing export cleanly.
+            else:
+                raise IOError('Unmanaged or edited Grasshopper file: {}'.format(path))
+        updates.append((path, expected, data))
+        target_files.append(path)
+        tracked[key] = new_digest
+
+    cleaned, preserved = [], []
+    if clean_legacy:
+        for key in sorted(tracked):
+            if key.lower() in active:
+                continue
+            path = _object_path(out_root, key)
+            current = read_file(path)
+            if current is not None:
+                if digest(current) != tracked[key]:
+                    preserved.append(path)
+                    continue
+                updates.append((path, tracked[key], None))
+                cleaned.append(path)
+            del tracked[key]
+
+    contents = json.dumps({'format': 'butterfly-next/1', 'files': tracked},
+                          sort_keys=True, indent=2).encode('utf-8')
+    updates.append((receipt, digest(previous), contents))
+    return updates, target_files, cleaned, preserved
+
+
 def _prepare_files(root, plan, clean_legacy, System, gh, server):
     """Render and check the entire plan before changing files or live proxies."""
     receipt = os.path.join(root, RECEIPT_NAME)
@@ -411,7 +519,8 @@ def _build_single_user_object(System, gh, server, item):
     comp = server.EmitObject(System.Guid(GHPYTHON_COMPONENT_GUID))
     if comp is None:
         raise RuntimeError(
-            'Grasshopper ComponentServer could not emit GhPython component ({}).'.format(
+            'Grasshopper ComponentServer could not emit GhPython component ({}). '
+            'Open Grasshopper in Rhino 8 and verify the GhPython plugin is enabled.'.format(
                 GHPYTHON_COMPONENT_GUID
             )
         )
@@ -503,6 +612,7 @@ def build_all_user_objects(
     package_root=None,
     register_proxies=True,
     clean_legacy=True,
+    sync_package_dir=False,
 ):
     """Build all Butterfly ``.ghuser`` files inside Rhino 8.
 
@@ -518,13 +628,16 @@ def build_all_user_objects(
             the newly built ``.ghuser`` proxies directly in ``ComponentServer``.
         clean_legacy: When True, retire only obsolete files that still match
             the checksums recorded by a previous successful build.
+        sync_package_dir: When True, also copy the newly built ``.ghuser`` files
+            into ``<package_root>/<tab_folder>/user_objects/`` for distribution.
 
     Returns:
         Summary dictionary of built files, per-tab counts, and proxy registration counts.
     """
     clr, System, Grasshopper, gh = _load_rhino_gh_runtime()
+    pkg_root = os.path.abspath(package_root or os.path.dirname(os.path.abspath(__file__)))
     out_root = os.path.abspath(output_root or DEFAULT_USER_OBJECTS_ROOT)
-    plan = build_user_object_plan(output_root=out_root, package_root=package_root)
+    plan = build_user_object_plan(output_root=out_root, package_root=pkg_root)
     server = Grasshopper.Instances.ComponentServer
     updates, cleaned, preserved = _prepare_files(out_root, plan, clean_legacy, System, gh, server)
     built_files = [item['ghuser_path'] for item in plan]
@@ -557,6 +670,16 @@ def build_all_user_objects(
             server.AddProxy(proxy)
         raise
 
+    synced_package_files = []
+    if sync_package_dir:
+        by_target = {path: data for path, _, data in updates if data is not None}
+        with FileChanges(pkg_root) as pkg_changes:
+            for item in plan:
+                dest = packaged_user_object_path(pkg_root, item['tab_folder'], item['name'])
+                data = by_target[item['ghuser_path']]
+                pkg_changes.replace(dest, digest(read_file(dest)), data)
+                synced_package_files.append(dest)
+
     if register_proxies:
         try:
             server.AddCategoryShortName('Butterfly', 'BF')
@@ -582,18 +705,24 @@ def build_all_user_objects(
         'registered_proxies': len(added),
         'cleaned_legacy': cleaned,
         'preserved_legacy': preserved,
+        'synced_package_files': synced_package_files,
         'files': built_files,
     }
 
 
 __all__ = [
     'GHPYTHON_COMPONENT_GUID',
+    'GRASSHOPPER_PLUGIN_GUID',
     'DEFAULT_USER_OBJECTS_ROOT',
     'LEGACY_TAB_FOLDERS',
     'ALL_BUTTERFLY_CATEGORIES',
     'EXPOSURE_ATTR_MAP',
     'LIST_INPUTS',
     'PURE_GEOM_INPUTS',
+    'RECEIPT_NAME',
+    'packaged_user_object_path',
+    'discover_packaged_user_objects',
+    'plan_packaged_user_object_updates',
     'build_user_object_plan',
     'render_component_icon',
     'build_all_user_objects',

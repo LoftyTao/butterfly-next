@@ -48,12 +48,16 @@ def _model_to_carbonfly_case(
     *,
     dialect: str = "foundation_v13",
     write_mesh_files: bool = True,
+    numerics: str = "default",
+    manikin_mesh: str = "model",
 ):
     return write_carbonfly_case(
         self,
         case_dir,
         dialect=dialect,
         write_mesh_files=write_mesh_files,
+        numerics=numerics,
+        manikin_mesh=manikin_mesh,
     )
 
 

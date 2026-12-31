@@ -1,8 +1,8 @@
 # 室外 UMCF 微气候与 Honeybee Radiance 耦合工作流
 
-室外城市微气候由建筑绕流、近地层湍流热量输运、草地与植被冠层蒸散水汽释放以及非均匀太阳短波辐射共同决定。若缺少真实的太阳短波辐射强迫，微气候求解器中的地表吸热升温与植被蒸腾潜热项均无法触发，气温与比湿场会退化为近似均匀的等温等湿流场，难以支撑真实的热舒适评估。Butterfly-Next 在同一 Grasshopper 画布中闭环衔接了 Honeybee Radiance 太阳辐照度模拟、多表面 `.ill` 辐射边界注入、大气边界层风洞与 UMCF 草地植被热湿耦合求解，并通过 Ladybug 室外太阳平均辐射温度模型驱动行人高度空间 UTCI 计算。
+一座亭子既改变庭院里风的去向，也改变地面和立面接收到的日照。在 Grasshopper 中，太阳辐射沿两条路径进入计算。Honeybee Radiance 给出各个表面的短波辐照度，供 UMCF 计算热湿源项。Ladybug 则从气象数据估算人体所处的平均辐射温度，供 UTCI 计算使用。
 
-本文以仓库中的端到端 Grasshopper 案例 [`examples/grasshopper/03_outdoor_umcf_microclimate_and_radiance.gh`](../examples/grasshopper/03_outdoor_umcf_microclimate_and_radiance.gh) 为主线，研究北京夏季正午后工况下坐落于灌溉草地庭院中的 `4.0 × 4.0 × 3.0 m` 独立亭体。全文按画布顺序解析 Honeybee Radiance 场地建模与多表面辐照度模拟、大气边界层风洞与贴体加密建网、草地植被属性与辐射热源耦合、求解收敛与热湿源项平衡，以及行人高度风温湿场与空间 UTCI 评估结果。
+案例 [`03_outdoor_umcf_microclimate_and_radiance.gh`](../examples/grasshopper/03_outdoor_umcf_microclimate_and_radiance.gh) 以北京夏季午后的灌溉草地庭院为例，亭体尺寸为 `4.0 m × 4.0 m × 3.0 m`。先沿太阳辐射输入核对表面名称与时刻，再把迎风区、侧向加速带和背风区的风速、温度与湿度放在一起，解释行人高度的 UTCI 分布。
 
 ## 1. 物理问题与微气候控制方程
 
@@ -28,7 +28,9 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 ### 室外太阳 MRT 与空间 UTCI 评估公式
 
-行人热舒适评价采用 Bröde 等 2012 年通用热气候指数六阶多项式。在每个距地 `1.5 m` 的有效流体采样点上，由 UMCF 输出的气温 $T_a$ 与比湿 $w$ 换算相对湿度 $\text{RH}$，将行人高度风速 $v _ {\text{ped}}$ 依据中性大气对数风廓线公式 $\ln((10 + z_0)/z_0) / \ln((1.5 + z_0)/z_0)$ 折算至 `10 m` 参考风速。组件默认折算系数 `1.5` 对应开阔草地粗糙度 $z_0 \approx 0.03\text{ m}$（理论比值约 `1.48`），即 $v _ {10} = \max(0.5,\thinspace 1.5\thinspace v _ {\text{ped}})$，其中 `0.5 m/s` 下限为 Bröde 等（2012）UTCI 回归多项式的有效风速下界。需要特别指出的是，本算例入口粗糙长度取 $z_0 = 0.1\text{ m}$，该粗糙度下的理论对数比值为 `1.664`，沿用默认系数 `1.5` 相对理论值约偏低 `11%`。随后采用同一北京 EPW 气象文件经 `LB Outdoor Solar MRT`（SolarCal 模型）计算所得 7 月 21 日 13 时日照平均辐射温度 $\text{MRT} = 63.07\thinspace^\circ\text{C}$ 求解空间 $\text{UTCI}$。
+`BF Spatial UTCI` 采用 Bröde 等（2012）的六阶多项式。组件先用气温 $T_a$ 和水汽含量 $w$ 换算相对湿度，再将 `1.5 m` 处的三维速度幅值 $v_{\mathrm{ped}}$ 折算为 `10 m` 风速。画布保留 `_wind_factor_` 的默认值 `1.5`，按 $v_{10}=\max(0.5,1.5v_{\mathrm{ped}})$ 计算，风速单位为 `m/s`。
+
+这一系数并不随风洞入口粗糙度自动改变。以中性大气对数风廓线估算，$z_0=0.1\ \mathrm m$ 时两高度的风速比为 $\ln(101)/\ln(16)\approx1.665$。若要评估这一近似对 UTCI 的影响，可保留已采样的空气场和 `63.07 °C` 的日照平均辐射温度，仅改动 `_wind_factor_`，比较相同测点的结果。
 
 $$e = \frac{p\thinspace w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}{e_s(T_a)}, \qquad \text{UTCI} = f(T_a,\thinspace \text{MRT},\thinspace v_{10},\thinspace \text{RH})$$
 
@@ -53,9 +55,9 @@ $$e = \frac{p\thinspace w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}
 | `pavilion_east` | `12` | `216.9 W/m²` | `319.4 W/m²` | `408.6 W/m²` |
 | `pavilion_north` | `12` | `191.2 W/m²` | `294.8 W/m²` | `493.7 W/m²` |
 
-结果呈现出鲜明的午后太阳方位特征。水平屋顶与开敞草地接收最高短波辐射（`888` 至 `892 W/m²`，亭体遮阴及底面 footprint 区域地面辐照度降至 `0.0 W/m²`）；偏西南太阳高度使南立面与西立面接收 `719.4 W/m²` 与 `597.1 W/m²` 强直射辐射，而背阴的东立面与北立面仅接收 `319.4 W/m²` 与 `294.8 W/m²` 散射与地表反射辐射。
+屋顶与草地的平均辐照度接近，分别为 `891.7` 和 `888.3 W/m²`。两者的最小值却相差很大。地面有测点处于亭体遮蔽范围，读数为零。南立面比北立面多接收 `424.6 W/m²`，西立面也高于东立面。这两组方向关系可用于检查表面与结果文件是否配对正确。
 
-## 3. 风洞域、UMCF 植被属性与 Radiance 辐射耦合
+## 3. 将短波辐照度分配给风洞中的表面
 
 ### 同源亭体与夏季大气边界层风洞
 
@@ -79,7 +81,11 @@ $$e = \frac{p\thinspace w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}
 
 画布左侧并联两组微气候地表特性。`BF UMCF Surface Props` 将 `ground` 补丁设为 `grass` 地表，草高 `0.1 m`、叶面积指数 `2.0`、土壤含水率 `0.5`。`BF UMCF Vegetation` 在同一 `ground` 补丁上加载冠层植被参数，冠层高度 `6.0 m`、叶面积指数 `3.0`、拖曳系数 `0.2`、水分可用率 `0.8` 与默认消光系数 `0.6`。在同一 `ground` 补丁上同时绑定 `0.1 m` 草地与 `6.0 m` `simplifiedVegetation` 冠层，旨在演示两类植被源项在单补丁近壁单元上的兼容叠加运行，区别于 [街谷树冠阻力与蒸散](Case-UMCF-02-StreetCanyon-Vegetation.md) 中独立建立悬空树冠体几何的做法。两项输出经 `Merge` 汇入 `BF UMCF Properties` 的 `features_` 端口，初始比湿 `0.015 kg/kg`、参考气温 `30.0 °C`、最大稳态步数 `EndTime = 150`、进程数 `_n_procs_ = 1`（单进程确保 OpenFOAM v13 模块直接读取根 `constant/` 下的全部微气候属性字典），稳态欠松弛因子沿用 `p_rgh = 0.3`、其余变量 `0.5` 以稳定辐射热源与多植被源项的耦合求解。
 
-右侧 `BF Apply HB Radiance` 完成核心的跨学科耦合。`_model` 接收 `BF UMCF Properties.model`，`_res_file` 直接连接阶段 1 `HB Annual Irradiance` 的 `results` 列表输出，组件自动过滤 `sun-up-hours.txt` 等伴随元数据文件并批量解析六份 `.ill` 文件。多行面板 `Target Patches` 列出六个目标补丁，`_hoy_ = 1` 选取三小时模拟窗口中的第 `2` 列即 13 时 30 分数据，`_apply_umcf_ = True` 将各表面入射辐照度同时写入 `WallBC.heat_flux_w_m2 = 0.7 I` 与 `constant/solarLoadProperties`（`solarLoadModel metadata;`），从而正式激活下游求解器中的太阳加热与草地植被蒸散冷却项。上式中的系数 `0.7` 源自 `WallBC` 默认太阳吸收率 `solar_absorptance = 0.7`（对应表面反射反照率 `0.3`）。
+将 `BF UMCF Properties` 输出的模型接到 `BF Apply HB Radiance` 的 `_model`，`HB Annual Irradiance` 的 `results` 接到 `_res_file`。组件从结果列表中选出六份 `.ill` 文件。用 `Target Patches` 指定六个目标补丁，`_hoy_ = 1` 读取第二列，`_apply_umcf_ = True` 将辐射负荷传给 UMCF。
+
+当 `Target Patches` 和结果文件数量相同时，组件按列表顺序配对。把 `irradiance` 接到面板，逐项核对结果顺序和第 2 节的表面均值。若南北两面数值对调，先检查 `.ill` 文件顺序与目标补丁的排列。只检查匹配数量，发现不了这种错位。
+
+这里传递的是各补丁的平均入射辐照度。以 `ground` 为例，`256` 个传感器读数先汇总为 `888.3 W/m²`。取默认太阳吸收率 `0.7`，对应壁面吸收热流密度约为 $0.7\times888.3=621.8\ \mathrm{W/m^2}$。这一步保留了不同补丁之间的差异，同一地面补丁内的逐点阴影细节则在平均过程中消失。
 
 > [!NOTE]
 > `BF Apply HB Radiance` 的 `_hoy_` 端口接受 `.ill` 矩阵的零起始列索引，本案 `_hoy_ = 1` 指向三小时模拟窗口（12 时 30 分、13 时 30 分、14 时 30 分）中的第 `2` 列，与 [室内 Carbonfly CO2 输运与 Honeybee Energy 耦合工作流](Case-Workflow-02-Indoor-Carbonfly-HB-Energy.md) 中 `BF Apply HB Energy SQL` 里表示全年小时数（如 `4839`）的同名参数含义不同，跨工作流配置时须留意区分。
@@ -131,7 +137,9 @@ $$e = \frac{p\thinspace w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}
 
 ### 热湿源项激活与残差收敛
 
-求解日志证实全部三项物理模型均已正确激活并参与耦合迭代。`solarLoadModel metadata` 成功映射 `6` 张表面并施加 `1,956,060 W` 总短波能量源项；`simpleGrass` 对 `ground` 施加 `-170,874 W` 蒸散潜热冷却功率与 `+0.06835 kg/s` 水汽释放源项；`simplifiedVegetation` 对 `ground` 近壁冠层施加 `+70,217 W` 显热交换与 `+0.10003 kg/s` 冠层蒸腾水汽源项。各控制方程在第 1 步、第 50 步、第 100 步与第 150 步的初始残差见下表，动量、能量与比湿方程均收敛至 $10^{-4}$ 至 $10^{-7}$ 量级。
+在求解记录中，`solarLoadModel metadata` 匹配到六张表面，总短波功率为 `1,956,060 W`。`simpleGrass` 在 `ground` 上释放水汽 `0.06835 kg/s`，对应潜热冷却功率 `170,874 W`。`simplifiedVegetation` 另给出 `70,217 W` 的显热交换和 `0.10003 kg/s` 的水汽源项。
+
+可以先核对草地的两列输出。将蒸发率乘以汽化潜热，$0.06835\times2.5\times10^6\approx170{,}875\ \mathrm W$，与记录的冷却功率在舍入精度内一致。水汽进入空气，潜热项从显热收支中扣除，因此两项符号相反。
 
 | 求解变量 | 第 1 步残差 | 第 50 步残差 | 第 100 步残差 | 第 150 步残差 |
 | :--- | :---: | :---: | :---: | :---: |
@@ -144,15 +152,19 @@ $$e = \frac{p\thinspace w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}
 | $k$ | `1.00e+00` | `1.11e-02` | `1.49e-04` | `2.97e-06` |
 | $\varepsilon$ | `7.04e-02` | `1.28e-03` | `2.28e-04` | `2.01e-04` |
 
-## 5. 行人高度采样、Ladybug 太阳 MRT 与空间 UTCI
+到第 `150` 步，速度分量和比湿的初始残差已低于 `1e-4`。压力修正变量 `p_rgh` 的初始残差从第 `100` 步的 `2.05e-03` 变为 `2.09e-03`，焓也仍在 `2.50e-04` 左右。源项的量纲与符号相符，尚需延长迭代并对照背风区的温度和风速，才能判断下游热环境指标是否稳定。
+
+## 5. 空气场采样与日照条件下的平均辐射温度
 
 ![室外太阳 MRT 计算、空间 UTCI 评估与双图层预览局部画布](assets/workflow-03-outdoor-umcf-hb-radiance/gh_snippet_05_solar_mrt_utci_preview.png)
 
 后处理阶段将地面 $z = 0.0\text{ m}$ 处的 `48 × 32` 规则网格经 `BF Post Probe Grid` 沿 `+Z` 抬升 `1.5 m` 至行人高度，提取 `U`、`T` 与 `w` 三场（共 `1,536` 点，亭体内部 `36` 点按原索引置空，有效流体点 `1,500` 个）。`BF Run PostProcess` 输出结果后送入 `BF Load Probe Result` 加载物理场与风速矢量。该组件的 `color_mode_` 端口提供 `0` 单元常色、`1` 连续平滑、`2` 格心点连续插值与 `3` 邻域平滑滤波四种显示模式（本案采用 `1`），并与 `LB Color Range` 索引 `1` 对应的 `Nuanced` 连续色带（区别于索引 `0` 的 `Original` 色带）联动着色。
 
-下方 Ladybug 太阳辐射热舒适支路彻底取代了人工拍脑袋的常数 MRT 假设。`LB Import EPW` 读取同一份北京 TMYx 气象文件，经 `LB Apply Analysis Period` 截取 7 月 21 日 12 时至 14 时的干球温度、法向直射辐射（`845 W/m²`）、水平散射辐射（`134 W/m²`）与水平红外辐射后，连入 `LB Outdoor Solar MRT` 运行 SolarCal 人体辐射模型。`LB Deconstruct Data` 与 `List Item` 取出 13 时日照平均辐射温度 `63.07 °C` 直接接入 `BF Spatial UTCI` 的 `_mrt_c_` 端口，与 CFD 采样得到的逐点风速、气温和比湿结合计算空间 `UTCI` 与 `RH`。右侧经 `Stream Filter` 与 `LB Preview VisualizationSet` 在边界预览、风温湿物理场与空间 UTCI 图层间自由切换。
+另一条支路由 `LB Import EPW` 读取同一份北京 TMYx 气象文件。用 `LB Apply Analysis Period` 截取 7 月 21 日 12 时至 14 时的干球温度、法向直射辐射、水平散射辐射与水平红外辐射，接入 `LB Outdoor Solar MRT`。所选小时的法向直射辐射为 `845 W/m²`，水平散射辐射为 `134 W/m²`。
 
-## 6. 行人高度微气候与空间 UTCI 结果
+用 `LB Deconstruct Data` 和 `List Item` 取出 13 时对应的 `63.07 °C`，接到 `BF Spatial UTCI` 的 `_mrt_c_`。这条连线为所有行人点提供同一个日照条件下的平均辐射温度。风速、气温和湿度逐点变化。通过 `Stream Filter` 与 `LB Preview VisualizationSet` 切换图层时，不能把 UTCI 色带直接当作亭子阴影的轮廓。
+
+## 6. 行人高度的风速、温湿度与 UTCI
 
 以下四张距地 `1.5 m` 水平切片图采用与画布一致的 `Nuanced` 色带、连续插值与外置三维图例在俯视视角下无头导出，亭体内部的 `36` 个置空单元留白显示。
 
@@ -185,9 +197,11 @@ $$e = \frac{p\thinspace w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}
 
 气温切片图呈现出显著的太阳辐射驱动热分层与南北非对称热边界层。随着西风掠过接收 `888.3 W/m²` 太阳辐射的庭院地面，行人高度气温沿下风向由 `31.09 °C` 逐渐升至 `33.8 °C`；受南立面强日照（`719.4 W/m²`）与北立面背阴（`294.8 W/m²`）差异影响，亭体南侧（图面下方）近壁空气温度明显高于北侧；在通风最弱的背风尾流区内，屋顶与立面显热滞留积聚，平均气温达 `36.01 °C`，近壁峰值达 `42.12 °C`。
 
-比湿切片图证实了草地与冠层蒸散水汽源项的真实物理贡献。空气比湿从入口来流 `0.01500 kg/kg` 沿下风向持续增湿，在未受扰动区达到 `0.01524 kg/kg`，在交换缓慢的背风尾流区水汽富集至 `0.01556 kg/kg`（峰值 `0.01611 kg/kg`），清晰再现了蒸发冷却与风场滞留的耦合效应。
+入口水汽含量为 `0.01500 kg/kg`，上游参考区平均为 `0.01524 kg/kg`，背风尾流区为 `0.01556 kg/kg`。同一背风区的平均水平风速为 `0.874 m/s`，低于参考区的 `1.927 m/s`。这些读数与水汽在低速尾流内积聚的现象一致。要分别估计草地与冠层的贡献，可保持同一辐射输入，逐项切换蒸散源后比较相同点位。
 
-空间 UTCI 切片图在夏季日照 `MRT = 63.07 °C` 条件下呈现出 `11.01 °C` 的空间极差。侧向高速绕流带风冷效应显著，UTCI 最低为 `37.30 °C`（`Strong Heat Stress`）；而背风尾流区同时叠加了低风速（`0.10 m/s`）、高温热积聚（`42.12 °C`）与高湿水汽富集（`0.01611 kg/kg`），UTCI 跃升至 `48.31 °C`，较未受扰动区均值高 `9.57 °C`。按 UTCI 十级热应力分级，全平面 `1,500` 个有效点中有 `187` 点落入 `Strong Heat Stress`、`1,301` 点落入 `Very Strong Heat Stress`、`12` 点位于背风死角区进入 `Extreme Heat Stress`。如需进一步计入建筑墙体与土壤多孔介质的热湿蓄放过程，可参见 [官方教程 04 街谷 Room 级 HAM 与树冠植被](Case-UMCF-Tutorial-04-StreetCanyon-CFDHAM-Veg.md) 与 [foamMultiRun 空气与土壤双区域共轭传热](Case-UMCF-04-MultiRegion-CHT.md)。
+全平面 UTCI 从 `37.30 °C` 到 `48.31 °C`，相差 `11.01 °C`。以区域均值比较，背风区为 `43.08 °C`，比上游参考区的 `38.74 °C` 高 `4.34 °C`。这两项统计分别描述极端点之间和典型区域之间的差异。两区使用相同的平均辐射温度，因此应结合风速、气温和湿度解释差异。
+
+`1,500` 个有效点中，`187` 点为 `Strong Heat Stress`，`1,301` 点为 `Very Strong Heat Stress`，背风处另有 `12` 点为 `Extreme Heat Stress`。若要进一步求解墙体和土壤的蓄热过程，可参阅[街谷墙体与树冠](Case-UMCF-Tutorial-04-StreetCanyon-CFDHAM-Veg.md)与[空气和土壤共轭传热](Case-UMCF-04-MultiRegion-CHT.md)。
 
 ## 参考文献
 

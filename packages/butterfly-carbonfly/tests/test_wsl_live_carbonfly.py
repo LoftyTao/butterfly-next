@@ -2,12 +2,13 @@
 
 Executes real ``blockMesh``, ``foamRun -solver multicomponentFluid``, and
 ``foamPostProcess`` inside WSL2 on indoor CO2 dispersion rooms including:
-1. Steady-state Split-AC recirculation (``outletMappedUniformInlet``) + P1 radiation + IAQ/Gagge.
+1. Transient Split-AC recirculation (``outletMappedUniformInlet``) + P1 radiation + IAQ/Gagge.
 2. Transient sinusoidal human respiration (``flowRateInletVelocity`` sine) + dynamic window.
 """
 from __future__ import annotations
 
 import math
+import re
 from pathlib import Path
 import pytest
 
@@ -35,10 +36,12 @@ from butterfly_carbonfly.writer import (
 pytestmark = pytest.mark.wsl_live
 
 
-def _require_multicomponent_solver() -> None:
+def _require_multicomponent_solver(*, optional_library: bool = False) -> None:
     status = check_carbonfly_solver()
     if not status["wsl_available"] or not status["multicomponent_available"]:
         pytest.skip(f"OpenFOAM v13 multicomponentFluid unavailable in WSL2: {status}")
+    if optional_library and not status["bf_carbonfly_steady_installed"]:
+        pytest.skip("Build the optional library with python -m butterfly_solvers.carbonfly")
 
 
 def _box_faces(lx: float = 2.0, ly: float = 2.0, lz: float = 2.0) -> dict[str, Face3D]:
@@ -52,6 +55,107 @@ def _box_faces(lx: float = 2.0, ly: float = 2.0, lz: float = 2.0) -> dict[str, F
     }
 
 
+@pytest.mark.parametrize("numerics", [
+    "default", "transient-damped", "hydrostatic-independent", "transient-robust",
+])
+def test_wsl_live_hydrostatic_window_strict_residuals(tmp_path: Path, numerics: str):
+    """Check a cold opening, P1 and all final outer residuals using the actual runner."""
+    from butterfly_carbonfly.convergence import audit_transient
+
+    _require_multicomponent_solver(optional_library=numerics == "transient-robust")
+    faces = _box_faces()
+    window = BoundarySurface(
+        "window", faces.pop("xmax"),
+        OpeningBC(total_pressure=0, ambient_temperature_k=285.15, co2_ppm=400),
+        surface_type="Opening",
+    )
+    window.properties.carbonfly.role = "dynamic_window"
+    walls = [BoundarySurface(name, face, WallBC(temperature_k=295.15), surface_type="Wall")
+             for name, face in faces.items()]
+    model = Model(
+        "cold_window", surfaces=[window, *walls],
+        mesh_settings=MeshSettings(
+            backend="blockMesh",
+            block_mesh=BlockMeshSettings((0, 0, 0), (2, 2, 2), cell_size=0.25),
+        ),
+    )
+    cf = model.properties.carbonfly
+    cf.simulation_mode = "transient"
+    cf.ambient_co2_ppm = 1000
+    cf.ambient_temperature_k = 300
+    cf.end_time = cf.write_interval = 0.025
+    cf.delta_t = cf.max_delta_t = 0.005
+    case = model.to_carbonfly_case(tmp_path / "window", numerics=numerics)
+    res, _ = run_carbonfly_case(case, run_mesh=True, check=False, timeout=180.0)
+    assert res.ok, res.stderr[-2000:]
+    with (case / "log.multicomponentFluid").open(encoding="utf-8") as log:
+        report = audit_transient(log, cf.end_time)
+    assert report["ok"] and report["steps"] == 5, report
+
+
+def test_wsl_live_signed_fan_volume_rates_with_pressure_opening(tmp_path: Path):
+    """Integrate actual patch fluxes on a mesh with non-nominal grille areas."""
+    from butterfly_carbonfly.convergence import audit_transient
+
+    _require_multicomponent_solver(optional_library=True)
+    faces = _box_faces()
+    rate = 0.72
+    ports = []
+    for face, role, pair in (("xmin", "supply", "return"), ("xmax", "return", "supply")):
+        bc = RecirculationBC(
+            pair_patch="fan_" + pair, role=role, direction=(1, 0, 0),
+            flow_rate_m3_s=rate, area_m2=3.6, delta_temp_k=0,
+        )
+        port = BoundarySurface("fan_" + role, faces.pop(face), bc,
+                               surface_type="Inlet" if role == "supply" else "Outlet")
+        port.properties.carbonfly.role = "fan_" + role
+        ports.append(port)
+    window = BoundarySurface(
+        "window", faces.pop("ymin"),
+        OpeningBC(total_pressure=0, ambient_temperature_k=285.15, co2_ppm=400),
+        surface_type="Opening",
+    )
+    window.properties.carbonfly.role = "dynamic_window"
+    walls = [BoundarySurface(k, f, WallBC(temperature_k=295.15), surface_type="Wall")
+             for k, f in faces.items()]
+    model = Model(
+        "fan_room", surfaces=[*ports, window, *walls],
+        mesh_settings=MeshSettings(
+            backend="blockMesh",
+            block_mesh=BlockMeshSettings((0, 0, 0), (2, 2, 2), cell_size=0.5),
+        ),
+    )
+    cf = model.properties.carbonfly
+    cf.simulation_mode = "transient"
+    cf.ambient_co2_ppm = 1000
+    cf.ambient_temperature_k = 300
+    cf.end_time = cf.write_interval = 0.005
+    cf.delta_t = cf.max_delta_t = 0.001
+    case = model.to_carbonfly_case(tmp_path / "fan", numerics="transient-robust")
+    res, _ = run_carbonfly_case(case, run_mesh=True, check=False, timeout=180)
+    assert res.ok, res.stderr[-2000:]
+    with res.log_file.open(encoding="utf-8") as log:
+        audit = audit_transient(log, cf.end_time)
+    assert audit["ok"] and audit["passed"] == 5, audit
+
+    def face_values(field, patch):
+        text = (case / "0.005" / field).read_text(encoding="utf-8")
+        values = re.search(rf"\b{patch}\s*\{{[^}}]*?\bvalue\s+([^;]+);", text)
+        assert values, (field, patch)
+        data = values[1]
+        if data.startswith("uniform "):
+            return [float(data.split()[1])] * 16
+        numbers = data.split("(", 1)[1].split(")", 1)[0].split()
+        assert len(numbers) == 16
+        return [float(n) for n in numbers]
+
+    for patch, expected in (("fan_supply", -rate), ("fan_return", rate)):
+        phi, rho = face_values("phi", patch), face_values("rho", patch)
+        rates = [f / r for f, r in zip(phi, rho, strict=True)]
+        assert all(q * expected > 0 for q in rates)
+        assert sum(rates) == pytest.approx(expected, rel=1e-7)
+
+
 def test_wsl_live_check_solver():
     status = check_carbonfly_solver()
     assert status["wsl_available"] is True
@@ -59,10 +163,58 @@ def test_wsl_live_check_solver():
     assert "libmulticomponentFluid.so" in status["lib_multicomponent_fluid"]
 
 
-def test_wsl_live_steady_ventilated_room_with_p1_radiation(tmp_path: Path):
-    """Run steady multicomponentFluid with inlet/outlet + warm body wall + P1 radiation."""
-    _require_multicomponent_solver()
+@pytest.mark.parametrize("ranks,numerics", [(1, "steady-staged"), (2, "steady-staged"), (1, "steady-staged-co2")])
+def test_wsl_live_staged_steady_restarts_and_writes_final_fields(tmp_path: Path, ranks: int, numerics: str):
+    """Exercise the real OF13 stage switch, including a decomposed small mesh."""
     from butterfly.boundarycondition import PressureOutletBC, VelocityInletBC
+    from butterfly_carbonfly.convergence import audit_steady
+
+    _require_multicomponent_solver(optional_library=True)
+    faces = _box_faces()
+    surfaces = [
+        BoundarySurface("inlet", faces.pop("xmin"), VelocityInletBC(
+            velocity=(0.5, 0, 0), temperature_k=295.15, co2_ppm=400,
+        ), surface_type="Inlet"),
+        BoundarySurface("outlet", faces.pop("xmax"), PressureOutletBC(
+            temperature_k=295.15,
+        ), surface_type="Outlet"),
+        BoundarySurface("mouth", faces.pop("ymin"), HumanRespirationBC(
+            breathing_rate_l_min=7.2, co2_ppm=46000, exhale_temp_k=309.15,
+            mouth_area_m2=4, direction=(0, 1, 0), transient_sinusoidal=False,
+        ), surface_type="Inlet"),
+    ]
+    surfaces.extend(
+        BoundarySurface(name, face, WallBC(temperature_k=296.15 if name == "ymax" else 295.15))
+        for name, face in faces.items()
+    )
+    model = Model("two_stage", study_type="indoor", surfaces=surfaces, mesh_settings=MeshSettings(
+        backend="blockMesh", n_processors=ranks,
+        block_mesh=BlockMeshSettings((0, 0, 0), (2, 2, 2), cell_size=0.5),
+    ))
+    cf = model.properties.carbonfly
+    cf.ambient_co2_ppm, cf.ambient_temperature_k = 1000, 298.15
+    cf.end_time = 1000
+    case = model.to_carbonfly_case(tmp_path / "case", numerics=numerics)
+    result, series = run_carbonfly_case(
+        case, run_mesh=True, n_processors=ranks, check=False, timeout=240,
+    )
+    assert result.ok, result.stdout[-1000:] + result.stderr[-500:]
+    assert "expected either } or EOF" not in result.stdout + result.stderr
+    report = audit_steady((case / "log.multicomponentFluid").read_text().splitlines())
+    assert report["ok"] and report["warmup_iteration"] < report["iteration"]
+    assert report["first_iteration"] == report["warmup_iteration"] + 1
+    assert len(series["CO2"]) == report["converged_in"]
+    assert (case / str(report["converged_in"]) / "CO2").is_file()
+
+
+@pytest.mark.parametrize("numerics", ["default", "steady-excess"])
+def test_wsl_live_steady_ventilated_room_with_p1_radiation(tmp_path: Path, numerics: str):
+    """Run steady multicomponentFluid with inlet/outlet + warm body wall + P1 radiation."""
+    from butterfly.boundarycondition import PressureOutletBC, VelocityInletBC
+    from butterfly_carbonfly.convergence import audit_steady
+
+    shifted = numerics == "steady-excess"
+    _require_multicomponent_solver(optional_library=shifted)
 
     faces = _box_faces(2.0, 2.0, 2.0)
     inlet = BoundarySurface(
@@ -93,17 +245,25 @@ def test_wsl_live_steady_ventilated_room_with_p1_radiation(tmp_path: Path):
     )
     cf = model.properties.carbonfly
     cf.simulation_mode = "steady"
-    cf.ambient_co2_ppm = 500.0
+    cf.ambient_co2_ppm = 1000.0 if shifted else 500.0
     cf.ambient_temperature_k = 295.15
     cf.turbulence_model = "RNGkEpsilon"
     cf.radiation.enabled = True
-    cf.end_time = 200.0
+    cf.end_time = 1000.0 if shifted else 200.0
     cf.delta_t = 1.0
     cf.write_interval = 200.0
 
-    case_dir = write_carbonfly_case(model, tmp_path / "steady_vent_case")
+    case_dir = write_carbonfly_case(model, tmp_path / "steady_vent_case", numerics=numerics)
     res, _ = run_carbonfly_case(case_dir, run_mesh=True, check=False, timeout=180.0)
     assert res.ok, f"Steady multicomponentFluid failed (rc={res.returncode}):\n{res.stdout[-2000:]}\n{res.stderr[-1000:]}"
+    assert 'Creating fvConstraints from "system/fvConstraints"' in res.stdout
+    assert "Selecting finite volume constraint type limitTemperature" in res.stdout
+    if shifted:
+        report = audit_steady(res.stdout.splitlines())
+        assert report["ok"] and report["tracer"] == "CO2Excess"
+        assert report["co2_l1_defect_over_supply"] < 1e-5
+        final = case_dir / str(report["converged_in"])
+        assert (final / "CO2").is_file() and (final / "CO2Excess").is_file()
 
     pp = postprocess_carbonfly_case(
         case_dir,
@@ -117,14 +277,18 @@ def test_wsl_live_steady_ventilated_room_with_p1_radiation(tmp_path: Path):
     for idx in (0, 1, 2):
         assert pp["co2_ppm"][idx] is not None and math.isfinite(pp["co2_ppm"][idx])
         assert 400.0 < pp["co2_ppm"][idx] < 650.0
+        if shifted:
+            assert pp["co2_ppm"][idx] == pytest.approx(500.0, abs=0.05)
     assert pp["co2_ppm"][3] is None
     assert pp["iaq"].n_valid == 3 and pp["iaq"].n_missing == 1
     assert pp["comfort"]["n_valid"] == 3 and pp["comfort"]["set_c"][3] is None
 
 
-def test_wsl_live_split_ac_recirculation_and_postprocess(tmp_path: Path):
+@pytest.mark.parametrize("numerics", ["default", "transient-excess"])
+def test_wsl_live_split_ac_recirculation_and_postprocess(tmp_path: Path, numerics: str):
     """Run transient multicomponentFluid with Split-AC outletMappedUniformInlet + P1 radiation."""
-    _require_multicomponent_solver()
+    shifted = numerics == "transient-excess"
+    _require_multicomponent_solver(optional_library=shifted)
     faces = _box_faces(2.0, 2.0, 2.0)
 
     ac_supply = BoundarySurface(
@@ -180,11 +344,19 @@ def test_wsl_live_split_ac_recirculation_and_postprocess(tmp_path: Path):
     cf.max_delta_t = 0.1
     cf.write_interval = 0.5
 
-    case_dir = write_carbonfly_case(model, tmp_path / "split_ac_case")
+    case_dir = write_carbonfly_case(model, tmp_path / "split_ac_case", numerics=numerics)
     assert "outletMappedUniformInlet" in (case_dir / "0" / "CO2").read_text(encoding="utf-8")
 
     res, residuals = run_carbonfly_case(case_dir, run_mesh=True, check=False, timeout=180.0)
     assert res.ok, f"multicomponentFluid failed (rc={res.returncode}):\n{res.stdout[-2000:]}\n{res.stderr[-1000:]}"
+    if shifted:
+        from butterfly_carbonfly.convergence import audit_transient
+
+        with res.log_file.open(encoding="utf-8") as log:
+            result = audit_transient(log, cf.end_time)
+        assert result["ok"] and result["steps"] == result["passed"] == 500
+        assert result["tracer"] == "CO2Excess"
+        assert result["max_co2_l1_defect_over_supply"] < 1e-5
 
     # Decoupled foamPostProcess probing + IAQ + Gagge comfort (including an out-of-domain point!)
     probe_pts = [(0.5, 1.0, 1.0), (1.0, 1.0, 1.0), (1.5, 1.0, 1.0), (50.0, 50.0, 50.0)]
@@ -206,6 +378,8 @@ def test_wsl_live_split_ac_recirculation_and_postprocess(tmp_path: Path):
     for idx in (0, 1, 2):
         assert pp["co2_ppm"][idx] is not None and math.isfinite(pp["co2_ppm"][idx])
         assert 700.0 < pp["co2_ppm"][idx] < 900.0
+        if shifted:
+            assert pp["co2_ppm"][idx] == pytest.approx(800.0, abs=0.01)
     # Out-of-domain point strictly preserved as None
     assert pp["co2_ppm"][3] is None
 

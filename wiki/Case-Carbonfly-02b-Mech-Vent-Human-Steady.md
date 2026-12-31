@@ -1,14 +1,14 @@
 # 机械通风与 LOD0 人体稳态求解
 
-室内混合通风服务于在室人员时，送风射流、人体体表热羽流与嘴部二氧化碳呼出气流同时作用于空间流场。与不含人员源的空室算例相比，连续呼气在空间内形成高浓度高温动量源，在人体前方与头顶生成局部上升羽流。稳态多组分求解直接针对平衡状态迭代，可在较短耗时内得到全室气流组织与呼吸羽流结构。
+在[无排放房间](Case-Carbonfly-01b-Mech-Vent-Steady.md)中，稳态 CO₂ 浓度可以直接与送风浓度比较。加入一名持续呼气的人体后，回风还要带走口部排入的 CO₂。此时即使送风和回风的空气质量流率已经接近，组分收支仍可能相差很大。
 
 本文以 Grasshopper 案例 [`examples/grasshopper/carbonfly/02b_simple_mech_vent_human_lod0_steadystate.gh`](../examples/grasshopper/carbonfly/02b_simple_mech_vent_human_lod0_steadystate.gh) 为对象。
 
 该算例对应亚琛工业大学能源效率与可持续建筑研究所 RWTH Aachen University, Institute of Energy Efficiency and Sustainable Building (E3D) 开源项目 [`RWTH-E3D/carbonfly`](https://github.com/RWTH-E3D/carbonfly) 的含人体机械通风稳态基准。
 
-空室稳态工况见 [机械通风混合室稳态求解](Case-Carbonfly-01b-Mech-Vent-Steady.md)，同构型瞬态工况见 [机械通风与 LOD0 人体瞬态求解](Case-Carbonfly-02a-Mech-Vent-Human-Transient.md)。
+沿 Grasshopper 画布分别追踪送风口、口部和回风口。先估算充分混合时的排风浓度，再核对三个边界的积分通量，最后用穿过人体的剖面观察呼吸带与全室均值的差异。房间浓度随时间的变化见[机械通风与 LOD0 人体瞬态求解](Case-Carbonfly-02a-Mech-Vent-Human-Transient.md)。
 
-## 1. 物理模型与理论基准
+## 1. 持续呼气时的排风浓度估算
 
 ### 1.1 计算域与人体呼吸参数
 
@@ -44,7 +44,7 @@ $$Y_{\text{CO}_2} = \frac{x_{\text{CO}_2} M_{\text{CO}_2}}{x_{\text{CO}_2} M_{\t
 
 $$C_{\infty,\text{vol}} = C_{\text{sup}} + \frac{\dot{V}_{\text{exh}} C_{\text{exh}}}{\dot{V}_{\text{sup}}} = 400 + \frac{1.20 \times 10^{-4} \times 46000}{0.098} = 456.33\text{ ppm}$$
 
-计入呼气体积流量对总排风量的贡献后，体积平衡值为 $C _ {\infty,\text{net}} = (\dot{V} _ {\text{sup}} C _ {\text{sup}} + \dot{V} _ {\text{exh}} C _ {\text{exh}}) / (\dot{V} _ {\text{sup}} + \dot{V} _ {\text{exh}}) = 455.77\text{ ppm}$。按边界实际质量流量核算，可压缩精确质量平衡排风浓度为 $C _ {\infty,\text{mass}} = 454.70\text{ ppm}$。
+计入呼气体积流量对总排风量的贡献后，体积平衡值为 $C _ {\infty,\text{net}} = (\dot{V} _ {\text{sup}} C _ {\text{sup}} + \dot{V} _ {\text{exh}} C _ {\text{exh}}) / (\dot{V} _ {\text{sup}} + \dot{V} _ {\text{exh}}) = 455.77\text{ ppm}$。按边界质量流量与组分对流通量估算，排风参考浓度为 $C _ {\infty,\text{mass}} = 454.70\text{ ppm}$。
 
 ## 2. 开洞房间与简化人体搭建
 
@@ -94,7 +94,7 @@ $$C_{\infty,\text{vol}} = C_{\text{sup}} + \frac{\dot{V}_{\text{exh}} C_{\text{e
 
 `BF Model` 接收展平的 `All Faces` 与 `mesh_settings`，`_study_type_` 设为 `indoor`，`_name_` 设为 `02b_simple_mech_vent_human_lod0_steadystate`，规范化标识为 `bf_02b_simple_mech_vent_human_lod0_steadystate`。
 
-`BF Carbonfly Properties` 设 `_sim_mode_ = steady`，启用稳态 SIMPLE 迭代，区别于 [机械通风与 LOD0 人体瞬态求解](Case-Carbonfly-02a-Mech-Vent-Human-Transient.md) 的 `transient` 模式与 `0.05 s` 时间步。
+把 `BF Carbonfly Properties` 的 `_sim_mode_` 设为 `steady`。人体端保持恒定呼气，使口部的速度、温度和组分边界与求取定常解的目标一致。
 
 其余参数为 `_amb_co2_ppm_ = 1000.0`、`_amb_temp_c_ = 26.85`、`P1 Radiation = True`、`_turbulence_ = RNGkEpsilon`、`End Time = 2000`、`_delta_t_ = 1.0` 与 `_write_int_ = 100`。`BF Model.model` 另行连入 `BF Visualize by BC`。
 
@@ -142,22 +142,26 @@ $$C_{\infty,\text{vol}} = C_{\text{sup}} + \frac{\dot{V}_{\text{exh}} C_{\text{e
 
 九面躯干合计 `1,148` 面、总面积 `1.2141 m²`，与几何面积 `1.2147 m²` 相差 `0.05%`。嘴部补丁保留 `8` 面、面积 `0.002580 m²`，与目标面积 `0.002500 m²` 相差 `3.2%`。
 
-## 4. 模型校验、稳态求解与守恒核算
+## 4. 空气与 CO₂ 的边界收支
 
 ![模型校验、Carbonfly 求解调度与网格质量检查 Grasshopper 局部画布](assets/carbonfly-02b-mech-vent-human-steady/gh_snippet_04_validate_and_run_cf.png)
 
 ### 4.1 求解过程与残差变化
 
-`CF Model` 分别驱动 `BF Validate Model` 与 `BF Run Carbonfly`。打开文件时 `Validate` 默认开启以检查几何闭合性、补丁命名与 Schema 约束。`BF Run Carbonfly` 的 `run_` 端口支持三态控制，`0` 或 `False` 仅待机写盘，`1` 或 `True` 启动带实时残差监控的交互式 TUI 窗口，`2` 为无窗口静默后台求解。计算时将 `Write Case` 与 `Run Solver` 切换为 `True` 或向 `run_` 传入 `2`，保持 `Run Mesh` 与 `Stage ext4` 开启。`case_dir` 同时输出至 `BF Check Mesh` 与 `BF Load Mesh`。
+将 `CF Model` 分别接入 `BF Validate Model` 与 `BF Run Carbonfly`。先检查几何闭合性、补丁命名与模型属性，再开启 `Write Case`。`Run Mesh` 与 `Stage ext4` 保持开启。从 `case_dir` 连接 `BF Check Mesh` 和 `BF Load Mesh`，建网后核对三个开放边界。
 
-四核并行求解执行 `2,000` 步 SIMPLE 迭代，纯计算耗时 `86.8 s`，挂钟耗时 `86.0 s`。鉴于稳态浮力多组分求解中可压缩密度、热浮力、 $\text{CO} _ 2$ 组分与 P1 辐射之间存在强非线性耦合，松弛因子采取较强欠松弛策略，将场松弛 `p_rgh` 与 `rho` 压低至 `0.2`，将速度、焓、 $\text{CO} _ 2$、湍流及辐射方程松弛压低至 `0.3`，以抑制迭代发散。各方程残差下降两个至三个数量级后在第 `2,000` 步写盘结束，始末残差见下表。
+本例含人体呼气源。要核对稳态收敛，可按[建模与核验方法](Guide-Methodology.md)构建可选库，将 `BF Run Carbonfly` 的 `_numerics_` 设为 `steady-staged`。`BF Carbonfly Properties` 保持 `_delta_t_ = 1`，将 `_end_time_` 设为 5,000，给预热和后续迭代留出足够步数。在 `report` 中分别查看预热切换步和最终停机步。
+
+确认写出目录和方案后，开启 `Run Solver` 观察交互监控窗口，或向 `run_` 输入 `2` 静默求解。预热阶段结束后，继续观察组分和压力残差在格式切换后的变化。
+
+下表和后续图件来自早期 2,000 步算例。该次计算在达到上限时仍有多项初始残差高于 `1e-5`，不能用这组浓度直接代表稳态平衡值。
 
 | 物理场方程 | 初始步残差 | 第 2,000 步残差 |
 | :--- | :---: | :---: |
 | 速度 $U_x$ | `1.00e+00` | `3.68e-03` |
 | 速度 $U_y$ | `1.00e+00` | `3.43e-03` |
 | 速度 $U_z$ | `1.00e+00` | `2.97e-03` |
-| 动压力 $p _ {\text{rgh}}$ | `8.63e-01` | `1.26e-02` |
+| 修正压力 $p _ {\text{rgh}}$ | `8.63e-01` | `1.26e-02` |
 | 显焓 $h$ | `1.00e+00` | `2.10e-03` |
 | 组分 $\text{CO} _ 2$ | `1.00e+00` | `2.60e-03` |
 | 辐射强度 $G$ | `1.00e+00` | `3.96e-04` |
@@ -181,14 +185,16 @@ $$C_{\infty,\text{vol}} = C_{\text{sup}} + \frac{\dot{V}_{\text{exh}} C_{\text{e
 
 送风与呼气总质量流量为 `0.116372 kg/s`，回风出流为 `0.116599 kg/s`，相对偏差 `0.195%`。回风口全部 `100` 个面均保持单向出流。全室体平均气温为 `21.83 °C`，回风质量加权均温为 `22.11 °C`。按定压比热容 `1005 J/(kg K)` 计算，通风带走净显热负荷约 `247 W`。
 
-无限步迭代的质量平衡排风极限为 $C _ {\infty,\text{mass}} = 454.70\text{ ppm}$，单区体积箱式模型为 $455.77\text{ ppm}$。第 `2,000` 步回风质量加权平均浓度为 `662.49 ppm`，面积加权 `665.46 ppm`，排风 $\text{CO} _ 2$ 质量通量 `1.1733e-04 kg/s` 高于总输入通量 `8.0381e-05 kg/s`。
+把表中的送风与呼气 CO₂ 对流通量相加，得到约 $8.0381\times10^{-5}\ \mathrm{kg/s}$。回风带出的量为 $1.1733\times10^{-4}\ \mathrm{kg/s}$，比两项之和高约 `46%`。相比之下，空气总质量流率只相差 `0.195%`。因此，空气收支接近并不足以判断 CO₂ 输运是否已达到稳态。
+
+回风浓度按质量流率加权为 `662.49 ppm`，按面积加权为 `665.46 ppm`，两者的差别远小于各自与 `454.70 ppm` 参考值的距离。重新核算时先确认收敛停机，再检查固定浓度边界上的扩散通量。只有将对流和扩散贡献都计入，才能评价完整的组分收支。
 
 > [!NOTE]
-> 本算例换气次数 `9.62 ACH` 与时间常数 `374.4 s` 对应较慢的稀释速率，且初始浓度设为 `1,000 ppm`。在 `0.3` 强欠松弛下，`2,000` 步清扫了初始超额背景 `545.3 ppm` 的 `61.9%`，尚处于向 `455 ppm` 渐近收敛的后段。全室体平均浓度 `615.49 ppm` 低于回风平均浓度 `662.49 ppm`，排污效率 $\varepsilon_c = (C _ {\text{out}} - C _ {\text{sup}}) / (\bar{C} _ {\text{room}} - C _ {\text{sup}}) = 1.22$。
+> 稳态迭代次数不能换算为房间的实际通风时间。这里的排污效率根据早期第 2,000 步的浓度估算。全室体平均浓度 `615.49 ppm` 低于回风平均浓度 `662.49 ppm`，排污效率 $\varepsilon_c = (C _ {\text{out}} - C _ {\text{sup}}) / (\bar{C} _ {\text{room}} - C _ {\text{sup}}) = 1.22$。
 
-## 5. 解耦切片采样与标准评估
+## 5. 人体中轴切片与分区统计
 
-![稳态解耦切片后处理、七国 IAQ、Gagge 热舒适与视口切换 Grasshopper 局部画布](assets/carbonfly-02b-mech-vent-human-steady/gh_snippet_05_steady_post_iaq_preview.png)
+![稳态解耦切片后处理、IAQ、Gagge 热舒适与视口切换 Grasshopper 局部画布](assets/carbonfly-02b-mech-vent-human-steady/gh_snippet_05_steady_post_iaq_preview.png)
 
 后处理模块独立于上游求解。上方泳道由 `Slice X (m)` 默认 `2.00 m` 驱动 `Construct Point`、`YZ Plane`、`Rectangle` 区间 `0 To 3.5` 乘 `0 To 3.0`、`Boundary Surfaces` 与 `Mesh Surface` 参数 `U = 24`、`V = 24`，构造 `576` 格点规则网格接入 `BF Post Probe Grid`。`_name_` 设为 `cf_slice`，`_fields_` 为 `CO2`、`T`、`U`。
 
@@ -198,7 +204,7 @@ $$C_{\infty,\text{vol}} = C_{\text{sup}} + \frac{\dot{V}_{\text{exh}} C_{\text{e
 
 下方 `BF Carbonfly IAQ Comfort` 设 `co2_unit_ = mass_fraction`，结合 `IAQ Standard` 切换七套国际标准，并在 `_outdoor_co2_ = 400`、相对湿度 `50.0%`、代谢率 `1.2 met`、服装热阻 `0.5 clo` 与 `sitting` 条件下计算 Gagge 双节点指标。右侧 `Stream Filter` 与 `LB Preview VisualizationSet` 切换边界着色、物理切片与派生指标。
 
-## 6. 稳态流场切片与计算假设
+## 6. 第 2,000 步的呼吸带与全室切片
 
 ### 6.1 呼气羽流、呼吸带分层与舒适统计
 
@@ -255,7 +261,7 @@ $$C_{\infty,\text{vol}} = C_{\text{sup}} + \frac{\dot{V}_{\text{exh}} C_{\text{e
 > LOD0 人体采用九面体几何与 `10` 倍缩放嘴部面积，呼气初速降为 $U _ {\text{mouth}} = 0.048\text{ m/s}$。近口气流比真实口腔射流更早受浮力主导向上偏转。
 
 > [!NOTE]
-> 稳态 `2,000` 步内对 `1,000 ppm` 初始背景仍保留部分衰减余量。逐秒浓度变化与正弦呼气脉冲过程见 [机械通风与 LOD0 人体瞬态求解](Case-Carbonfly-02a-Mech-Vent-Human-Transient.md)。
+> 这里的排污效率用于展示三个浓度读数如何组合。若需分析开机后的浓度衰减，可参考[机械通风瞬态案例](Case-Carbonfly-02a-Mech-Vent-Human-Transient.md)。若需分辨呼气与吸气阶段，可参考[正弦呼吸案例](Case-Carbonfly-05-Dynamic-Respiration.md)。
 
 ## 参考文献
 

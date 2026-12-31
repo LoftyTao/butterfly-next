@@ -1,12 +1,12 @@
 # 机械通风混合室稳态求解
 
-室内混合通风与集中热源叠加时，空间内同时存在强迫冷射流、上升浮力羽流、P1 热辐射交换与多组分气体输运四种耦合过程。与追踪时间历程的瞬态工况相比，稳态求解配方直接围绕定常平衡流场迭代，计算开销显著降低。本文沿 Grasshopper 画布自左向右记录该基准算例的几何建模、边界设定、网格质量、稳态收敛与后处理切片结果。
+一个持续散热的物体能改变房间的气流和温度，却未必会改变 CO₂ 的平衡浓度。本例把恒温热体悬在房间中央，只有顶棚送风口引入 CO₂。若回风口始终向外排气，充分迭代后，空气即使仍有明显的冷热分区，浓度也应处处接近送风的 `400 ppm`。
 
 本文以 Grasshopper 案例 [`examples/grasshopper/carbonfly/01b_simple_mech_vent_steadystate.gh`](../examples/grasshopper/carbonfly/01b_simple_mech_vent_steadystate.gh) 为对象。该算例对应亚琛工业大学能源效率与可持续建筑研究所 RWTH Aachen University, Institute of Energy Efficiency and Sustainable Building (E3D) 开源项目 [`RWTH-E3D/carbonfly`](https://github.com/RWTH-E3D/carbonfly) 的机械通风稳态基准。
 
-同几何构型的瞬态稀释过程见 [机械通风混合室瞬态求解](Case-Carbonfly-01a-Mech-Vent-Transient.md)。
+这给了稳态计算一个可以独立核对的目标。先由送回风通量检查空气收支，再看未消除的浓度差和组分残差。若要估算从 `1,000 ppm` 降到某个浓度需要多少分钟，见[机械通风混合室瞬态求解](Case-Carbonfly-01a-Mech-Vent-Transient.md)。
 
-## 1. 物理问题与控制方程
+## 1. 恒温热体与无源组分输运
 
 ### 1.1 几何尺寸与边界条件
 
@@ -16,7 +16,7 @@
 
 送风口以 $\mathbf{u} _ {\text{in}} = (0, 0, -0.5)\text{ m/s}$ 向下送入 $10.0\text{ °C}$、 $400\text{ ppm}$ 新风，名义送风量 $Q = 0.18\text{ m}^3/\text{s}$，换气次数 $24.7\text{ ACH}$，标称换气时间常数 $\tau_n = V _ {\text{air}} / Q \approx 146\text{ s}$。送风口水力直径 $D_h = 0.60\text{ m}$，按阿基米德数定义 $Ar = g \beta \Delta T D_h / U_0^2$ 估算，取重力加速度 $g = 9.81\text{ m/s}^2$、热膨胀系数 $\beta \approx 1/290\text{ K}^{-1}$、冷射流与室内空气及壁面的特征温差 $\Delta T \approx 8\text{ 至 }12\text{ K}$、送风速度 $U_0 = 0.5\text{ m/s}$，得到 $Ar \approx 0.65\text{ 至 }0.97$，超过 $0.6$，属于浮力与惯性力并重的强混合对流工况。
 
-六个围护壁面保持 $22.0\text{ °C}$、即 $295.15\text{ K}$ 的恒温无滑移条件。中央热体表面保持 $31.85\text{ °C}$、即 $305.0\text{ K}$ 的恒温无滑移条件，初始室温取 $26.85\text{ °C}$、即 $300.0\text{ K}$，两者均源自上游示例采用整开尔文温度的基准设定。顶部回风口施加零表压 $p _ {\text{rgh}} = 0\text{ Pa}$ 及 `inletOutlet` 零梯度出流条件。室内不含人体呼气等 $\text{CO} _ 2$ 释放源，无限迭代极限下的稳态浓度处处趋近于送风背景值 $400\text{ ppm}$。
+六个围护壁面保持 $22.0\text{ °C}$、即 $295.15\text{ K}$ 的恒温无滑移条件。中央热体表面保持 $31.85\text{ °C}$、即 $305.0\text{ K}$ 的恒温无滑移条件，初始室温取 $26.85\text{ °C}$、即 $300.0\text{ K}$，两者均源自上游示例采用整开尔文温度的基准设定。顶部回风口施加零表压 $p _ {\text{rgh}} = 0\text{ Pa}$ 及 `inletOutlet` 零梯度出流条件。
 
 ### 1.2 稳态多组分控制方程
 
@@ -32,7 +32,7 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot \left[\left(\alpha + \frac{\mu
 
 $$\nabla \cdot (\rho \mathbf{u} Y_{\text{CO}_2}) = \nabla \cdot \left[\left(\rho D_{\text{CO}_2} + \frac{\mu_t}{Sc_t}\right)\nabla Y_{\text{CO}_2}\right]$$
 
-式中 $p _ {\text{rgh}} = p - \rho \mathbf{g} \cdot \mathbf{x}$ 为扣除静水压头后的动压力，重力加速度 $\mathbf{g} = (0, 0, -9.81)\text{ m/s}^2$。湍流 Prandtl 数取 $Pr_t = 0.85$，湍流 Schmidt 数取 $Sc_t = 0.7$，湍流封闭选用 RNG $k\text{-}\varepsilon$ 模型。辐射源项 $S _ {\text{rad}}$ 由 P1 模型求解入射辐射强度 $G$ 给出，表面发射率与介质吸收率均取 Carbonfly 默认简化参数 $0.98$（用于室内灰体表面热辐射耦合近似，并不代表干燥洁净空气的真实红外吸收系数）。
+式中 $p _ {\text{rgh}} = p - \rho \mathbf{g} \cdot \mathbf{x}$ 为扣除静水压头后的修正压力，重力加速度 $\mathbf{g} = (0, 0, -9.81)\text{ m/s}^2$。湍流 Prandtl 数取 $Pr_t = 0.85$，湍流 Schmidt 数取 $Sc_t = 0.7$，湍流封闭选用 RNG $k\text{-}\varepsilon$ 模型。辐射源项 $S _ {\text{rad}}$ 由 P1 模型求解入射辐射强度 $G$ 给出，表面发射率与介质吸收率均取 Carbonfly 默认简化参数 $0.98$（用于室内灰体表面热辐射耦合近似，并不代表干燥洁净空气的真实红外吸收系数）。
 
 $$-\nabla \cdot \left(\frac{1}{3\kappa}\nabla G\right) = \kappa (4\sigma T^4 - G), \qquad S_{\text{rad}} = \kappa (G - 4\sigma T^4)$$
 
@@ -40,7 +40,7 @@ $$-\nabla \cdot \left(\frac{1}{3\kappa}\nabla G\right) = \kappa (4\sigma T^4 - G
 
 $$Y_{\text{CO}_2} = \frac{x_{\text{CO}_2} M_{\text{CO}_2}}{x_{\text{CO}_2} M_{\text{CO}_2} + (1 - x_{\text{CO}_2}) M_{\text{air}}}, \qquad x_{\text{CO}_2} = C_{\text{ppm}} \times 10^{-6}$$
 
-## 2. 开洞房间与暖通边界搭建
+## 2. 顶棚送回风与围护边界
 
 在米制单位的 Rhino 8 文档中打开 [`01b_simple_mech_vent_steadystate.gh`](../examples/grasshopper/carbonfly/01b_simple_mech_vent_steadystate.gh)。写出、求解与后处理开关默认保持关闭，仅上游模型校验开关处于开启状态。
 
@@ -88,7 +88,7 @@ $$Y_{\text{CO}_2} = \frac{x_{\text{CO}_2} M_{\text{CO}_2}}{x_{\text{CO}_2} M_{\t
 
 `BF Model` 接收展平后的 `All Faces` 与 `mesh_settings`，`_study_type_` 设为 `indoor`，`_name_` 设为 `01b_simple_mech_vent_steadystate`。底层规范化后的算例名称为 `bf_01b_simple_mech_vent_steadystate`。模型同时分出一条支路接入 `BF Visualize by BC`，供下游预览边界着色。
 
-`BF Carbonfly Properties` 接收 `BF Model` 输出并配置八项参数。`_sim_mode_` 设为 `steady` 以激活稳态 SIMPLE 迭代框架，不同于 [机械通风混合室瞬态求解](Case-Carbonfly-01a-Mech-Vent-Transient.md) 的 `transient` 模式。
+将 `BF Model` 的输出接入 `BF Carbonfly Properties`，把 `_sim_mode_` 设为 `steady`。下方的初始浓度只决定迭代从哪个组分场开始。送风口的 `400 ppm` 则在整个求解过程中持续约束入口。
 
 `_amb_co2_ppm_` 设为 `1000`，`_amb_temp_c_` 设为 `26.85`。布尔开关 `P1 Radiation` 设为 `True` 连入 `_radiation_`，`_turbulence_` 设为 `RNGkEpsilon`。滑块 `End Time` 设为 `2000` 连入 `_end_time_`，`_delta_t_` 设为 `1.0`，`_write_int_` 设为 `100`。
 
@@ -130,7 +130,7 @@ $$Y_{\text{CO}_2} = \frac{x_{\text{CO}_2} M_{\text{CO}_2}}{x_{\text{CO}_2} M_{\t
 
 九个补丁全部保留完整，最大非正交角 `31.33°`，最大扭曲度 `0.374`。
 
-## 4. 模型校验、稳态求解与守恒核算
+## 4. 稳态停机与送回风收支
 
 ![模型校验、Carbonfly 求解与网格检查 Grasshopper 局部画布](assets/carbonfly-01b-mech-vent-steady/gh_snippet_04_validate_and_run_cf.png)
 
@@ -138,16 +138,18 @@ $$Y_{\text{CO}_2} = \frac{x_{\text{CO}_2} M_{\text{CO}_2}}{x_{\text{CO}_2} M_{\t
 
 上方 `BF Validate Model` 接收 `CF Model`，由默认开启的 `Validate` 开关在写出字典前校验几何闭合性、补丁命名与 Schema 规范。下方 `BF Run Carbonfly` 中 `Run Mesh` 与 `Stage ext4` 默认为 `True`，`Write Case` 与 `Run Solver` 默认为 `False`。
 
-`BF Run Carbonfly` 的 `run_` 端口采用三态控制，`0` 或 `False` 仅待机写盘，`1` 或 `True` 启动带实时残差与停机控制的交互式 TUI 窗口，`2` 执行无窗口静默后台求解。将 `Write Case` 与 `Run Solver` 切为 `True`，或向 `run_` 传入整数 `2`，组件依次调用 `blockMesh`、`surfaceFeatures`、`snappyHexMesh`、四核 `decomposePar`、稳态 `foamRun -solver multicomponentFluid` 与 `reconstructPar`。右侧 `BF Check Mesh` 与 `BF Load Mesh` 从 `case_dir` 承接算例路径。
+先把 `Write Case` 切为 `True`，检查 `BF Run Carbonfly` 的 `report`。开启 `Run Solver` 后可在交互窗口观察残差，向 `run_` 传入 `2` 可静默运行。建网后从 `case_dir` 连接 `BF Check Mesh` 和 `BF Load Mesh`，确认送风、回风和中央热体各有独立补丁。
 
-四核并行求解执行 `2,000` 步 SIMPLE 迭代，求解器耗时 `75.08 s`，包含建网与同步在内的全流程耗时 `111.21 s`。稳态浮力多组分求解中，可压缩密度、温度浮力、 $\text{CO} _ 2$ 组分与 P1 辐射之间存在强非线性耦合，因此将场松弛因子 `p_rgh` 与 `rho` 压低至 `0.2`，将速度、焓、 $\text{CO} _ 2$、湍流及辐射方程松弛压低至 `0.3`，以抑制迭代初期的振荡与发散。受下冲冷射流与上升热羽流反向浮力剪切影响，大尺度涡保持轻微准定常波动，计算在第 `2,000` 步正常写盘结束，未触及 $10^{-4}$ 停机阈值。各物理场初始残差见下表。
+本例只有一个新风入口，热体不排放 CO₂。接近均匀的送风浓度时，组分场差异很小，归一化残差可能对舍入误差敏感。按[建模与核验方法](Guide-Methodology.md)构建可选库，向 `_numerics_` 输入 `steady-excess`，可求解相对于送风浓度的质量分数差。输出的 `CO2` 仍为完整质量分数，`report` 另列原组分方程的不平衡比。差值残差与原方程不平衡比都应检查。
+
+原画布以 2,000 步为上限。下表及后续切片沿用早期直接求解 CO₂ 的计算。第 2,000 步的压力和组分初始残差仍高于当前 `1e-5` 的目标，表中数值反映该次迭代的状态。
 
 | 物理场方程 | 初始步残差 | 第 2,000 步残差 |
 | :--- | :---: | :---: |
 | 速度 $U_x$ | `1.00e+00` | `2.54e-03` |
 | 速度 $U_y$ | `1.00e+00` | `2.52e-03` |
 | 速度 $U_z$ | `1.00e+00` | `1.83e-03` |
-| 动压力 $p _ {\text{rgh}}$ | `8.59e-01` | `9.37e-03` |
+| 修正压力 $p _ {\text{rgh}}$ | `8.59e-01` | `9.37e-03` |
 | 显焓 $h$ | `1.00e+00` | `1.55e-03` |
 | 组分 $\text{CO} _ 2$ | `1.00e+00` | `4.22e-03` |
 | 辐射强度 $G$ | `1.00e+00` | `5.18e-04` |
@@ -169,9 +171,11 @@ $$Y_{\text{CO}_2} = \frac{x_{\text{CO}_2} M_{\text{CO}_2}}{x_{\text{CO}_2} M_{\t
 
 进出口质量流量相对误差为 `0.0858%`，回风口全部 `90` 个网格面均为正值单向出流。冷新风流经房间后质量加权温度由 `10.00 °C` 升至 `19.33 °C`。按定压比热容 $c_p = 1005\text{ J/(kg K)}$ 计算，通风气流带走的净显热负荷为 $\dot{Q} _ {\text{vent}} = \dot{m} c_p (T _ {\text{out}} - T _ {\text{in}}) \approx 2,067\text{ W}$。该换热量由中央 `31.85 °C` 热体与六面 `22.0 °C` 墙体通过对流与 P1 辐射提供，此时全室体平均温度为 `18.26 °C`。
 
-由于算例不含内部 $\text{CO} _ 2$ 释放源，无限步稳态迭代极限浓度为 `400 ppm`。在松弛因子 `0.3` 条件下完成 `2,000` 步迭代后，初始 `1,000 ppm` 背景中 `600 ppm` 超额量已稀释 `89.2%`。全室体积平均浓度降至 `464.69 ppm`，最低 `396.70 ppm`，最高 `489.24 ppm`，回风口截面平均为 `479.54 ppm`。稳态配方跳过物理时间步推进与库朗数约束，不保留开窗或开机后的逐秒浓度衰减历程；逐秒时序过程见 [机械通风混合室瞬态求解](Case-Carbonfly-01a-Mech-Vent-Transient.md)。
+同一步的全室体积平均浓度为 `464.69 ppm`，回风口截面平均为 `479.54 ppm`。全室相对送风仍有 `64.69 ppm` 的差值，约为初始差值的 `10.8%`。此时回风口全部单向出流，室内又没有 CO₂ 源，出口浓度持续高于入口便提示组分收支仍需核对。
 
-## 5. 解耦切片采样与标准评估
+全室最低和最高值分别为 `396.70 ppm` 与 `489.24 ppm`。最低值已略低于唯一入口的浓度。复算时可跟踪 $Y-Y_{\mathrm{sup}}$ 的极值和体积均值，检查残差降低后这些偏差是否一同缩小。即使所有采样点都进入同一空气品质等级，这项检查仍有意义。
+
+## 5. 切片采样与空气品质分级
 
 ![稳态解耦后处理、7 国 IAQ、Gagge 热舒适与视口切换 Grasshopper 局部画布](assets/carbonfly-01b-mech-vent-steady/gh_snippet_05_steady_post_iaq_preview.png)
 
@@ -187,7 +191,7 @@ $$Y_{\text{CO}_2} = \frac{x_{\text{CO}_2} M_{\text{CO}_2}}{x_{\text{CO}_2} M_{\t
 
 最右侧 `Stream Filter` 由 `Preview Layer` 在边界着色 `0`、物理场切片 `1` 与 IAQ 热舒适 `2` 之间切换，经 `IAQ / Comfort Metric` 选择 `LB Preview VisualizationSet` 的显示字段。
 
-## 6. 稳态流场切片与计算假设
+## 6. 第 2,000 步的流场与热舒适
 
 ### 6.1 切片场量、IAQ 分级与热舒适统计
 

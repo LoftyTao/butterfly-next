@@ -639,7 +639,55 @@ def test_bf_carbonfly_manikin_and_properties_and_run(monkeypatch, tmp_path):
     assert ns_run['case_dir'] == str(tmp_path)
     assert json.loads(ns_run['residuals_json']) == {'U': 5e-5, 'CO2': 1e-6}
     assert [c[:2] for c in recorded_cf] == [['carbonfly', 'write'], ['carbonfly', 'run']]
+    assert '--numerics' not in recorded_cf[0]
+    assert '--manikin-mesh' not in recorded_cf[0]
     assert '--mesh' in recorded_cf[1]
+    _exec_gh(
+        os.path.join('bf_foam', 'src', 'BF_Run_Carbonfly.py'),
+        {
+            '_model': cf_m, '_folder_': str(tmp_path), '_distro_': 'Ubuntu-24.04',
+            '_run_mesh_': True, '_stage_': True, '_write': True, 'run_': False,
+            '_numerics_': ' steady-staged ', '_manikin_mesh_': ' Fine ',
+        },
+        monkeypatch,
+    )
+    assert len(recorded_cf) == 3
+    assert recorded_cf[-1][-4:] == ['--numerics', 'steady-staged', '--manikin-mesh', 'fine']
+
+    def checked_report(profile, audit):
+        def checked_cli(args, **kw):
+            response = _fake_cf_cli(args, **kw)
+            if args[1] == 'run':
+                response['data'].update(audit)
+            return response
+
+        monkeypatch.setattr(bridge_mod, 'run_butterfly_cli', checked_cli)
+        return _exec_gh(
+            os.path.join('bf_foam', 'src', 'BF_Run_Carbonfly.py'),
+            {
+                '_model': cf_m, '_folder_': str(tmp_path), '_distro_': 'Ubuntu-24.04',
+                '_run_mesh_': True, '_stage_': True, '_write': True, 'run_': True,
+                '_numerics_': profile,
+            },
+            monkeypatch,
+        )['_report']
+
+    report = checked_report('steady-excess', {'steady_convergence': {
+        'ok': True, 'converged_in': 1493, 'initial': {'p_rgh': 9.943805e-6, 'CO2Excess': 9e-12},
+        'co2_l1_defect_over_supply': 6.67e-8,
+    }})
+    assert 'Iteration 1493 passed 1e-5' in report and 'p_rgh = 9.943805e-06' in report
+    assert 'CO2 physical L1 defect / supply = 6.67e-08' in report
+    report = checked_report('transient-robust', {'transient_convergence': {
+        'ok': True, 'passed': 2, 'steps': 2,
+        'worst': {'time': 0.005, 'field': 'Uy', 'initial': 4e-6},
+    }})
+    assert '2/2 time steps passed 1e-5' in report and 'Uy = 4e-06 at 0.005 s' in report
+    report = checked_report('transient-v13', {'transient_convergence': {
+        'ok': False, 'passed': 1, 'steps': 2,
+        'worst': {'time': 0.005, 'field': 'p_rgh', 'initial': 1.4e-5},
+    }})
+    assert '1 of 2 steps passed 1e-5' in report
 
 
 def test_bf_carbonfly_iaq_comfort_direct_and_cli_bridge(monkeypatch):

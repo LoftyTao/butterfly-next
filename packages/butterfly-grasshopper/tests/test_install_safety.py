@@ -320,3 +320,148 @@ def test_default_site_packages_avoids_hijacking_program_files_lbt(tmp_path):
         is_windows=True,
     )
     assert Path(chosen_user) == home / "ladybug_tools" / "python" / "Lib" / "site-packages"
+
+
+def test_default_site_packages_prefers_rhino_scripts_when_no_user_lbt(tmp_path):
+    home = tmp_path / "home"
+    prog = tmp_path / "Program Files"
+    appdata = tmp_path / "AppData" / "Roaming"
+    chosen = install._default_user_site_packages(
+        home_dir=str(home),
+        program_files=str(prog),
+        appdata=str(appdata),
+        is_windows=True,
+    )
+    assert Path(chosen) == appdata / "McNeel" / "Rhinoceros" / "8.0" / "scripts"
+
+
+def test_bundled_user_objects_match_component_plan():
+    plan = builder.build_user_object_plan()
+    present, missing = builder.discover_packaged_user_objects()
+    assert missing == []
+    assert len(present) == len(plan) == 70
+    assert set(present.keys()) == {item["name"] for item in plan}
+    for path in present.values():
+        assert Path(path).stat().st_size > 100
+
+
+def test_install_copies_bundled_ghuser_and_guards_edited_files(destination, tmp_path):
+    site = Path(destination["user_site_packages"])
+    objects = Path(destination["user_objects_dir"])
+    preview = install.install_user_dev(**destination)
+    assert preview["can_apply"] is True
+    assert preview["user_objects_mode"] == "packaged"
+    assert preview["user_objects_count"] == 70
+    assert preview["user_objects_installed"] is False
+    assert not objects.exists()
+
+    try:
+        applied = install.install_user_dev(**destination, dry_run=False)
+        assert applied["user_objects_installed"] is True
+        assert applied["user_objects_count"] == 70
+        tab_dir = objects / "butterfly"
+        receipt_path = objects / builder.RECEIPT_NAME
+        assert len(list(tab_dir.glob("*.ghuser"))) == 70
+        assert receipt_path.is_file()
+        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+        assert len(receipt["files"]) == 70
+
+        # Idempotent re-apply succeeds cleanly.
+        reapplied = install.install_user_dev(**destination, dry_run=False)
+        assert reapplied["can_apply"] is True
+        assert reapplied["user_objects_installed"] is True
+
+        # Add a retired legacy entry and verify clean_legacy removes unchanged files only.
+        retired = tab_dir / "BF Retired.ghuser"
+        retired.write_bytes(b"retired-v1")
+        edited_retired = tab_dir / "BF Edited Retired.ghuser"
+        edited_retired.write_bytes(b"user-edited")
+        receipt["files"]["butterfly/BF Retired.ghuser"] = digest(b"retired-v1")
+        receipt["files"]["butterfly/BF Edited Retired.ghuser"] = digest(b"original-v1")
+        receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
+
+        cleaned = install.install_user_dev(**destination, dry_run=False)
+        assert cleaned["cleaned_legacy"] == [str(retired)]
+        assert cleaned["preserved_legacy"] == [str(edited_retired)]
+        assert not retired.exists()
+        assert edited_retired.read_bytes() == b"user-edited"
+
+        # Editing a managed active component blocks installation without overwriting it.
+        bf_face = tab_dir / "BF Face.ghuser"
+        bf_face.write_bytes(b"custom-edit")
+        blocked = install.install_user_dev(**destination)
+        assert blocked["can_apply"] is False
+        assert any("Unmanaged or edited" in c for c in blocked["conflicts"])
+        with pytest.raises(IOError, match="Installation blocked"):
+            install.install_user_dev(**destination, dry_run=False)
+        assert bf_face.read_bytes() == b"custom-edit"
+    finally:
+        for name in ("butterfly", "butterfly_grasshopper"):
+            link = site / name
+            if os.path.lexists(str(link)) and install._is_junction(str(link)):
+                os.rmdir(str(link))
+
+
+@WINDOWS
+def test_install_updates_rhino_ironpython_search_paths_idempotently(destination, tmp_path):
+    site = Path(destination["user_site_packages"])
+    settings_xml = tmp_path / "IronPython" / "settings" / "settings-Scheme__Default.xml"
+    settings_xml.parent.mkdir(parents=True)
+    settings_xml.write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<settings id="2.0">\n'
+        '  <settings>\n'
+        '    <entry key="SearchPaths">C:\\existing\\path</entry>\n'
+        '  </settings>\n'
+        '</settings>\n',
+        encoding="utf-8",
+    )
+
+    try:
+        preview = install.install_user_dev(
+            **destination,
+            rhino_settings_file=str(settings_xml),
+        )
+        assert preview["can_apply"] is True
+        assert preview["rhino_search_path_file"] == str(settings_xml)
+        assert preview["rhino_search_path_updated"] is False
+
+        applied = install.install_user_dev(
+            **destination,
+            dry_run=False,
+            rhino_settings_file=str(settings_xml),
+        )
+        assert applied["rhino_search_path_updated"] is True
+        updated_text = settings_xml.read_text(encoding="utf-8")
+        assert "C:\\existing\\path;" + str(site) in updated_text
+
+        # Second run sees the path already present and leaves XML untouched.
+        reapplied = install.install_user_dev(
+            **destination,
+            dry_run=False,
+            rhino_settings_file=str(settings_xml),
+        )
+        assert reapplied["rhino_search_path_file"] is None
+        assert reapplied["rhino_search_path_updated"] is False
+    finally:
+        for name in ("butterfly", "butterfly_grasshopper"):
+            link = site / name
+            if os.path.lexists(str(link)) and install._is_junction(str(link)):
+                os.rmdir(str(link))
+
+
+def test_build_all_user_objects_sync_package_dir(host, tmp_path):
+    pkg_root = tmp_path / "pkg_root"
+    result = host.build(package_root=str(pkg_root), sync_package_dir=True)
+    assert len(result["synced_package_files"]) == 2
+    for name in ("BF A", "BF B"):
+        bundled = pkg_root / "butterfly" / "user_objects" / (name + ".ghuser")
+        assert bundled.read_bytes() == b"v1" + name.encode()
+
+
+def test_rhino_export_script_injects_sys_path():
+    script = install.generate_rhino_ghuser_export_script()
+    assert "sys.path.insert(0" in script
+    assert "butterfly-core" in script
+    assert "butterfly-grasshopper" in script
+    assert "build_all_user_objects" in script

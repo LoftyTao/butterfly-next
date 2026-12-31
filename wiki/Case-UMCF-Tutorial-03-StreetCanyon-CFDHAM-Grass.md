@@ -1,10 +1,10 @@
 # 街谷土壤热湿耦合与草地蒸散
 
-在城市微气候调控中，用透水多孔土壤与草坪替代硬质砖石铺装会产生相互竞争的辐射与热湿效应。草被的太阳短波反照率低至 `0.15`，低于砖石铺装的 `0.40`，正午日照下吸收更多短波辐射。同时，草地冠层通过叶面积指数截留并遮蔽部分直射辐射，借助气孔蒸散将显热转化为水汽潜热。下方 `2.0 m` 深的多孔土壤则利用较高蓄热与蓄湿能力平抑昼夜波动。
+把砖铺路面换成草地后，白天到达土壤的短波辐射有多少？夜里草叶停止蒸散，地表还会继续降温吗？这两个问题分别涉及叶片对短波的截留和地表对夜空的长波散热。把夜间与正午的结果并列，才能分辨这些过程各自在什么时候起作用。
 
 本文围绕仓库中的 Grasshopper 案例 [`examples/grasshopper/umcf_tutorials/03_streetCanyon_CFDHAM_grass.gh`](../examples/grasshopper/umcf_tutorials/03_streetCanyon_CFDHAM_grass.gh) 展开，复刻自 `urbanMicroclimateFoam-tutorials` 中的 `streetCanyon_CFDHAM_grass`。
 
-全文介绍控制方程、画布搭建、构造集与草地属性配置、网格质量与辐射预处理、首小时与 12 小时昼夜特征及土壤热湿响应。本算例与[街谷多孔固体 HAM](Case-UMCF-Tutorial-02-StreetCanyon-CFDHAM.md)、[街谷 Room 级 HAM 与树冠](Case-UMCF-Tutorial-04-StreetCanyon-CFDHAM-Veg.md) 及[街谷草地微气候](Case-UMCF-01-StreetCanyon-Grass.md) 构成对照。
+沿用[多孔固体街谷](Case-UMCF-Tutorial-02-StreetCanyon-CFDHAM.md)的两面砖墙，将路面改为多孔土壤，再为表面指定草地属性。先读默认首小时，随后将同一模型推进至正午，沿深度追踪土壤内部的温度变化。架空植被的处理见[体积树冠](Case-UMCF-Tutorial-04-StreetCanyon-CFDHAM-Veg.md)，单一空气域中的草地处理见[街谷草地微气候](Case-UMCF-01-StreetCanyon-Grass.md)。
 
 ## 1. 街谷土壤热湿与草地蒸散控制方程
 
@@ -44,7 +44,7 @@ $$T_g = T_c + \frac{q_r + 6(T_s - T_g) + Q_{s,\text{abs}} - \lambda E\thinspace\
 
 上述草地参数具有明确的传热传质物理来源。空气动力学阻力经验常数 `131.035`（量纲 $\text{s}^{1/2}/\text{m}$）源自平板层流叶表边界层传热传质理论（Schuepp，1993；Manickathan 等，2018），被 `urbanMicroclimateFoam` 的 `simpleGrass` 与 `simplifiedVegetation` 模块共同采纳。叶土间线性化长波辐射换热项 $6(T_s - T_g)$ 由斯蒂芬玻尔兹曼辐射公式在常温 $T_m \approx 300\text{ K}$ 附近展开得到，即 $4\varepsilon\sigma T_m^3 \approx 5.7\text{–}6.0\text{ W/(m}^2\cdot\text{K)}$，在模型中取常系数 `6 W/(m² K)`。短波消光系数 $\beta = 0.5$ 对应叶片倾角呈球形随机分布的理论值，区别于部分简化树冠算例（如[街谷树冠阻力与蒸散](Case-UMCF-02-StreetCanyon-Vegetation.md)）取用的经验值 `0.6`。系数 $n _ {\text{evap}} = 1$ 表示单面气孔蒸腾（仅叶片单侧气孔向外释放水汽），而显热对流系数 $h _ {ch}$ 中的因子 `2` 对应叶片上下双面同步参与显热交换。
 
-白昼强日照下，草被以 $e^{-\beta\thinspace\text{LAI}} = e^{-1.0} \approx 36.8$% 透射率遮蔽土壤，到达土壤的短波通量为 $q _ {s,\text{soil}} = q_s e^{-\beta\thinspace\text{LAI}}(1 - \alpha _ {\text{soil}})$。
+将叶面积指数和消光系数代入，草层的短波透射率为 $e^{-\beta\,\mathrm{LAI}}=e^{-1}\approx0.368$。到达土壤的短波约占冠层上方的 `36.8%`。再扣除土壤反射，吸收的部分为 $q_{s,\mathrm{soil}}=q_s e^{-\beta\,\mathrm{LAI}}(1-\alpha_{\mathrm{soil}})$。因此截留率、透射率和土壤吸收比例对应不同的量。
 
 潜热通量 $Q _ {\text{lat}} = \lambda E\thinspace\text{LAI}$ 将辐射能转为水汽蒸发潜热，其中 $\lambda = 2.5 \times 10^6\text{ J/kg}$，压低草叶与土壤温升并释放水汽。
 
@@ -102,15 +102,17 @@ $$(c_0 \rho_0 + c_l w_s)\frac{\partial T_s}{\partial t} = \nabla \cdot (\lambda_
 
 滑块 `Grass LAI` 将 `_lai_` 设为 `2.0`，范围 `0.5` 至 `5.0`，草高取默认 `0.1 m`。写出器据此将 `street` 映射至 `air_to_street`，并生成 `constant/air/grassProperties` 激活 `simpleGrass`。
 
-## 4. 统一总装、网格质量与首小时收敛
+若要考察 `Grass LAI` 的影响，先保持土壤构造、两侧墙体和气象时刻不变。增加叶面积指数会同时改变短波透射和蒸散项，应并列读取草叶温度、土壤表面温度和近地空气的 `w`，避免把温度变化全部归到遮挡作用上。
+
+## 4. 土壤网格与首小时的热湿响应
 
 第三阶段由 `BF UMCF Properties` 汇聚模型、气象、构造集与草地特征，经 `BF Run UMCF` 驱动四区域建网、辐射预处理与 `bfUrbanHAM` 求解，并配以 `BF Check Mesh` 核查空气域网格。
 
-![UMCF 属性总装、bfUrbanHAM 求解启动与空气域网格检查 Grasshopper 局部画布](assets/umcf-tutorial-03-streetcanyon-cfdham-grass/gh_snippet_03_umcf_props_and_run.png)
+![UMCF 属性设置、bfUrbanHAM 求解启动与空气域网格检查 Grasshopper 局部画布](assets/umcf-tutorial-03-streetcanyon-cfdham-grass/gh_snippet_03_umcf_props_and_run.png)
 
 左端 `BF UMCF Properties` 接收 `_model`、迭代滑块 `_end_time_ = 120`、草地特征 `features_`、逐时气象 `weather_` 与构造集 `ham_set_`。面板 `_solver_ = bfUrbanHAM` 锁定多区域耦合求解器。`_hours_` 默认设为 `1` 小时，范围 `1` 至 `24` 小时。`_max_step_` 设为 `30` 秒，`fine_grid_` 保持 `False`。
 
-中段 `BF Run UMCF` 接收总装模型 `_model`。其中 `_write` 控制写盘，`run_` 需配合 `_write = True` 使用并支持三态控制，传入 `0` 或 `False` 仅写出算例目录而不求解，传入 `1` 或 `True` 写盘并启动带实时残差监控窗口的求解进程，传入 `2` 则写盘并在静默后台运行。开启 `_write` 与 `run_` 后，依次执行四区域 `blockMesh`、`mappedWall` 补丁、`cellZone` 划分与 `hydrostatic` 初始化。
+中段 `BF Run UMCF` 接收配置好的模型 `_model`。其中 `_write` 控制写盘，`run_` 需配合 `_write = True` 使用并支持三态控制，传入 `0` 或 `False` 仅写出算例目录而不求解，传入 `1` 或 `True` 写盘并启动带实时残差监控窗口的求解进程，传入 `2` 则写盘并在静默后台运行。开启 `_write` 与 `run_` 后，依次执行四区域 `blockMesh`、`mappedWall` 补丁、`cellZone` 划分与 `hydrostatic` 初始化。
 
 随后执行 `faceAgglomerate`、`viewFactorsGen`、`solarRayTracingGen` 与 `bfUrbanHAM` 求解。右端 `BF Check Mesh` 连接 `case_dir` 并设 `region_ = air`。
 
@@ -161,7 +163,7 @@ $$(c_0 \rho_0 + c_l w_s)\frac{\partial T_s}{\partial t} = \nabla \cdot (\lambda_
 
 夜间草地长波辐射屏蔽仍处于活跃状态。`air_to_street` 平均净长波通量 `qr = -30.16 W/m²`，草叶均值降至 `15.61 °C`，区间 `13.67 °C` 至 `19.20 °C`。下方 `2.0 m` 土壤表层均值降至 `19.38 °C`，高于同期砖墙外表面均值 `18.28 °C` 与 `18.45 °C`。深层土壤 $z \le -0.55\text{ m}$ 保持初始 `26.85 °C`。
 
-## 5. 解耦纵剖探针采样管线
+## 5. 按气象时刻选择纵剖面结果
 
 第四阶段将采样网格构建、时序提取与视口渲染独立于求解流程，支持在不重算流体的条件下平移切面 `Y`、切换观测时刻 `Hour Index` 与物理场变量。
 
@@ -175,9 +177,11 @@ $$(c_0 \rho_0 + c_l w_s)\frac{\partial T_s}{\partial t} = \nabla \cdot (\lambda_
 
 下方 `LB Color Range` 索引 `0` 与 `LB Legend Parameters` 接入 `legend_par_`，经 `LB Preview VisualizationSet` 预览。
 
-## 6. 昼夜辐射与草地蒸散能量平衡演变
+## 6. 从午夜到正午的辐射与蒸散
 
 保持几何、网格与物理参数不变，仅将 `BF UMCF Properties` 的 `Hours (1-24)` 由 `1` 调至 `12`，推进至夏季晴日正午 `12:00`，对应 `t = 43200 s`。该时刻法向直射辐照度 `IDN = 868.2 W/m²`，散射辐照度 `Idif = 116.3 W/m²`，环境气温 `17.21 °C`，比湿 `0.008297 kg/kg`。
+
+按小时写出的正时刻列表中，`Hour Index = 0` 对应 `3600 s`，`Hour Index = 11` 对应 `43200 s`。在第二次求解的同一份列表中选取这两帧，可保持网格、切面与材料不变。若只运行了首小时，移动索引无法得到正午结果。
 
 12 小时全流程总耗时 `349.32 s`，其中求解器 CPU 时间 `320.21 s`。正午时刻入口质量流量 `-102,081.14 kg/s`，出口质量流量 `+102,080.97 kg/s`。四个代表性时刻的街谷表面辐射、草叶温度、空气湿度与固体热湿演变汇总如下表。
 
@@ -190,9 +194,9 @@ $$(c_0 \rho_0 + c_l w_s)\frac{\partial T_s}{\partial t} = \nabla \cdot (\lambda_
 
 清晨 `06:00` 日出后太阳从东方低仰角射入街谷，朝东背风砖墙 `leeward` 受照 `115.9 W/m²`。路面草地接收 `73.1 W/m²` 短波辐射后气孔开启，近草地空气比湿跃升 `+0.624 g/kg`。上午 `09:00` 直射集中落于 `leeward` 砖墙，短波达 `389.4 W/m²`，墙表温度升至 `31.03 °C`，高于同期草叶均值 `15.38 °C` 与土壤表面均值 `19.22 °C`。
 
-正午 `12:00` 太阳高悬，受 `ground_albedo_ = 0.15` 影响，`air_to_street` 平均入射短波达 `730.0 W/m²`，向阳区峰值 `833.8 W/m²`，约为 `leeward` 墙 `146.0 W/m²` 的五倍与 `windward` 墙 `89.4 W/m²` 的八倍。
+正午时，`air_to_street` 的平均短波通量为 `730.0 W/m²`，向阳区峰值为 `833.8 W/m²`。两面砖墙的平均值分别为 `146.0` 和 `89.4 W/m²`。比较草地与砖墙温度时应同时参考这些输入，三个表面受到的辐射强度相差很大。
 
-`LAI = 2.0` 的草地冠层以 `63.2%` 的截留率遮蔽下方土壤，同时蒸散消耗潜热。草叶平均温度保持在 `22.79 °C`，土壤表层均值维持在 `27.93 °C`，与受照强度仅五分之一的 `leeward` 砖墙 `27.60 °C` 接近。近地层空气局部最大比湿增量达 `+5.21 g/kg`，空气域近壁峰值为 `0.01350 kg/kg`。
+叶面积指数为 `2.0` 时，草层截留约 `63.2%` 的短波，蒸散同时消耗潜热。草叶均温为 `22.79 °C`，下方土壤表面均温为 `27.93 °C`，两者相差 `5.14 K`。第 7 节还会读到土壤第一层单元中心的 `29.28 °C`。草叶、地表和地下 `0.034 m` 处是三个独立的取值位置。
 
 ## 7. 正午纵剖流场与 16 层土壤热湿响应
 
@@ -230,6 +234,8 @@ $$(c_0 \rho_0 + c_l w_s)\frac{\partial T_s}{\partial t} = \nabla \cdot (\lambda_
 近草地 `2 m` 高度内受草冠阻滞，平均风速进一步衰减至 `0.131 m/s`，最低 `0.013 m/s`。近底顺风分量转为 `-0.028 m/s`，局部回流达 `-0.222 m/s`。下游 `bldg_east` 背侧形成负向尾涡区， $U_x$ 均值 `-0.765 m/s`，极值 `-1.456 m/s`。
 
 在比湿切片中，上游与自由来流区维持基准比湿 `0.00830 kg/kg`。草地蒸散水汽被近底逆流输运至西侧 `bldg_west` 背风底角，峰值达 `0.01109 kg/kg`，较背景高 `+2.79 g/kg`。
+
+第 6 节的 `0.01350 kg/kg` 是三维空气域内的近壁峰值，这里的 `0.01109 kg/kg` 来自一张固定纵剖面。若要在画布中寻找三维峰值附近的湿空气，可保持正午帧不动，沿 `Y` 方向平移剖面再采样。比较时应同时记录峰值坐标和距地高度。
 
 近草地带 $z \le 2\text{ m}$ 平均比湿为 `0.00949 kg/kg`，高 `+1.19 g/kg`。增湿羽流沿 `leeward` 壁面抬升，经屋顶剪切层均值 `0.00840 kg/kg` 卷吸稀释后向下游输运。
 

@@ -1,20 +1,22 @@
-# 周期性正弦动态呼吸瞬态仿真
+# 正弦呼吸的口部流量与头顶浓度
 
-在室内空气品质评估与近场暴露分析中，恒定呼出射流假设可以反映宏观二氧化碳排放率，但无法描述呼气与吸气交替产生的脉冲云团、热羽流卷吸相位滞后与边界流量脉动。相较于恒定呼气设定，如[机械通风与 LOD0 人体瞬态求解](Case-Carbonfly-02a-Mech-Vent-Human-Transient.md)所示，在低换气率与弱背景风速下引入周期性正弦呼吸能够直接再现呼吸微环境中的瞬时峰值浓度与向上排风节律。
+口部已经开始吸气，头顶的 CO₂ 浓度却仍在上升。要解释这段时间差，需要分别看口部的流向和上方测点的读数。前者由呼吸边界给定，后者取决于气团从嘴部到测点经历的输运与混合。本例在低速顶送风房间内布置一名坐姿人体，用同一条垂直剖面追踪这两个过程。恒定呼气的设置见[机械通风与人体瞬态求解](Case-Carbonfly-02a-Mech-Vent-Human-Transient.md)。
 
-本文围绕 Grasshopper 案例 [`examples/grasshopper/carbonfly/05_dynamic_respiration.gh`](../examples/grasshopper/carbonfly/05_dynamic_respiration.gh) 展开。
+打开 Grasshopper 案例 [`05_dynamic_respiration.gh`](../examples/grasshopper/carbonfly/05_dynamic_respiration.gh)，先由通气量和频率算出一次呼吸应交换的体积，再用首个 `5 s` 周期的记录检查口部通量与逐步收敛。后半篇用早期 `120 s` 计算保存的切片分析气团上移。两组记录采用不同的网格和时间步设置。
 
-该算例对齐亚琛工业大学 E3D 研究所开源项目 `RWTH-E3D/carbonfly` 的动态呼吸配置，机构全称为 RWTH Aachen University, Institute of Energy Efficiency and Sustainable Building。代谢参数参考 Persily & De Jonge (2017)。全文沿画布顺序记录几何搭建、正弦呼吸设置、网格质量、120 秒瞬态求解、末周期脉冲演化以及 IAQ 与 Gagge 热舒适评估。
+本例参考 RWTH Aachen University, Institute of Energy Efficiency and Sustainable Building 的开源项目 [Carbonfly](https://github.com/RWTH-E3D/carbonfly)，代谢参数参考 Persily & De Jonge (2017)。
 
-## 1. 物理问题与控制方程
+## 1. 呼吸波形与房间 CO₂ 收支
 
 ### 计算域与正弦呼吸人体
 
-计算域长 $L_x = 4.0\text{ m}$、宽 $L_y = 4.0\text{ m}$、高 $L_z = 3.0\text{ m}$，包络容积为 $48.00\text{ m}^3$。天花板 $z = 3.0\text{ m}$ 处设有两处边长 $0.60\text{ m}$ 的正方形风口，单口面积 $0.36\text{ m}^2$。送风口位于 $x \in [2.0, 2.6]\text{ m}$ 与 $y \in [0.667, 1.267]\text{ m}$，速度为 $(0, 0, -0.05)\text{ m/s}$，温度 $20.0\ ^\circ\text{C}$，二氧化碳 $400\text{ ppm}$。回风口位于 $x \in [2.0, 2.6]\text{ m}$ 与 $y \in [2.667, 3.267]\text{ m}$，施加零表压 $p _ {\text{rgh}} = 0\text{ Pa}$。六面围护壁面均设为 $22.0\ ^\circ\text{C}$ 恒温无滑移，热辐射发射率 $0.98$。
+计算域长 $L_x = 4.0\text{ m}$、宽 $L_y = 4.0\text{ m}$、高 $L_z = 3.0\text{ m}$，包络容积为 $48.00\text{ m}^3$。天花板 $z = 3.0\text{ m}$ 处设有两处边长 $0.60\text{ m}$ 的正方形风口，单口面积 $0.36\text{ m}^2$。送风口位于 $x \in [2.0, 2.6]\text{ m}$ 与 $y \in [0.667, 1.267]\text{ m}$，速度为 $(0, 0, -0.05)\text{ m/s}$，温度 $20.0\ ^\circ\text{C}$，二氧化碳 $400\text{ ppm}$。回风口位于 $x \in [2.0, 2.6]\text{ m}$ 与 $y \in [2.667, 3.267]\text{ m}$，设为压力出口。当前默认瞬态方案按静止空气柱处理该出口的参考压力。六面围护壁面均设为 $22.0\ ^\circ\text{C}$ 恒温无滑移，热辐射发射率 $0.98$。
 
 房间偏北侧布置一名面向南侧 $-Y$ 的坐姿 LOD0 人体。脚部基点位于 $(2.35, 2.80, 0.20)\text{ m}$，肩宽 $W = 0.40\text{ m}$，胸厚 $D = 0.5W = 0.20\text{ m}$，总高 $H = 1.055\text{ m}$，占据 $z \in [0.20, 1.255]\text{ m}$。体表恒温 $34.4\ ^\circ\text{C}$，扣除固体体积 $0.0844\text{ m}^3$ 后净流体容积为 $V = 47.9156\text{ m}^3$。
 
-嘴部中心距头顶 $0.17\text{ m}$，位于 $(2.35, 2.70, 1.085)\text{ m}$。参考 Persily & De Jonge (2017)，21 至 30 岁成年男性在 $1.4\text{ met}$ 轻度活动下的二氧化碳产率为 $\dot{V} _ {\text{CO}_2} = 0.0056\text{ L/s} = 5.6 \times 10^{-6}\text{ m}^3/\text{s}$。配以分钟通气量 $\dot{V} _ E = 7.2\text{ L/min} = 0.12\text{ L/s} = 1.2 \times 10^{-4}\text{ m}^3/\text{s}$，换算得呼出二氧化碳体积分数为 $5.6 \times 10^{-6} / (1.2 \times 10^{-4}) = 0.046667$，即 $46{,}667\text{ ppm}$。体表恒温 $34.4\ ^\circ\text{C}$ 与呼气温度 $36.9\ ^\circ\text{C}$ 沿用 `RWTH-E3D/carbonfly` 动态呼吸基准设定，分别对应清醒坐姿人体在约 $22\ ^\circ\text{C}$ 室内近热中性环境下的典型平衡皮肤温度与核心呼出气流温度。呼吸频率设为 $f _ {\text{bpm}} = 12.0\text{ bpm}$，即 $f = 0.20\text{ Hz}$，单周期 $T = 5.0\text{ s}$。初始全场静止，室温 $22.0\ ^\circ\text{C}$ 即 $295.15\text{ K}$，初始二氧化碳 $800\text{ ppm}$。
+嘴部中心位于 $(2.35,2.70,1.085)\ \mathrm m$，距头顶 `0.17 m`。画布沿用 Carbonfly 示例的体表温度 `34.4 °C` 和呼气温度 `36.9 °C`。初始空气静止，温度为 `22.0 °C`，CO₂ 浓度为 `800 ppm`。
+
+本例参考 Persily & De Jonge (2017)，取 `1.4 met` 活动水平下的 CO₂ 产率 `0.0056 L/s`。将分钟通气量 `7.2 L/min` 换成 `0.12 L/s`，两者相除得到 `0.046667`。画布据此指定呼气浓度为 `46,667 ppm`。计算一个周期内实际进入房间的净排放量时，还要扣除吸气带走的 CO₂。
 
 ### 瞬态多组分与正弦边界方程
 
@@ -28,22 +30,31 @@ $$\frac{\partial (\rho Y_{\text{CO2}})}{\partial t} + \nabla \cdot (\rho \mathbf
 
 按 $M _ {\text{air}} = 28.9647\text{ g/mol}$ 与 $M _ {\text{CO2}} = 44.01\text{ g/mol}$ 换算，送风 $400\text{ ppm}$ 对应质量分数 $6.0765 \times 10^{-4}$，初始 $800\text{ ppm}$ 对应 $1.21504 \times 10^{-3}$，呼气 $46{,}667\text{ ppm}$ 对应 $6.9229 \times 10^{-2}$。
 
-嘴部边界 `occupant_1_mouth` 采用 OpenFOAM v13 原生零编译 `flowRateInletVelocity` 配合 `sine` 函数驱动体积流量。振幅取 $\dot{V} _ {\text{peak}} = \pi \dot{V} _ E = 3.770 \times 10^{-4}\text{ m}^3/\text{s}$。
+将 `Freq (bpm)` 设为 `12`，则 $f=12/60=0.20\ \mathrm{Hz}$，周期 $T=1/f=5\ \mathrm s$。以呼气进入房间为正，嘴部边界 `occupant_1_mouth` 用 `flowRateInletVelocity` 的 `sine` 函数给定体积流量。式中 $\dot V_E$ 是按完整周期折算的平均呼出流量。
 
 $$\dot{V}_{\text{mouth}}(t) = \pi \dot{V}_E \sin(2\pi f t) = 3.770 \times 10^{-4} \sin(0.4\pi t)\ \text{m}^3/\text{s}$$
 
-> [!NOTE]
-> 在 $5.0\text{ s}$ 呼吸周期内，前半周期 $t \in (0, 2.5)\text{ s}$ 为呼气相， $\dot{V} _ {\text{mouth}} > 0$，流体沿 $-Y$ 喷入室内，整周期平均流量恰好等于 $\dot{V} _ E = 7.2\text{ L/min}$。后半周期 $t \in (2.5, 5.0)\text{ s}$ 为吸气相， $\dot{V} _ {\text{mouth}} < 0$，空气沿 $+Y$ 吸入嘴部。`CO2` 与 `T` 采用 `inletOutlet` 边界，呼气时施加 $46{,}667\text{ ppm}$ 与 $36.9\ ^\circ\text{C}$，吸气时自动切换为零梯度。
+振幅中出现 $\pi$，是因为分钟通气量只累计呼出的半波。对前半个周期积分，
 
-### 单区混合箱式基准
+$$V_{\mathrm{exh}}=\int_0^{T/2}\pi\dot V_E\sin(2\pi f t)\,\mathrm dt=\frac{\dot V_E}{f}=\frac{0.12}{0.20}\ \mathrm L=0.60\ \mathrm L.$$
+
+前 `2.5 s` 气流沿 $-Y$ 进入房间，后 `2.5 s` 沿 $+Y$ 进入口部。若只把带符号的流量相加，呼出的 `0.60 L` 恰好被吸入的 `0.60 L` 抵消，无法据此判断振幅是否正确。口部的 `CO2` 和 `T` 采用 `inletOutlet`，呼气时指定 `46,667 ppm` 和 `36.9 °C`，吸气时切换为零梯度，吸回的气体成分由口部附近流场决定。
+
+### 从单次呼吸到全室浓度
+
+房间的换气时间远长于一次呼吸。对多个周期取平均，假设室内充分混合、吸入空气的浓度等于室内平均值 $C$，则送风和呼吸分别贡献一项浓度变化，
+
+$$V\frac{\mathrm dC}{\mathrm dt}=\dot V_{\mathrm{sup}}(C_{\mathrm{sup}}-C)+\dot V_E(C_{\mathrm{exh}}-C).$$
+
+初始时两项符号相反。送风每秒带走的超额 CO₂ 约为 `7.20 mL`，呼吸净补入约 `5.50 mL`。因此，即便每次呼气都会在面部形成浓度峰值，全室均值仍应缓慢下降。
 
 送风流量为 $\dot{V} _ {\text{sup}} = 0.36 \times 0.05 = 0.018\text{ m}^3/\text{s}$，换气次数 $\text{ACH} = 3600 \dot{V} _ {\text{sup}} / V = 1.352\text{ h}^{-1}$，名义时间常数 $\tau = V / \dot{V} _ {\text{sup}} = 2{,}662\text{ s}$。计入吸气半周期抽吸背景浓度带来的净源项 $\dot{V} _ E (C _ {\text{exh}} - C(t))$ 后，等效时间常数为 $\tau _ {\text{eff}} = V / (\dot{V} _ {\text{sup}} + \dot{V} _ E) = 2{,}644\text{ s}$。长期平衡浓度为 $C _ \infty = (\dot{V} _ {\text{sup}} C _ {\text{sup}} + \dot{V} _ E C _ {\text{exh}}) / (\dot{V} _ {\text{sup}} + \dot{V} _ E) = 706.40\text{ ppm}$。
 
 $$C(t) = C_\infty + (C_0 - C_\infty)\exp\left(-\frac{t}{\tau_{\text{eff}}}\right)$$
 
-由此推算 $t = 120\text{ s}$ 处单区理想混合浓度为 $795.85\text{ ppm}$。
+由此估算 `120 s` 时的全室浓度为 `795.85 ppm`。此时仅过去约 $0.045\tau_{\mathrm{eff}}$，最适合用来核对稀释的方向和量级。口部附近的瞬时浓度需要回到三维流场中读取。
 
-## 2. Grasshopper 建模与边界配置
+## 2. 顶棚风口与周期呼吸人体
 
 打开米制单位 Rhino 8 文档并加载 [`05_dynamic_respiration.gh`](../examples/grasshopper/carbonfly/05_dynamic_respiration.gh)。写出、求解与后处理开关默认保持关闭。
 
@@ -65,7 +76,11 @@ $$C(t) = C_\infty + (C_0 - C_\infty)\exp\left(-\frac{t}{\tau_{\text{eff}}}\right
 
 名为 `Dynamic Respiration` 的 `BF Carbonfly Manikin` 负责生成呼吸人体。`Construct Point` 给定基点 `2.35, 2.80, 0.20` 连入 `_base_pt_`，其余 14 项参数逐一绑定。名称 `_name_` 为 `occupant_1`，肩宽 `_width_` 为 `0.40`，身高 `_height_` 为 `1.055`，头顶至嘴距 `_stv_height_` 为 `0.17`，朝向角 `_angle_` 为 `180.0`。
 
-活动等级 `_activity_` 设为 `heavy`。通气量滑块 `Breath (L/min)` 默认 `7.2`，范围 `4.0` 至 `20.0`。放大系数 `_mouth_scale_` 设为 `10.0`，将嘴部等比放大至 $0.0612\text{ m} \times 0.0408\text{ m}$、面积 $0.0025\text{ m}^2$。在 `BF Carbonfly Manikin` 中，`_activity_` 仅控制未缩放的基准嘴部面积（`heavy` 对应 $2.5 \times 10^{-4}\text{ m}^2$），呼气流量由 `_breath_rate_` 独立指定。此处借用 `heavy` 较大基准口面积以利于 `0.28 m` 背景网格可靠捕捉嘴部补丁，同时保持 $7.2\text{ L/min}$ 常规呼吸通气量。对应的周期平均呼气速度为 $0.0480\text{ m/s}$，正弦峰值风速为 $\pi U _ {\text{avg}} = 0.1508\text{ m/s}$。体表温度 `_body_temp_c_` 为 `34.4`，呼气温度 `_exhale_temp_c_` 为 `36.9`，呼气浓度 `_exhale_co2_` 为 `46667`，体重 `_weight_kg_` 为 `75.0`。
+把 `_activity_` 设为 `heavy`，取基准口部面积 $2.5\times10^{-4}\ \mathrm{m^2}$。`_mouth_scale_ = 10.0` 将面积放大十倍，长和宽各放大 $\sqrt{10}$ 倍，得到约 `0.0612 m × 0.0408 m` 的开口。这样做便于在 `0.28 m` 背景网格上保留口部。通气量由 `Breath (L/min)` 单独指定，滑块范围为 `4.0` 至 `20.0`，本例取 `7.2`。
+
+将平均呼出流量除以放大后的面积 `0.0025 m²`，得到等效连续呼气速度 `0.0480 m/s`。正弦峰值为其 $\pi$ 倍，即 `0.1508 m/s`。保持流量不变时，增大开口会降低出口速度，进而改变射流穿透距离。比较网格时应固定开口面积，只调加密等级。
+
+体表温度 `_body_temp_c_` 为 `34.4`，呼气温度 `_exhale_temp_c_` 为 `36.9`，呼气浓度 `_exhale_co2_` 为 `46667`，体重 `_weight_kg_` 为 `75.0`。
 
 开关 `Sinusoidal Breath` 接入 `_transient_` 并设为 `True`。滑块 `Freq (bpm)` 接入 `_breath_bpm_`，默认 `12.0`，范围 `6.0` 至 `24.0`。组件自动输出 9 面躯干补丁与 1 个嘴部补丁，躯干总面积 $1.4235\text{ m}^2$，加密等级 `(2, 3)`，嘴部加密等级 `(4, 5)`。Du Bois & Du Bois (1916) 体表面积为 $\text{BSA} = 0.007184 \times 105.5^{0.725} \times 75.0^{0.425} = 1.3186\text{ m}^2$。右侧 `Merge` 汇总全部 `18` 个边界面送往下游。
 
@@ -77,7 +92,7 @@ $$C(t) = C_\infty + (C_0 - C_\infty)\exp\left(-\frac{t}{\tau_{\text{eff}}}\right
 | 缩放后嘴部补丁尺寸 | `0.0612 m × 0.0408 m` |
 | 缩放后嘴部补丁面积 | `0.0025 m²` |
 | 嘴部中心世界坐标 | `(2.350, 2.700, 1.085) m` |
-| 呼气周期平均风速 | `0.0480 m/s` |
+| 等效连续呼气速度 | `0.0480 m/s` |
 | 正弦峰值体积流量 | `3.770e-04 m³/s` |
 | 正弦峰值呼气风速 | `0.1508 m/s` |
 | 正弦呼吸频率与周期 | `0.20 Hz`，`5.0 s` |
@@ -91,7 +106,7 @@ $$C(t) = C_\infty + (C_0 - C_\infty)\exp\left(-\frac{t}{\tau_{\text{eff}}}\right
 
 ![过人体中轴垂直剖面尺寸与正弦呼吸拓扑示意图](assets/carbonfly-05-dynamic-respiration/geom_section_yz.svg)
 
-## 3. 计算网格与高时间分辨率瞬态配置
+## 3. 口部网格、时间步与写盘间隔
 
 ![自动网格、模型组装与 Carbonfly 瞬态属性配置 Grasshopper 局部画布](assets/carbonfly-05-dynamic-respiration/gh_snippet_03_mesh_model_cfprops.png)
 
@@ -101,17 +116,17 @@ $$C(t) = C_\infty + (C_0 - C_\infty)\exp\left(-\frac{t}{\tau_{\text{eff}}}\right
 
 `BF Model` 接收拍平的 `All Faces` 与 `mesh_settings_`，设 `_study_type_` 为 `indoor`、`_name_` 为 `05_dynamic_respiration`，并接入 `BF Carbonfly Properties`。属性面板将 `_sim_mode_` 设为 `transient`，初始 `_amb_co2_ppm_` 设为 `800.0`，`_amb_temp_c_` 设为 `22.0`。
 
-`P1 Radiation` 设为 `True`，`_turbulence_` 为 `RNGkEpsilon`。`End Time` 滑块设为 `120` 秒，初始步长 `_delta_t_` 设为 `0.02`，写盘间隔 `_write_int_` 设为 `1`。每秒写盘 1 帧，每个 $5.0\text{ s}$ 呼吸周期内包含 5 个离散相位。`BF Model` 同时连入 `BF Visualize by BC` 供视口预检。
+`P1 Radiation` 设为 `True`，`_turbulence_` 为 `RNGkEpsilon`。画布给定 `_end_time_ = 120`、`_delta_t_ = 0.02` 和 `_write_int_ = 1`，时间单位为秒。当前默认方案把实际时间步限制在 0.005 秒以内。每秒保存一次流场时，一个周期只能回放五个相位。若要细看换向过程，可先把终点设为 5 秒，写盘间隔设为 0.05 秒。`BF Model` 同时连入 `BF Visualize by BC` 供视口预检。
 
 ### 贴体网格形态与质量指标
 
-ParaView 无头渲染以 `Surface With Edges` 平行投影模式输出 $X = 2.35\text{ m}$ 剖面全图与人体头胸局部放大图。室内核心保持均匀背景单元，顶部风口处形成 `(2, 3)` 加密区。人体躯干周侧呈平滑过渡，面部前缘继续细分至嘴部的 `(4, 5)` 高阶加密层，完整分辨高度仅 $0.0408\text{ m}$ 的呼吸开孔。
+ParaView 无头渲染以 `Surface With Edges` 平行投影模式输出 $X = 2.35\text{ m}$ 剖面全图与人体头胸局部放大图。室内核心保持均匀背景单元，顶部风口处形成 `(2, 3)` 加密区。人体躯干周侧呈平滑过渡，面部前缘继续细分至嘴部的 `(4, 5)` 高阶加密层，保留高度为 $0.0408\text{ m}$ 的呼吸开孔。
 
 ![过人体中轴全室计算网格 ParaView 无头渲染图](assets/carbonfly-05-dynamic-respiration/mesh_full.png)
 
 ![简化人体头部与嘴部高阶加密区局部放大 ParaView 无头渲染图](assets/carbonfly-05-dynamic-respiration/mesh_zoom.png)
 
-`checkMesh` 检查零失败。网格总计 `25,270` 单元，六面体占 `88.8%`。流体域总容积 `47.9156 m³` 与净流体容积解析值一致，`occupant_1_mouth` 保留 `4` 个有效网格面。
+下表和上图对应早期 120 秒算例的网格。`checkMesh` 检查通过，六面体占 `88.8%`。口部补丁 `occupant_1_mouth` 仅有 4 个面。它可以施加指定的总流量，但口部附近的速度和浓度分布仍会受局部网格影响。
 
 | 网格质量指标 | 数值结果 |
 | :--- | :---: |
@@ -139,13 +154,45 @@ ParaView 无头渲染以 `Surface With Edges` 平行投影模式输出 $X = 2.35
 | 人体顶面与底面 | `occupant_1_body_top` 与 `body_bottom` | `144` |
 | 人体正弦呼吸嘴部 | `occupant_1_mouth` | `4` |
 
-## 4. 模型校验、求解收敛与正弦相位分析
+## 4. 逐步收敛、房间稀释与呼吸相位
 
 ![模型校验、WSL2 Carbonfly 求解与网格检查 Grasshopper 局部画布](assets/carbonfly-05-dynamic-respiration/gh_snippet_04_validate_and_run_cf.png)
 
-### 瞬态求解与宏观稀释对照
+### 用一个呼吸周期检查求解
 
-第三阶段连接 `BF Validate Model`、`BF Run Carbonfly`、`BF Check Mesh` 与 `BF Load Mesh`。默认仅开启 `Validate`。依次将 `Write Case` 与 `Run Solver` 置为 `True` 后执行建网、四核并行分解与 `0` 至 `120 s` 求解。
+将 `BF Carbonfly Properties` 的模型接入 `BF Run Carbonfly`，从 `case_dir` 连接 `BF Check Mesh` 和 `BF Load Mesh`。开启 `Write Case` 和 `Run Solver`，在 `report` 中核对实际方案与达标步数。完整的检查条件见[建模与核验方法](Guide-Methodology.md)。
+
+留空 `_numerics_` 时，本例使用 `transient-v13`。速度对流和梯度分别采用 `bounded Gauss limitedLinearV 0.5` 与 `cellLimited Gauss linear 0.5`，取自 Qirui Huang 提供的 [Carbonfly 动态呼吸 OF13 算例](../examples/openfoam/carbonfly/05_dynamic_respiration_v13/README.md)。比较两份算例时，先核对下面几项。
+
+### 与 OpenFOAM v13 参考算例对照
+
+**先对齐呼吸相位。** 参考算例的[口部速度](../examples/openfoam/carbonfly/05_dynamic_respiration_v13/0/U)沿流体域外法向施加正弦波，首个正半波为空气离开房间进入口部。Grasshopper 画布从呼气开始。两者的频率与分钟通气量相同，呼气峰却相隔半个周期。将各自的呼气起点记为相位零点，可以比较边界波形。起算时的流场还在发展，平移 `2.5 s` 不能消除初场影响。
+
+**再核对组分。** 参考算例的[初始与边界场](../examples/openfoam/carbonfly/05_dynamic_respiration_v13/0/CO2)直接给出送风 `0.0004`、初场 `0.0008` 和口部 `0.046667`。本页画布将 ppm 换算为质量分数后写入，三处质量分数分别约为 `0.000608`、`0.001215` 和 `0.069229`。比较浓度前，应统一输入的物理含义，并按各自的组分摩尔质量换算。直接把质量分数乘以一百万会高估以体积计的 ppm。
+
+**最后确认网格和残差记录。** 参考算例沿用 OpenFOAM v10 的网格，共 `535,891` 个单元，[口部补丁](../examples/openfoam/carbonfly/05_dynamic_respiration_v13/constant/polyMesh/boundary)有 `105` 个面。它以 PISO 模式推进，[残差记录](../examples/openfoam/carbonfly/05_dynamic_respiration_v13/system/residuals)取每步首次求解的初始残差。本页逐步检查读取 PIMPLE 最后一轮外校正中各分量首次求解的初始残差。两种记录反映的是一步内不同阶段的状态。
+
+### 分别核对流量积分与达标步数
+
+若报告提示部分时间步未达标，先核对口部面数和通量方向。需要加强压力与速度耦合时，先[构建可选库](../packages/butterfly-solvers/README.md)，将 `_numerics_` 设为 `transient-robust`，换用新目录重算。强化方案沿用默认速度格式，速度方程松弛因子由 0.7 降到 0.5，湍流输运采用迎风格式，耗散率壁面函数采用平滑过渡。`p_rgh` 的外校正切换阈值为 `2e-6`。两种方案每步最多做 50 轮外校正，逐步检查的阈值均为 `1e-5`。
+
+在重新划分的 25,256 单元网格上，以 8 个进程从静止初场计算首个 5 秒周期，时间步为 0.005 秒。默认方案通过 1,000 步中的 848 步，未通过的步骤主要集中在吸气阶段，超限分量为 `p_rgh`。强化方案的 1,000 步均通过。这个对照只覆盖首个周期。
+
+在每个时间步分别累计口部流入和流出的体积，两种方案在首个周期都得到约 `0.60 L` 呼出量和 `0.60 L` 吸入量，与第 1 节的积分一致。默认方案仍有 `152` 步未通过逐步检查。指定的边界流量得到满足，并不能保证同一步内压力与速度的耦合迭代已经收敛。
+
+若关心吸回的空气，令 $q_f$ 为口部各面朝流体域外的体积流率，$q_f^+=\max(q_f,0)$。以对应面的 CO₂ 体积浓度 $C_f$ 和实际步长 $\Delta t_n$ 计算吸入体积加权平均值，
+
+$$\overline C_{\mathrm{inh}}=\frac{\sum_n\Delta t_n\sum_f q_{f,n}^{+}C_{f,n}}{\sum_n\Delta t_n\sum_f q_{f,n}^{+}}.$$
+
+这项计算需要口部各面的通量和浓度。头顶测点记录气团经过的时刻，不能代替吸入浓度。
+
+另用早期采用线性迎风的强化方案作对照。两版强化方案都逐步达标，但按吸入体积加权的口部 CO₂ 浓度相差约 40 ppm。周期末，两版均有少量单元低于 400 ppm 的送风浓度，最低约 382 ppm。用于近场分析前还需检查浓度范围、网格和时间步敏感性。
+
+将 `_manikin_mesh_` 设为 `fine`，开启 `_run_mesh_` 重新划网，可将人体和口部的加密等级分别提高至至少 `(5 7)` 和 `(6 8)`。本例口部面数由 4 增至 126。该加密网格只核对了首步，尚不能据此判定网格无关性。
+
+### 早期算例中两分钟的稀释过程
+
+下文的时序、切片与舒适度图沿用早期设置，供学习后处理和相位判读。该次计算采用不同的时间步控制，未按当前方案逐步核验。
 
 求解器在 `maxCo = 1.0` 上限下推进 `1,985` 个自适应步抵达 $t = 119.969\text{ s}$，耗时 `906.98 s`。步长位于 `0.0240 s` 至 `0.1783 s` 之间，末步为 `0.0650 s`。全程最大库朗数 `1.145`，末步平均库朗数 `0.0447`，最大库朗数 `0.9604`。
 
@@ -161,11 +208,13 @@ ParaView 无头渲染以 `Surface With Edges` 平行投影模式输出 $X = 2.35
 | `90.01` | `796.9` | `794.2` | `791.1` | `1939.6` | `22.096` |
 | `119.97` | `795.9` | `792.7` | `795.8` | `2103.8` | `22.117` |
 
-在 $\text{ACH} = 1.352\text{ h}^{-1}$ 下，全室体均二氧化碳浓度两分钟内由 `800.0 ppm` 降至 `792.7 ppm`，低于箱式基准 `3.2 ppm`。人体正上方对应天花板回风口，上升热羽流直接将部分暖呼气卷吸排走，减少向背景区的扩散。因送风冷量较小，即 `-0.05 m/s` 与温差 $2.0\text{ K}$， $34.4\ ^\circ\text{C}$ 人体散热使体均气温从 `22.000 °C` 升至 `22.117 °C`。
+末帧切片均值 `795.8 ppm` 与单区估算 `795.9 ppm` 很接近。若按单区模型的定义，取全室体积加权平均值比较，实际读数为 `792.7 ppm`，低了 `3.2 ppm`。两者都只比初始值下降数个 ppm。对照表中的 `60 s` 一行也能看到，切片均值一度高于初始值，全室均值却已降到 `796.1 ppm`。
 
-### 末呼吸周期相位波形与脉冲爬升
+回风口位于人体上方，上升热羽流可能把部分呼出气体直接带向回风口。要判断这条排出路径的贡献，可按回风质量流率加权计算出口组分，再与同时刻的室内平均值比较。同期全室平均气温从 `22.000 °C` 升至 `22.117 °C`。
 
-下表记录最后一个完整周期 $t = 115.02$ 至 $119.97\text{ s}$ 内的边界响应与头顶 `Y = 2.750 m` 轴线浓度变化。负号表示流入室内，正号表示流出。
+### 口部换向与头顶浓度峰值的时间差
+
+下表记录末段约一个周期 $t = 115.02$ 至 $119.97\text{ s}$ 内的边界响应与头顶 `Y = 2.750 m` 轴线浓度变化。表中质量通量按流体域外法向取正，负值表示流入室内。它的正负方向与第 1 节以呼气为正的体积流量相反。
 
 | 时刻 s | 嘴部均速 Uy m/s | 嘴部通量 kg/s | 回风通量 kg/s | 净质量差 % | 头顶 1.425 m CO₂ ppm | 头顶 1.725 m CO₂ ppm | 全室体均 CO₂ ppm |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -176,19 +225,17 @@ ParaView 无头渲染以 `Surface With Edges` 平行投影模式输出 $X = 2.35
 | `118.98` | `+0.1374` | `+4.23e-04` | `0.021057` | `0.577%` | `4004.0` | `2367.0` | `792.87` |
 | `119.97` | `+0.0055` | `+1.70e-05` | `0.021437` | `0.456%` | `1944.0` | `2103.8` | `792.70` |
 
-`115.02 s` 位于由吸转呼过零点附近，`Uy` 为 `-0.0042 m/s`。`116.00 s` 即相位 $72.1^\circ$ 接近呼气峰值，速度为 `-0.1366 m/s`，流入 `4.127e-04 kg/s`。`117.00 s` 为呼气衰减段，`-0.0838 m/s`。`117.98 s` 转为吸气，`+0.0810 m/s`。`118.98 s` 即相位 $286.9^\circ$ 接近吸气峰值，以 `+0.1374 m/s` 抽吸 `4.233e-04 kg/s`。`119.97 s` 回到过零点 `+0.0055 m/s`。
+按画布设定，最后一个周期从 `115 s` 开始，呼气峰、换向和吸气峰依次在 `116.25 s`、`117.50 s` 和 `118.75 s`。最接近两个流量峰的保存帧是 `116.00 s` 与 `118.98 s`，对应 `Uy` 分别为 `−0.1366 m/s` 和 `+0.1374 m/s`。保存帧并未恰好落在正弦波的极值上。
 
-送风口质量流入恒为 `0.021357 kg/s`。呼气峰 `116.00 s` 时回风口流出升至 `0.021902 kg/s`，吸气峰 `118.98 s` 时回落至 `0.021057 kg/s`。周期内净质量差保持 `+9.74e-05` 至 `+1.34e-04 kg/s`，占比 `0.456%` 至 `0.627%`，对应室内升温导致的理想气体热膨胀效应。全室体均浓度在呼气期由 `792.94 ppm` 升至 `117.00 s` 的 `793.16 ppm`，再随吸气与新风稀释降至 `792.70 ppm`。
+两帧的送风质量流率均为 `0.021357 kg/s`，回风流率分别为 `0.021902 kg/s` 和 `0.021057 kg/s`。以 `116.00 s` 为例，按表中的外法向约定，净流出为 $0.021902-0.021357-0.000413=0.000132\ \mathrm{kg/s}$，约占送风量的 `0.62%`。判断质量是否守恒，还需将一段时间内的净流出量与室内空气质量的减少量相对照。
 
-头顶轴线存在约 `1.5` 至 `2.0 s` 的对流相位滞后。`36.9 °C` 呼气自 $Z = 1.085\text{ m}$ 射出后被 `34.4 °C` 胸前热边界层卷吸向上，边界层速度约 `0.20` 至 `0.30 m/s`。`116.00 s` 呼气峰值时，头顶 $Z = 1.425\text{ m}$ 处于波谷 `1,206.2 ppm`。
+在 `116.00 s` 这一帧，头顶 `1.425 m` 测点只有 `1,206.2 ppm`。到 `117.98 s`，口部已经吸气，测点浓度却升到 `6,341.1 ppm`，约为前值的 `5.26` 倍。该点气温为 `25.34 °C`，`SET` 为 `24.92 °C`。全室平均浓度在这两帧之间仅从 `793.01 ppm` 变为 `793.04 ppm`。
 
-两秒后 `117.98 s`，该周期脉冲气团扫过 `(2.35, 2.750, 1.425) m`，局部浓度升至 **`6,341.1 ppm`**，为波谷值的 `5.26` 倍。同时气温升至 `25.34 °C`，`SET` 升至 `24.92 °C`。
+再向上看 `0.30 m`，`1.725 m` 测点在 `117.98 s` 仍为 `1,204.2 ppm`，到 `118.98 s` 升至 `2,367.0 ppm`。同一时段下方测点已从 `6,341.1 ppm` 降至 `4,004.0 ppm`。一上一下的变化与热羽流携带呼出气体上移的解释一致。约 `1 s` 的帧间隔可以辨认先后顺序，精确的传播时间还需更密的采样。
 
-脉冲以约 `0.22 m/s` 速率上移，在 `118.98 s` 到达 $Z = 1.575\text{ m}$ 处 `3,031.5 ppm` 与 $Z = 1.725\text{ m}$ 处 `2,367.0 ppm`。在 `119.97 s` 到达 $Z = 1.725$ 至 `1.875 m`，分别为 `2,103.8 ppm` 与 `1,956.6 ppm`，与五秒前 `115.02 s` 的 `2,096.2 ppm` 与 `2,029.1 ppm` 基本重合。
+## 5. 按相位回放垂直切片
 
-## 5. 解耦时序采样、IAQ 分级与热舒适预览
-
-![时间序列采样、七国 IAQ 分级与 Ladybug Tools 可视化 Grasshopper 局部画布](assets/carbonfly-05-dynamic-respiration/gh_snippet_05_post_iaq_preview.png)
+![时间序列采样、IAQ 分级与 Ladybug Tools 可视化 Grasshopper 局部画布](assets/carbonfly-05-dynamic-respiration/gh_snippet_05_post_iaq_preview.png)
 
 后处理无需重算流场。上方泳道由滑块 `Slice X (m)` 控制坐标，默认 `2.35`，范围 `0.2` 至 `3.8`。通过 `Construct Point`、`YZ Plane`、`Rectangle` 的 `0 To 4.0` 与 `0 To 3.0` 尺寸、`Boundary Surfaces` 及 `Mesh Surface` 生成 `U = 24`、`V = 20` 共 `480` 个单元。
 
@@ -200,17 +247,19 @@ ParaView 无头渲染以 `Surface With Edges` 平行投影模式输出 $X = 2.35
 
 热舒适采用 Gagge (1986) 双节点模型，参数为 `_rh_ = 50.0`、`_met_ = 1.4`、`_clo_ = 0.5` 与 `_position_ = sitting`。此处代谢率 `_met_ = 1.4` 高于前序 `01a` 至 `04` 算例静坐办公采用的 `1.2`，对应轻度室内活动水平，并与上游 Persily & De Jonge (2017) 表格中 $0.0056\text{ L/s}$ 产率及 $46{,}667\text{ ppm}$ 呼气浓度的代谢口径保持一致。右侧 `Stream Filter` 在边界、物理场与 IAQ 舒适度三类图层间切换并送入 `LB Preview VisualizationSet`。
 
-## 6. 呼吸脉冲云团与流场热舒适解读
+## 6. 气团上移对局部浓度与热舒适的影响
 
-### 脉冲峰值帧与周期末帧对比
+### 头顶测点的峰值帧与周期末帧
 
-下方两张二氧化碳切片分别取自呼气脉冲峰帧 $t = 117.98\text{ s}$ 与周期末帧 $t = 119.97\text{ s}$。图件均位于 $X = 2.35\text{ m}$ 剖面，使用 `LB Color Range` 索引 `0`、`color_mode_ = 1` 与统一色标 `400` 至 `2,400 ppm`，人体内 `7` 点留白。
+下方两张二氧化碳切片分别取自头顶低位测点的浓度峰值帧 $t = 117.98\text{ s}$ 与周期末帧 $t = 119.97\text{ s}$。图件均位于 $X = 2.35\text{ m}$ 剖面，使用 `LB Color Range` 索引 `0`、`color_mode_ = 1` 与统一色标 `400` 至 `2,400 ppm`，人体内 `7` 点留白。
 
 ![呼气脉冲云团峰值时刻二氧化碳浓度切片 Ladybug Tools 可视化图](assets/carbonfly-05-dynamic-respiration/field_CO2_exhale.svg)
 
 ![周期末帧二氧化碳浓度切片 Ladybug Tools 可视化图](assets/carbonfly-05-dynamic-respiration/field_CO2_end.svg)
 
 在 $t = 117.98\text{ s}$ 帧中，高浓度云团聚集于头顶 `(2.35, 2.750, 1.425) m` 处，峰值 `6,341.1 ppm`，截面均值 `800.8 ppm`。两秒后的 $t = 119.97\text{ s}$ 帧中，云团升至 `Z = 1.725 m` 附近，峰值降至 `2,103.8 ppm`，截面均值 `795.8 ppm`。两帧左上角均存在源自送风口的低浓度冷舌，最低浓度为 `400.2` 至 `400.6 ppm`，斜向南墙下沉。
+
+前一帧的峰值超出图例上限，超过 `2,400 ppm` 的区域都落在色带顶端。保持两帧色标一致可以比较气团覆盖范围，读取峰值则要查看 `co2_ppm` 数值列表。两帧的截面平均值只差 `5.0 ppm`，峰值却相差一倍以上。
 
 ### 末帧温度、速度与热舒适
 
@@ -257,7 +306,7 @@ ParaView 无头渲染以 `Surface With Edges` 平行投影模式输出 $X = 2.35
 | `NBR` 巴西 | Acceptable `98.31%` | Unacceptable `1.69%` |
 
 > [!NOTE]
-> 本算例的计算假设如下。呼吸边界采用理想对称正弦波刻画 `12 bpm` 周期，不含真实呼气略长于吸气及末段停顿的非对称波形。`BF Carbonfly Manikin` 将嘴部放大十倍即 `mouth_scale = 10.0` 以匹配 `0.28 m` 背景网格，这降低了出口初始射流动量与水平穿透距离，使呼气气团在面部附近即被胸前热羽流向上卷吸。双人体不同生理状态的热舒适分析见[双人体 Gagge 双节点热舒适](Case-Carbonfly-04-Gagge-Two-Node-Comfort.md)，室内循环设备耦合工况见[分体空调回流映射](Case-Carbonfly-06-Split-AC-Recirc-Transient.md)与[落地扇等温等浓度回流](Case-Carbonfly-09-Fan-Recirc-Transient.md)。
+> 本例的正弦波将呼气和吸气各分配半个周期。口部面积放大后，出口速度随之降低。若要研究射流能否抵达另一名人员，应先在相同通气量下逐步恢复口部尺寸，并同步细化网格，比较水平穿透距离和吸入体积加权浓度。
 
 ## 参考文献
 

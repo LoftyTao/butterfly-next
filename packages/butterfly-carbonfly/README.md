@@ -47,6 +47,12 @@ print(len(manikin.surfaces), iaq.n_valid, comfort)
 
 其余子命令：`evaluate-probe`、`iaq`、`comfort`、`physiology`、`manikin`。
 
+写出时，SDK 的 `numerics`、CLI 的 `--numerics` 和 Grasshopper 的 `_numerics_` 共用方案名称。默认值 `default` 为符合条件的 OF13 瞬态多组分模型选择 `transient-v13`，其他 OF13 多组分模型采用 `standard`。CLI 写出结果的 `numerics` 给出实际选择。人体网格默认沿用模型设置，传入 `manikin_mesh="fine"` 或 `--manikin-mesh fine` 后需重新划网。
+
+动态呼吸可选 `transient-robust`。含呼气源的稳态房间可选 `steady-staged`，单一送风且无室内 CO₂ 源的稳态房间可选 `steady-excess`。这三项需先[构建可选库](../butterfly-solvers/README.md)。执行 `carbonfly check-solver` 可查看 `bf_carbonfly_steady_installed`。完整选项见 `carbonfly write --help`。
+
+`transient-v13` 的进程状态 `ok` 与逐步检查结果 `transient_convergence.ok` 分开报告。`transient-robust` 在完整运行时要求每步达标并到达目标终点。用 `carbonfly check-convergence <日志路径> --end-time <秒数>` 复核瞬态计算，稳态用 `--steady`。适用条件及示例见 [Wiki 建模与核验方法](../../wiki/Guide-Methodology.md)与[动态呼吸案例](../../wiki/Case-Carbonfly-05-Dynamic-Respiration.md)。
+
 ## 来源、引用与许可
 
 许可证：AGPL-3.0-or-later。上游参考与文献：

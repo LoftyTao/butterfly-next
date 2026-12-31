@@ -36,7 +36,7 @@ from butterfly_carbonfly.properties import (
     SurfaceCarbonflyProperties,
     ZoneCarbonflyProperties,
 )
-from butterfly_carbonfly.writer import write_carbonfly_case
+from butterfly_carbonfly.writer import build_carbonfly_residuals_dict, write_carbonfly_case
 
 
 def _make_box_room(
@@ -186,6 +186,12 @@ def test_writer_steady_multicomponent_and_p1_radiation(tmp_path: Path):
     fv_sol = (case_dir / "system" / "fvSolution").read_text(encoding="utf-8")
     assert "PIMPLE" in fv_sol
     assert "PCG" in fv_sol and "DIC" in fv_sol
+    stop = fv_sol.split("residualControl")[1].split("}")[0]
+    assert re.findall(r"\s(1e-\d+);", stop) == ["1e-05"] * 6
+    assert re.search(r"\bG\s+1e-05;", stop)
+    standard = model.to_carbonfly_case(tmp_path / "standard", numerics="standard")
+    assert (standard / "system/fvSolution").read_text() == fv_sol
+    assert re.search(r"\bG\b", (standard / "system/residuals").read_text())
 
     t_field = (case_dir / "0" / "T").read_text(encoding="utf-8")
     assert "externalTemperature" in t_field
@@ -278,6 +284,429 @@ def test_writer_transient_dynamic_window_respiration_and_recirculation(tmp_path:
     assert "findIndex" in t_coded
     assert "findPatchID" not in t_coded
     assert "codedFixedValue" in u_coded
+
+
+@pytest.mark.parametrize("dialect,filename,selection", [
+    ("foundation_v13", "fvConstraints", "cellZone"),
+    ("esi_v2412", "fvOptions", "selectionMode"),
+])
+def test_temperature_constraint_uses_runtime_dictionary(tmp_path, dialect, filename, selection):
+    case = write_carbonfly_case(_make_box_room(), tmp_path / "case", dialect=dialect)
+    text = (case / "system" / filename).read_text()
+    assert re.search(r'location\s+"system";', text)
+    assert re.search(r"type\s+limitTemperature;", text)
+    assert re.search(rf"{selection}\s+all;", text)
+    assert re.search(r"min\s+200;", text) and re.search(r"max\s+500;", text)
+    assert not (case / "constant/fvConstraints").exists()
+    stop = (case / "system/fvSolution").read_text().split("residualControl")[1].split("}")[0]
+    assert re.findall(r"\s(1e-\d+);", stop) == ["1e-05"] * 6
+    assert re.search(r"\bG\s+1e-05;", stop)
+
+
+def test_removed_numerics_rejected_before_writing(tmp_path):
+    model = _make_box_room()
+    case = tmp_path / "case"
+    for mode in ("steady", "transient"):
+        model.properties.carbonfly.simulation_mode = mode
+        with pytest.raises(ValueError, match="Unknown Carbonfly numerics"):
+            model.to_carbonfly_case(case, numerics="legacy")
+    with pytest.raises(ValueError, match="Unknown Carbonfly numerics"):
+        build_carbonfly_residuals_dict(numerics="legacy")
+    runner = CliRunner()
+    help_text = runner.invoke(carbonfly_cli, ["write", "--help"])
+    assert help_text.exit_code == 0 and "legacy" not in help_text.output
+    result = runner.invoke(carbonfly_cli, [
+        "write", model.to_bfjson(str(tmp_path)), "-o", str(case), "--numerics", "legacy",
+    ])
+    assert result.exit_code == 2 and "--numerics" in result.output
+    assert not case.exists()
+
+
+def test_v090_transient_controls_and_pressure_column(tmp_path):
+    model = _make_box_room()
+    cf = model.properties.carbonfly
+    cf.simulation_mode = "transient"
+    cf.delta_t, cf.max_delta_t, cf.max_co = 0.02, 0.0025, 0.3
+    window = model.surfaces[0]
+    window.boundary_condition = OpeningBC(
+        total_pressure=0, ambient_temperature_k=285.15, co2_ppm=400
+    )
+    window.properties.carbonfly.role = "dynamic_window"
+    mouth = model.surfaces[5]
+    mouth.properties.carbonfly.role = "mouth"
+    mouth.properties.carbonfly.breathing_freq_bpm = 15
+    mouth.boundary_condition = HumanRespirationBC(
+        breathing_rate_l_min=7.2, direction=mouth.geometry.normal, transient_sinusoidal=False
+    )
+    standard = model.to_carbonfly_case(tmp_path / "standard", numerics="standard")
+    assert "sine" not in (standard / "0/U").read_text()
+    assert "flowRateInletVelocity" not in (standard / "0/U").read_text()
+    assert "outerCorrectorResidualControl" not in (standard / "system/fvSolution").read_text()
+    strict = model.to_carbonfly_case(tmp_path / "strict", numerics="v090-strict")
+    assert "totalPressure" in (strict / "0/p_rgh").read_text()
+    case = model.to_carbonfly_case(tmp_path / "hydro", numerics="v090-hydrostatic")
+    ctrl = (case / "system/controlDict").read_text()
+    assert re.search(r"\bdeltaT\s+0.0025;", ctrl) and re.search(r"maxCo\s+0.3;", ctrl)
+    assert cf.delta_t == 0.02
+    solution = (case / "system/fvSolution").read_text()
+    assert "outerCorrectorResidualControl" in solution and "residualControl" not in solution
+    assert len(re.findall(r"tolerance\s+1e-0?5;", solution)) == 7
+    assert "GAMG" in solution and "transportCorrectionFinal false" in solution
+    schemes = (case / "system/fvSchemes").read_text()
+    assert "bounded Gauss limitedLinear 0.5" in schemes and "limited corrected 0.333" in schemes
+    assert re.search(r"CO2\s+limitedLinear01 0.5;", schemes)
+    assert (strict / "system/fvSchemes").read_text() == schemes
+    pressure = (case / "0/p_rgh").read_text()
+    assert pressure.count("prghUniformDensityHydrostaticPressure") == 2
+    rho = float(re.search(r"rhoRef\s+([^;]+);", pressure)[1])
+    assert rho == pytest.approx(cf.reference_pressure_pa * 1.22194511507 / 1e5)
+    u = (case / "0/U").read_text()
+    assert re.search(r"volumetricFlowRate\s+0.00012;", u) and "sine" not in u
+    assert u.count("pressureInletOutletVelocity") == 2
+    for field in ("T", "CO2"):
+        assert (case / "0" / field).read_text() == (strict / "0" / field).read_text()
+    assert "hydrostaticInitialisation true" in solution and (case / "0/ph_rgh").exists()
+    assert "ph_rgh" not in (strict / "system/fvSolution").read_text()
+    path = model.to_bfjson(str(tmp_path))
+    cli_case = tmp_path / "cli_case"
+    result = CliRunner().invoke(carbonfly_cli, [
+        "write", path, "--case-dir", str(cli_case)
+    ])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)["numerics"] == "transient-v13"
+    assert json.loads(result.output)["manikin_mesh"] == "model"
+    baseline = model.to_carbonfly_case(tmp_path / "baseline", numerics="hydrostatic-independent")
+    independent = (baseline / "system/fvSchemes").read_text()
+    assert independent == schemes.replace("multivariateSelection", "multivariateIndependent")
+    default = model.to_carbonfly_case(tmp_path / "default")
+    selected = write_carbonfly_case(model, tmp_path / "explicit", numerics="transient-v13")
+    for rel in ("system/controlDict", "system/fvSolution", "system/fvSchemes", "system/residuals",
+                "0/U", "0/p_rgh", "0/ph_rgh", "0/CO2"):
+        assert (default / rel).read_bytes() == (selected / rel).read_bytes()
+        assert (default / rel).read_bytes() == (cli_case / rel).read_bytes()
+    velocity = (default / "system/fvSchemes").read_text()
+    assert re.search(r'"grad\(U\)"\s+cellLimited Gauss linear 0.5;', velocity)
+    assert re.search(r'"div\(phi,U\)"\s+bounded Gauss limitedLinearV 0.5;', velocity)
+    assert "multivariateIndependent" in velocity
+    assert (default / "system/fvSolution").read_bytes() == (baseline / "system/fvSolution").read_bytes()
+    mouth.boundary_condition = HumanRespirationBC(direction=(1, 0, 0), transient_sinusoidal=False)
+    angled = model.to_carbonfly_case(tmp_path / "angle", numerics="v090-strict")
+    assert "flowRateInletVelocity" not in (angled / "0/U").read_text()
+    mouth.boundary_condition = HumanRespirationBC(transient_sinusoidal=True)
+    dynamic = model.to_carbonfly_case(tmp_path / "sine", numerics="v090-hydrostatic")
+    assert "sine" in (dynamic / "0/U").read_text()
+    window.properties.carbonfly.wind_pressure_pa = 2
+    with pytest.raises(ValueError, match="total pressure"):
+        model.to_carbonfly_case(tmp_path / "wind", numerics="v090-hydrostatic")
+    assert not (tmp_path / "wind").exists()
+    wind = model.to_carbonfly_case(tmp_path / "wind")
+    assert "totalPressure" in (wind / "0/p_rgh").read_text()
+    assert "outerCorrectorResidualControl" not in (wind / "system/fvSolution").read_text()
+    window.properties.carbonfly.wind_pressure_pa = 0
+    model.surfaces[2].boundary_condition = RecirculationBC(pair_patch="outlet", role="supply")
+    ac = model.to_carbonfly_case(tmp_path / "ac")
+    assert not (ac / "0/ph_rgh").exists()
+    assert re.search(r"maxDeltaT\s+0.001;", (ac / "system/controlDict").read_text())
+    robust_ac = model.to_carbonfly_case(tmp_path / "robust_ac", numerics="transient-robust")
+    assert re.search(r"maxDeltaT\s+0.001;", (robust_ac / "system/controlDict").read_text())
+
+
+def test_transient_robust_uses_signed_flow_for_paired_normal_openings_only(tmp_path):
+    model = _make_box_room()
+    cf = model.properties.carbonfly
+    cf.simulation_mode = "transient"
+    supply, outlet, window = model.surfaces[:3]
+    supply.boundary_condition = RecirculationBC(
+        pair_patch="outlet", role="supply", direction=(1, 0, 0),
+        flow_rate_m3_s=0.216, area_m2=0.144, delta_temp_k=0,
+    )
+    outlet.boundary_condition = RecirculationBC(
+        pair_patch="inlet", role="return", direction=(1, 0, 0),
+        flow_rate_m3_s=0.216, area_m2=0.144, delta_temp_k=0,
+    )
+    closed = model.to_carbonfly_case(tmp_path / "closed", numerics="transient-robust")
+    assert "volumetricFlowRate" not in (closed / "0/U").read_text()
+    window.boundary_condition = OpeningBC()
+    ordinary = model.to_carbonfly_case(tmp_path / "baseline")
+    assert "volumetricFlowRate" not in (ordinary / "0/U").read_text()
+    improved = model.to_carbonfly_case(tmp_path / "improved", numerics="transient-robust")
+    u = (improved / "0/U").read_text()
+    assert u.count("flowRateInletVelocity") == 2
+    assert re.search(r"\binlet\s*\{[^}]+volumetricFlowRate\s+0.216;", u)
+    assert re.search(r"\boutlet\s*\{[^}]+volumetricFlowRate\s+-0.216;", u)
+    for name in ("p_rgh", "CO2", "air", "T"):
+        assert (ordinary / "0" / name).read_bytes() == (improved / "0" / name).read_bytes()
+    supply.boundary_condition = RecirculationBC(pair_patch="outlet", direction=(1, 0, -1))
+    angled = model.to_carbonfly_case(tmp_path / "angled", numerics="transient-robust")
+    assert "volumetricFlowRate" not in (angled / "0/U").read_text()
+
+
+def test_transient_excess_only_accepts_a_closed_unfiltered_loop(tmp_path):
+    model = _make_box_room()
+    cf = model.properties.carbonfly
+    cf.simulation_mode = "transient"
+    cf.ambient_co2_ppm = 800
+    cf.use_native_mapped_bcs = True
+    supply, outlet, wall = model.surfaces[:3]
+    supply.boundary_condition = RecirculationBC(pair_patch="outlet", role="supply")
+    outlet.boundary_condition = RecirculationBC(pair_patch="inlet", role="return")
+    default = model.to_carbonfly_case(tmp_path / "base")
+    case = model.to_carbonfly_case(tmp_path / "shift", numerics="transient-excess")
+    for name in ("U", "T", "CO2", "air", "epsilon", "p_rgh"):
+        assert (default / "0" / name).read_bytes() == (case / "0" / name).read_bytes()
+    control = (case / "system/controlDict").read_text()
+    assert "bfCarbonflySteady" in control and "cfSteadyStages" not in control
+    assert re.search(r"cfUniformRecirculation\s+yes;", control)
+    assert re.search(r"cfTransientAudit\s+yes;", control)
+    assert re.search(r"maxDeltaT\s+0.001;", control)
+    excess = (case / "0/CO2Excess").read_text()
+    assert "outletMappedUniformInlet" in excess
+    assert re.search(r"internalField\s+uniform 0;", excess)
+    assert re.search(r"inletValue\s+uniform 0;", excess)
+    assert "CO2ExcessFinal" in (case / "system/fvSolution").read_text()
+    assert "CO2Excess" in (case / "system/residuals").read_text()
+    for bc in (HumanRespirationBC(), OpeningBC(), VelocityInletBC()):
+        wall.boundary_condition = bc
+        with pytest.raises(ValueError, match="transient-excess"):
+            model.to_carbonfly_case(tmp_path / "bad", numerics="transient-excess")
+    wall.boundary_condition = WallBC()
+    supply.boundary_condition = RecirculationBC(pair_patch="outlet", filtration_efficiency=0.1)
+    with pytest.raises(ValueError, match="unfiltered"):
+        model.to_carbonfly_case(tmp_path / "bad", numerics="transient-excess")
+    supply.boundary_condition = RecirculationBC(pair_patch="other")
+    with pytest.raises(ValueError, match="matched"):
+        model.to_carbonfly_case(tmp_path / "bad", numerics="transient-excess")
+    cf.use_native_mapped_bcs = False
+    with pytest.raises(ValueError, match="native mapping"):
+        model.to_carbonfly_case(tmp_path / "bad", numerics="transient-excess")
+    assert not (tmp_path / "bad").exists()
+
+
+def test_robust_transient_retains_breathing_and_high_order_species(tmp_path):
+    model = _make_box_room()
+    cf = model.properties.carbonfly
+    cf.simulation_mode = "transient"
+    cf.end_time = 5
+    cf.delta_t = cf.max_delta_t = 0.005
+    mouth = model.surfaces[-1]
+    mouth.boundary_condition = HumanRespirationBC(
+        direction=mouth.geometry.normal, transient_sinusoidal=True, breathing_frequency_hz=0.2,
+    )
+    default = model.to_carbonfly_case(tmp_path / "default")
+    robust = model.to_carbonfly_case(tmp_path / "robust", numerics="transient-robust")
+    for f in (default / "0").iterdir():
+        if f.name != "epsilon":
+            assert f.read_bytes() == (robust / "0" / f.name).read_bytes()
+    assert "sine" in (robust / "0/U").read_text()
+    assert "cfSmoothEpsilonWallFunction" in (robust / "0/epsilon").read_text()
+    assert "cfSmoothEpsilonWallFunction" not in (default / "0/epsilon").read_text()
+    control = (robust / "system/controlDict").read_text()
+    assert "libbfCarbonflySteady.so" in control and "cfSteadyStages" not in control
+    assert re.search(r"cfTransientAudit\s+yes;", control)
+    schemes = (robust / "system/fvSchemes").read_text()
+    assert "multivariateIndependent" in schemes
+    for field in ("epsilon", "k"):
+        assert re.search(rf'"div\(phi,{field}\)"\s+bounded Gauss upwind;', schemes)
+    assert re.search(r"CO2\s+limitedLinear01 0.5;", schemes)
+    # Only turbulence convection changes relative to the OF13 default.
+    baseline = (default / "system/fvSchemes").read_text()
+    assert re.search(r'"grad\(U\)"\s+cellLimited Gauss linear 0.5;', baseline)
+    assert re.search(r'"div\(phi,U\)"\s+bounded Gauss limitedLinearV 0.5;', baseline)
+    assert schemes == re.sub(
+        r'("div\(phi,(?:epsilon|k)\)"\s+bounded Gauss )limitedLinear 0.5;', r"\1upwind;", baseline,
+    )
+    solution = (robust / "system/fvSolution").read_text()
+    assert re.search(r"nOuterCorrectors\s+50;", solution)
+    settings = solution.split("outerCorrectorResidualControl")[1]
+    assert re.search(r"p_rgh\s*\{\s*tolerance\s+2e-06;", settings)
+    assert len(re.findall(r"tolerance\s+1e-05;", settings)) == 6
+    relax = settings.split("relaxationFactors")[1]
+    assert re.search(r"\bU\s+0\.5;", relax)
+    default_relax = (default / "system/fvSolution").read_text().split("relaxationFactors")[1]
+    assert relax == re.sub(r"(\bU\s+)0\.7;", r"\g<1>0.5;", default_relax)
+
+    via_cli = tmp_path / "cli"
+    result = CliRunner().invoke(carbonfly_cli, [
+        "write", model.to_bfjson(str(tmp_path)), "-o", str(via_cli), "--numerics", "transient-robust",
+    ])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)["numerics"] == "transient-robust"
+    for rel in ("system/controlDict", "system/fvSchemes", "system/fvSolution", "0/U", "0/epsilon"):
+        assert (via_cli / rel).read_bytes() == (robust / rel).read_bytes()
+
+
+def test_transient_damping_is_opt_in_and_keeps_pressure_correction(tmp_path):
+    model = _make_box_room()
+    model.properties.carbonfly.simulation_mode = "transient"
+    default = model.to_carbonfly_case(tmp_path / "default")
+    damped = model.to_carbonfly_case(tmp_path / "damped", numerics="transient-damped")
+    for case, outer, factor in ((default, 50, "0.7"), (damped, 100, "0.2")):
+        control = (case / "system/controlDict").read_text()
+        assert "libbfCarbonfly" not in control
+        audit = "report" if case == default else "yes"
+        assert re.search(rf"cfTransientAudit\s+{audit};", control)
+        assert "epsilonWallFunction" in (case / "0/epsilon").read_text()
+        scheme = (case / "system/fvSchemes").read_text()
+        assert "bounded Gauss limitedLinearV 0.5;" in scheme
+        assert "multivariateIndependent" in scheme
+        turbulence = "limitedLinear 0.5" if case == default else "upwind"
+        for field in ("k", "epsilon"):
+            assert re.search(rf'"div\(phi,{field}\)"\s+bounded Gauss {turbulence};', scheme)
+        solution = (case / "system/fvSolution").read_text()
+        assert re.search(rf"nOuterCorrectors\s+{outer};", solution)
+        assert "outerCorrectorResidualControl" in solution and "residualControl" not in solution
+        relax = solution.split("relaxationFactors")[1]
+        assert re.search(rf"\bU\s+{factor};", relax)
+        assert re.search(rf"\bCO2\s+{factor};", relax)
+    assert re.search(r"\bp_rgh\s+0.8;", relax)
+    assert re.search(r"p_rgh\s*\{\s*tolerance\s+2e-06;", solution)
+
+
+def test_fine_manikin_mesh_preserves_inputs_and_finer_levels(tmp_path):
+    model = _make_box_room()
+    with pytest.raises(ValueError, match="snappyHexMesh"):
+        model.to_carbonfly_case(tmp_path / "block", manikin_mesh="fine")
+    model.mesh_settings = MeshSettings(
+        backend="snappyHexMesh", block_mesh=model.mesh_settings.block_mesh,
+    )
+    with pytest.raises(ValueError, match="body or mouth"):
+        model.to_carbonfly_case(tmp_path / "empty", manikin_mesh="fine")
+    model.surfaces[2].properties.carbonfly.role = "body"
+    model.surfaces[3].properties.carbonfly.role = "body"
+    model.surfaces[3].refinement_level = (6, 9)
+    model.surfaces[5].boundary_condition = HumanRespirationBC()
+    before = model.to_dict()
+    normal = model.to_carbonfly_case(tmp_path / "normal")
+    fine = model.to_carbonfly_case(tmp_path / "fine", manikin_mesh="fine")
+    assert before == model.to_dict()
+    for field in ("0/U", "0/T", "0/CO2", "system/fvSolution", "system/blockMeshDict"):
+        assert (normal / field).read_bytes() == (fine / field).read_bytes()
+    mesh = (fine / "system/snappyHexMeshDict").read_text()
+    for patch, level in (("south_wall", "5 7"), ("north_wall", "6 9"), ("ceiling", "6 8")):
+        assert re.search(rf"\b{patch}\s*\{{\s*level\s+\({level}\);", mesh)
+    with pytest.raises(ValueError, match="writing mesh files"):
+        model.to_carbonfly_case(tmp_path / "no_mesh", write_mesh_files=False, manikin_mesh="fine")
+    with pytest.raises(ValueError, match="Unknown manikin mesh"):
+        model.to_carbonfly_case(tmp_path / "invalid", manikin_mesh="typo")
+    path = model.to_bfjson(str(tmp_path))
+    cli_case = tmp_path / "cli"
+    run = CliRunner().invoke(carbonfly_cli, [
+        "write", path, "-o", str(cli_case), "--manikin-mesh", "fine",
+    ])
+    assert run.exit_code == 0, run.output
+    assert json.loads(run.output)["manikin_mesh"] == "fine"
+    assert (cli_case / "system/snappyHexMeshDict").read_text() == mesh
+
+
+def test_staged_steady_keeps_fields_and_budget_and_only_changes_scalar_transport(tmp_path):
+    model = _make_box_room()
+    cf = model.properties.carbonfly
+    cf.simulation_mode = "steady"
+    cf.end_time = 5000
+    mouth = model.surfaces[-1]
+    mouth.boundary_condition = HumanRespirationBC(
+        breathing_rate_l_min=7.2, co2_ppm=46000, direction=mouth.geometry.normal,
+        transient_sinusoidal=False,
+    )
+    robust = model.to_carbonfly_case(tmp_path / "robust", numerics="steady-robust")
+    staged = model.to_carbonfly_case(tmp_path / "staged", numerics="steady-staged")
+    for f in (robust / "0").iterdir():
+        assert f.read_bytes() == (staged / "0" / f.name).read_bytes()
+    system = staged / "system"
+    ctrl = (system / "controlDict").read_text()
+    assert re.search(r"cfSteadyStages\s+2;", ctrl)
+    assert re.search(r"endTime\s+5000;", ctrl)
+    assert "latestTime" not in ctrl
+    assert (system / "carbonfly/startTime").read_text().strip() == "startTime $BF_CARBONFLY_START;"
+    assert (system / "carbonfly/fvSchemes").read_bytes() == (robust / "system/fvSchemes").read_bytes()
+    warm = (system / "carbonfly/fvSolution").read_text()
+    control = warm.split("residualControl", 1)[1].split("}", 1)[0]
+    assert [float(v) for v in re.findall(r"\s([\d.e-]+);", control)] == [1e-4] * 7
+    assert re.search(r"CO2\s+0.97;", warm)
+    schemes = (system / "fvSchemes").read_text()
+    assert '#include "carbonfly/fvSchemes"' in schemes
+    assert "Gauss multivariateIndependent" in schemes
+    assert "bounded Gauss upwind" in schemes
+    for field in ("CO2", "h"):
+        assert f"linearUpwind grad({field})" in schemes
+        assert re.search(rf'"grad\({field}\)"\s+cellLimited Gauss linear 1;', schemes)
+    solution = (system / "fvSolution").read_text()
+    assert '#include "carbonfly/fvSolution"' in solution
+    assert len(re.findall(r"\s1e-0?5;", solution)) == 7
+    assert re.search(r"CO2\s+0.62;", solution)
+    assert "CO2Excess" not in solution
+    co2_only = model.to_carbonfly_case(tmp_path / "co2_only", numerics="steady-staged-co2")
+    for f in staged.rglob("*"):
+        if f.is_file():
+            expected = f.read_bytes()
+            if f == system / "fvSchemes":
+                expected = expected.replace(b"linearUpwind grad(h);", b"upwind;")
+            assert (co2_only / f.relative_to(staged)).read_bytes() == expected
+    cf.delta_t = 0.5
+    for profile in ("steady-staged", "steady-staged-co2"):
+        with pytest.raises(ValueError, match="delta_t"):
+            model.to_carbonfly_case(tmp_path / "invalid", numerics=profile)
+
+
+def test_steady_profiles_are_explicit_and_keep_pressure_and_tracer_consistent(tmp_path):
+    model = _make_box_room()
+    cf = model.properties.carbonfly
+    cf.simulation_mode = "steady"
+    cf.ambient_co2_ppm = 1000
+    cf.end_time = 800
+    default = model.to_carbonfly_case(tmp_path / "default")
+    assert "libbfCarbonfly" not in (default / "system/controlDict").read_text()
+    robust = model.to_carbonfly_case(tmp_path / "steady", numerics="steady-robust")
+    assert "cfSmoothEpsilonWallFunction" in (robust / "0/epsilon").read_text()
+    assert "prghUniformDensityHydrostaticPressure" in (robust / "0/p_rgh").read_text()
+    assert "Gauss linear uncorrected" in (robust / "system/fvSchemes").read_text()
+    ctrl = (robust / "system/controlDict").read_text()
+    assert re.search(r"endTime\s+800;", ctrl) and "libbfCarbonflySteady.so" in ctrl
+    assert "CO2Excess" not in (robust / "system/fvSolution").read_text()
+    solution = (robust / "system/fvSolution").read_text()
+    assert "outerCorrectorResidualControl" not in solution
+    assert len(re.findall(r"\s1e-0?5;", solution)) == 7
+    assert "GAMG" in solution and "1e-12" in solution
+    path = model.to_bfjson(str(tmp_path))
+    case = tmp_path / "excess"
+    result = CliRunner().invoke(carbonfly_cli, [
+        "write", path, "--case-dir", str(case), "--numerics", "steady-excess",
+        "--steady-iterations", "5000",
+    ])
+    assert result.exit_code == 0, result.output
+    ctrl = (case / "system/controlDict").read_text()
+    assert re.search(r"endTime\s+5000;", ctrl) and re.search(r"solver\s+bfCarbonflySteady;", ctrl)
+    assert "CO2Excess" in (case / "system/residuals").read_text()
+    excess = (case / "0/CO2Excess").read_text()
+    assert re.search(r"inlet\s*\{\s*type\s+fixedValue;\s*value\s+uniform 0;", excess)
+    assert (case / "0/CO2").read_text() == (robust / "0/CO2").read_text()
+    assert cf.end_time == 800
+    model.surfaces[-1].boundary_condition = HumanRespirationBC()
+    with pytest.raises(ValueError, match="mouth"):
+        model.to_carbonfly_case(tmp_path / "invalid", numerics="steady-excess")
+    cf.simulation_mode = "transient"
+    with pytest.raises(ValueError, match="steady"):
+        model.to_carbonfly_case(tmp_path / "invalid", numerics="steady-robust")
+
+
+@pytest.mark.parametrize("profile", ["v090-strict", "transient-v13", "transient-robust"])
+def test_strict_profile_rejects_incompatible_settings(tmp_path, profile):
+    model = _make_box_room()
+    cf = model.properties.carbonfly
+    with pytest.raises(ValueError, match="Unknown"):
+        model.to_carbonfly_case(tmp_path / "bad", numerics="typo")
+    with pytest.raises(ValueError, match="transient"):
+        model.to_carbonfly_case(tmp_path / "bad", numerics=profile)
+    cf.simulation_mode = "transient"
+    with pytest.raises(ValueError, match="Foundation"):
+        model.to_carbonfly_case(tmp_path / "bad", numerics=profile, dialect="foundation_v12")
+    cf.radiation.enabled = False
+    with pytest.raises(ValueError, match="P1"):
+        model.to_carbonfly_case(tmp_path / "bad", numerics=profile)
+    cf.solver_mode = "passive_scalar"
+    with pytest.raises(ValueError, match="multicomponent"):
+        model.to_carbonfly_case(tmp_path / "bad", numerics=profile)
+    assert not (tmp_path / "bad").exists()
 
 
 def test_writer_passive_scalar_delegation(tmp_path: Path):

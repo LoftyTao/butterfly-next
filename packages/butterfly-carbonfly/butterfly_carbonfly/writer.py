@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
+import re
 from typing import Any, Callable, Mapping, Sequence, Union
 
 from butterfly_openfoam.dialect import OpenFOAMDialect, get_dialect
@@ -48,6 +49,7 @@ from butterfly_openfoam.monitor import (
     StageInfo,
     monitor_command_kwargs,
     monitor_stage_kwargs,
+    read_control_dict_metadata,
 )
 from butterfly_openfoam.postprocess import run_post_process, run_probe_cloud
 from butterfly_openfoam.wsl import (
@@ -61,6 +63,7 @@ from butterfly_openfoam.wsl import (
 )
 
 from .comfort import evaluate_spatial_gagge
+from .convergence import _REFINE, _WARM, _steady_report, audit_steady, audit_transient
 from .iaq import (
     convert_co2_values_to_ppm,
     evaluate_probe_result_iaq,
@@ -78,6 +81,111 @@ from .properties import ModelCarbonflyProperties, SurfaceCarbonflyProperties
 
 DIM_RADIATION_G = FoamDimension(1, 0, -3, 0, 0, 0, 0)
 _C_MU = 0.09
+_STAGED = ("steady-staged", "steady-staged-co2")
+_STEADY = ("steady-robust", "steady-excess", *_STAGED)
+_VECTOR_TRANSIENT = ("transient-v13", "transient-damped", "transient-robust")
+_INDEPENDENT_TRANSIENT = (
+    "hydrostatic-independent", "transient-excess", *_VECTOR_TRANSIENT,
+)
+_EXCESS = ("steady-excess", "transient-excess")
+_SMOOTH_WALL = ("transient-robust", *_STEADY)
+_HYDROSTATIC = ("v090-hydrostatic", *_INDEPENDENT_TRANSIENT, *_STEADY)
+_BASIC = ("default", "standard")
+NUMERICS = (*_BASIC, "v090-strict", *_HYDROSTATIC)
+MANIKIN_MESHES = ("model", "fine")
+_STRICT_FIELDS = ("p_rgh", "U", "h", "CO2", "k", "epsilon", "G")
+
+
+def _validate_numerics_name(name: str) -> None:
+    if name not in NUMERICS:
+        raise ValueError(f"Unknown Carbonfly numerics: {name}")
+
+
+def _resolve_numerics(
+    name: str, cf: ModelCarbonflyProperties, dl: OpenFOAMDialect
+) -> str:
+    """Choose one profile for the entire case, including boundary conditions."""
+    _validate_numerics_name(name)
+    if dl.name != "foundation_v13" or cf.solver_mode != "multicomponent":
+        # Only the default path is available outside OF13 multicomponent mode.
+        if name == "default":
+            return name
+        raise ValueError(f"{name} requires Foundation v13 multicomponent mode")
+    if name == "standard":
+        return name
+    mode = "steady" if name in _STEADY else "transient"
+    rad = cf.radiation
+    if not (
+        cf.simulation_mode == mode
+        and cf.mass_fraction_conversion
+        and cf.turbulence_model == "RNGkEpsilon"
+        and rad.enabled and rad.model == "P1" and rad.solver_freq == 1
+    ):
+        if name == "default":
+            return "standard"
+        raise ValueError(
+            f"{name} requires Foundation v13, {mode} multicomponent mass fractions, "
+            "RNGkEpsilon and P1 with solverFreq 1"
+        )
+    if name == "default" or name in _HYDROSTATIC:
+        for surface in getattr(cf.host, "surfaces", ()):
+            props = _get_surface_cf(surface)
+            if _infer_patch_role(surface, props) != "dynamic_window":
+                continue
+            bc = getattr(surface, "boundary_condition", None)
+            if props.wind_pressure_pa or getattr(bc, "total_pressure", 0):
+                if name == "default":
+                    return "standard"
+                raise ValueError(f"{name} does not support imposed window total pressure")
+    if name in _STAGED and (cf.delta_t != 1 or not float(cf.end_time).is_integer()):
+        raise ValueError(f"{name} requires delta_t=1 and an integer iteration limit")
+    if name == "transient-excess":
+        _validate_uniform_loop(cf)
+    return "transient-v13" if name == "default" else name
+
+
+def _validate_uniform_loop(cf: ModelCarbonflyProperties) -> None:
+    """Limit the transient shift to one closed, unfiltered recirculation pair."""
+    if not cf.use_native_mapped_bcs or cf.ambient_co2_ppm <= 0:
+        raise ValueError("transient-excess requires native mapping and positive ambient CO2")
+    ends = {}
+    for surf in cf.host.surfaces:
+        props = _get_surface_cf(surf)
+        role = _infer_patch_role(surf, props)
+        if role in ("wall", "body", "symmetry", "empty"):
+            continue
+        bc = surf.boundary_condition
+        if (role not in ("recirc_supply", "recirc_return", "fan_supply", "fan_return")
+                or type(bc).__name__ != "RecirculationBC" or bc.filtration_efficiency
+                or not role.endswith("_" + bc.role) or bc.role in ends):
+            raise ValueError("transient-excess requires a single unfiltered loop without sources or openings")
+        if bc.role == "supply" and bc.flow_rate_m3_s <= 0:
+            raise ValueError("transient-excess requires a positive recirculation flow rate")
+        ends[bc.role] = (surf.identifier, props.pair_return_patch or bc.pair_patch)
+    if set(ends) != {"supply", "return"} or ends["supply"] != ends["return"][::-1]:
+        raise ValueError("transient-excess requires a matched supply and return")
+
+
+def _reference_y(model: Any, cf: ModelCarbonflyProperties) -> float:
+    """Only permit the shifted transport on simple source-free ventilation cases."""
+    if cf.simulation_mode == "transient":
+        return _co2_ppm_to_field_value(cf.ambient_co2_ppm, cf)
+    inlets = []
+    for surf in model.surfaces:
+        role = _infer_patch_role(surf, _get_surface_cf(surf))
+        if role == "inlet":
+            ppm = getattr(surf.boundary_condition, "co2_ppm", None)
+            inlets.append(cf.ambient_co2_ppm if ppm is None else ppm)
+        elif role not in ("outlet", "wall", "body", "symmetry", "empty"):
+            raise ValueError(f"steady-excess does not support {role} patches")
+    if len(inlets) != 1 or inlets[0] <= 0:
+        raise ValueError("steady-excess requires a single inlet with positive CO2")
+    return _co2_ppm_to_field_value(inlets[0], cf)
+
+
+def _residual_fields(numerics: str) -> list[str]:
+    tracer = "CO2Excess" if numerics in _EXCESS else "CO2"
+    return [tracer if field == "CO2" else field for field in _STRICT_FIELDS]
 
 
 def _vec_tuple(
@@ -274,16 +382,17 @@ def build_carbonfly_control_dict(
     model: Any,
     cf: ModelCarbonflyProperties,
     *,
+    numerics: str = "default",
     dialect: OpenFOAMDialect | str = "foundation_v13",
 ) -> FoamFile:
     """Build ``system/controlDict`` for OpenFOAM v13 ``foamRun -solver multicomponentFluid``."""
-    del model
     dl = get_dialect(dialect)
     steady = cf.simulation_mode == "steady"
 
     functions: dict[str, Any] = {
         "__raw_residuals": FoamRaw("#includeFunc residuals"),
     }
+    numerics = _resolve_numerics(numerics, cf, dl)
     if not steady:
         functions["CoNum"] = {
             "type": "CourantNo",
@@ -313,18 +422,58 @@ def build_carbonfly_control_dict(
         data["adjustTimeStep"] = "yes"
         data["maxCo"] = _num(cf.max_co)
         data["maxDeltaT"] = _num(cf.max_delta_t)
+    if numerics in _SMOOTH_WALL or numerics in _EXCESS:
+        data["libs"] = FoamList([FoamQuoted("libbfCarbonflySteady.so")])
+    if numerics in _EXCESS:
+        data["solver"] = "bfCarbonflySteady"
+        data["cfReferenceY"] = _reference_y(model, cf)
+    if numerics in _STEADY:
+        data["writePrecision"] = 12
+        data["cfSteadyStages"] = 2 if numerics in _STAGED else 1
+    elif numerics not in _BASIC:
+        if numerics == "transient-v13":
+            # Report per-step convergence separately from the solver exit code.
+            data["cfTransientAudit"] = "report"
+        elif numerics in ("transient-robust", "transient-excess", "transient-damped"):
+            data["cfTransientAudit"] = "yes"
+        if numerics == "transient-excess":
+            data["cfUniformRecirculation"] = "yes"
+        recirculation = numerics in _INDEPENDENT_TRANSIENT and any(
+            _infer_patch_role(surf, _get_surface_cf(surf)) in ("recirc_supply", "fan_supply")
+            for surf in getattr(model, "surfaces", ())
+        )
+        cap = min(cf.max_delta_t, 0.001 if recirculation else 0.005)
+        data.update(
+            deltaT=min(cf.delta_t, cap),
+            maxDeltaT=cap,
+            maxCo=min(cf.max_co, 0.5),
+            writePrecision=11,
+            timePrecision=12,
+        )
     data["functions"] = functions
+    if numerics in _STAGED:
+        # Keep the conditional last. OF13's initial controlDict scan with
+        # function entries disabled can otherwise consume the next dictionary.
+        # Refinement must restart at the warm-up write, never a stale latestTime.
+        del data["startTime"]
+        data["__raw_start"] = FoamRaw(
+            '#ifeq $BF_CARBONFLY_STAGE refine\n#include "carbonfly/startTime"\n'
+            '#else\nstartTime        0;\n#endif'
+        )
     return dl.make_file("controlDict", data, location="system")
 
 
 def build_carbonfly_residuals_dict(
     *,
+    include_radiation: bool = False,
+    numerics: str = "default",
     dialect: OpenFOAMDialect | str = "foundation_v13",
 ) -> FoamFile:
     """Build ``system/residuals`` using OF13 ``#includeEtc`` template."""
+    _validate_numerics_name(numerics)
     dl = get_dialect(dialect)
     data: dict[str, Any] = {
-        "fields": FoamList(["p_rgh", "U", "h", "CO2", "k", "epsilon"]),
+        "fields": FoamList(_residual_fields(numerics) if include_radiation else list(_STRICT_FIELDS[:-1])),
         "__inc_res": FoamInclude("caseDicts/functions/numerical/residuals.cfg", etc=True),
     }
     return dl.make_file("residuals", data, location="system")
@@ -333,14 +482,20 @@ def build_carbonfly_residuals_dict(
 def build_carbonfly_fv_schemes(
     cf: ModelCarbonflyProperties,
     *,
+    numerics: str = "default",
     dialect: OpenFOAMDialect | str = "foundation_v13",
 ) -> FoamFile:
-    """Build ``system/fvSchemes`` with ``div(phi,Yi_h)`` multivariateSelection for ``air``/``CO2``/``h``."""
+    """Build multivariate transport for air, CO2 and enthalpy."""
     dl = get_dialect(dialect)
     steady = cf.simulation_mode == "steady"
     lim = 1 if steady else 0.5
     bounded = "bounded " if steady else ""
 
+    numerics = _resolve_numerics(numerics, cf, dl)
+    selection = (
+        "multivariateIndependent" if numerics in _INDEPENDENT_TRANSIENT
+        else "multivariateSelection"
+    )
     data: dict[str, Any] = {
         "ddtSchemes": {"default": "steadyState" if steady else "Euler"},
         "gradSchemes": {
@@ -356,7 +511,7 @@ def build_carbonfly_fv_schemes(
             "div(phi,epsilon)": f"{bounded}Gauss upwind",
             "div(phi,omega)": f"{bounded}Gauss upwind",
             "div(phi,Yi_h)": FoamRaw(
-                "Gauss multivariateSelection\n    {\n"
+                f"Gauss {selection}\n    {{\n"
                 f"        air             limitedLinear01 {lim};\n"
                 f"        CO2             limitedLinear01 {lim};\n"
                 f"        h               limitedLinear {lim};\n"
@@ -369,6 +524,45 @@ def build_carbonfly_fv_schemes(
         "snGradSchemes": {"default": "limited 0.333"},
         "wallDist": {"method": "meshWave"},
     }
+    if numerics in _STEADY:
+        div = data["divSchemes"]
+        for field in ("U", "h", "K", "k", "epsilon"):
+            div[f"div(phi,{field})"] = "bounded Gauss upwind"
+        div["div(phi,Yi_h)"] = "Gauss upwind"
+        if numerics == "steady-excess":
+            div["div(phi,CO2Excess)"] = "Gauss upwind"
+        elif numerics in _STAGED:
+            for field in ("CO2", "h"):
+                data["gradSchemes"][f"grad({field})"] = "cellLimited Gauss linear 1"
+            enthalpy = "upwind" if numerics == "steady-staged-co2" else "linearUpwind grad(h)"
+            div["div(phi,Yi_h)"] = FoamRaw(
+                "Gauss multivariateIndependent\n    {\n"
+                "        air             limitedLinear01 1;\n"
+                "        CO2             linearUpwind grad(CO2);\n"
+                f"        h               {enthalpy};\n    }}"
+            )
+        data["laplacianSchemes"]["default"] = "Gauss linear uncorrected"
+        data["snGradSchemes"]["default"] = "uncorrected"
+    elif numerics not in _BASIC:
+        # Carbonfly v0.9.0 transient template. Yi_h limits both species and h.
+        data["gradSchemes"] = {"default": "Gauss linear"}
+        div = data["divSchemes"]
+        for field in ("U", "h", "k", "epsilon"):
+            div[f"div(phi,{field})"] = "bounded Gauss limitedLinear 0.5"
+        if numerics in _VECTOR_TRANSIENT:
+            # Carbonfly's OF13 Example 05 uses one limiter for the velocity vector.
+            data["gradSchemes"]["grad(U)"] = "cellLimited Gauss linear 0.5"
+            div["div(phi,U)"] = "bounded Gauss limitedLinearV 0.5"
+        elif numerics == "transient-excess":
+            div["div(phi,CO2Excess)"] = "Gauss upwind"
+        if numerics in ("transient-robust", "transient-damped"):
+            for field in ("k", "epsilon"):
+                div[f"div(phi,{field})"] = "bounded Gauss upwind"
+        del div["div(phi,omega)"]
+        div["div(phi,K)"] = "bounded Gauss linear"
+        div["div(Ji,Ii_h)"] = "Gauss limitedLinear 0.5"
+        data["laplacianSchemes"]["default"] = "Gauss linear limited corrected 0.333"
+        data["snGradSchemes"]["default"] = "limited corrected 0.333"
     return dl.make_file("fvSchemes", data, location="system")
 
 
@@ -376,9 +570,11 @@ def build_carbonfly_fv_solution(
     cf: ModelCarbonflyProperties,
     *,
     has_fixed_pressure: bool = True,
+    initialise_hydrostatic: bool = False,
+    numerics: str = "default",
     dialect: OpenFOAMDialect | str = "foundation_v13",
 ) -> FoamFile:
-    """Build ``system/fvSolution`` with PIMPLE + PCG/DIC for ``p_rgh`` (safe on coarse meshes)."""
+    """Build PIMPLE controls, with GAMG pressure solves for strict transient profiles."""
     dl = get_dialect(dialect)
     steady = cf.simulation_mode == "steady"
 
@@ -422,17 +618,15 @@ def build_carbonfly_fv_solution(
             "relTol": 0,
         }
 
+    numerics = _resolve_numerics(numerics, cf, dl)
+    target = 1e-5
     pimple: dict[str, Any] = {
         "nNonOrthogonalCorrectors": 0 if steady else 1,
         "momentumPredictor": True,
-        "residualControl": {
-            "p_rgh": 1e-4,
-            "U": 1e-4,
-            "h": 1e-4,
-            "CO2": 1e-4,
-            "(k|epsilon|omega)": 1e-4,
-        },
+        "residualControl": dict.fromkeys(("p_rgh", "U", "h", "CO2", "(k|epsilon|omega)"), target),
     }
+    if numerics in _BASIC and cf.radiation.enabled and cf.radiation.model == "P1":
+        pimple["residualControl"]["G"] = target
     if not steady:
         pimple["nOuterCorrectors"] = 2
         pimple["nCorrectors"] = 2
@@ -449,7 +643,67 @@ def build_carbonfly_fv_solution(
         "(k|epsilon|omega)": 0.3 if steady else 0.7,
         "G": 0.3 if steady else 0.7,
     }
-    if not steady:
+    if numerics not in _BASIC:
+        for solver in solvers.values():
+            solver["tolerance"] = 1e-11 if steady else 1e-8
+        coarsest = 30
+        mesh = getattr(cf.host, "mesh_settings", None)
+        if steady and getattr(mesh, "backend", None) == "blockMesh" and mesh.block_mesh:
+            # On small parallel blocks 30 cells per rank can prevent GAMG
+            # from creating even one coarse level. Keep room for coarsening.
+            cells = math.prod(mesh.block_mesh.resolved_n_cells)
+            coarsest = min(coarsest, max(2, cells // 16))
+        pressure = {
+            "solver": "GAMG",
+            "smoother": "DICGaussSeidel",
+            "nCellsInCoarsestLevel": coarsest,
+            "cacheAgglomeration": True,
+            "tolerance": 1e-12 if steady else 1e-9,
+            "relTol": 1e-4 if steady else 0.01,
+        }
+        solvers["p_rgh"] = pressure
+    if numerics in _STEADY:
+        if numerics == "steady-excess":
+            solvers["CO2Excess"] = dict(solvers["(U|h|CO2|air|Yi|k|epsilon|omega)"])
+        pimple["residualControl"] = dict.fromkeys(_residual_fields(numerics), target)
+        relax_fields = {"rho": 1, "p_rgh": 0.7}
+        relax_eqs = {
+            "U": 0.45, "h": 0.5, "air": 0.55, "(k|epsilon|omega)": 0.6, "G": 0.85,
+            ("CO2Excess" if numerics == "steady-excess" else "CO2"): 0.97,
+        }
+        if numerics in _STAGED:
+            relax_eqs["CO2"] = 0.62
+    elif numerics not in _BASIC:
+        solvers["p_rghFinal"] = dict(pressure, relTol=0)
+        if initialise_hydrostatic:
+            solvers["ph_rgh"] = dict(pressure, relTol=0)
+            pimple.update(hydrostaticInitialisation=True, nHydrostaticCorrectors=5)
+        # residualControl can terminate the entire transient simulation.
+        del pimple["residualControl"]
+        pimple.update(
+            nOuterCorrectors=50,
+            transportCorrectionFinal=False,
+            outerCorrectorResidualControl={
+                field: {"tolerance": target, "relTol": 0} for field in _residual_fields(numerics)
+            },
+        )
+        if numerics in ("transient-robust", "transient-damped"):
+            # A final outer correction can increase the first pressure residual.
+            pimple["outerCorrectorResidualControl"]["p_rgh"]["tolerance"] = 2e-6
+        if numerics == "transient-robust":
+            # Dampen the pressure oscillation with limitedLinearV while keeping
+            # the original relaxation for the species, energy and turbulence.
+            relax_eqs["U"] = 0.5
+        elif numerics == "transient-damped":
+            # The strong under-relaxation of Example 05 needs more sweeps in PIMPLE.
+            relax_fields = {"rho": 0.8, "p_rgh": 0.8, "p": 0.8}
+            relax_eqs = dict.fromkeys(relax_eqs, 0.2)
+            pimple["nOuterCorrectors"] = 100
+        elif numerics == "transient-excess":
+            for suffix in ("", "Final"):
+                solvers["CO2Excess" + suffix] = dict(solvers["(U|h|CO2|air|Yi|k|epsilon|omega)" + suffix])
+            relax_eqs["CO2Excess"] = relax_eqs.pop("CO2")
+    elif not steady:
         relax_eqs["(U|h|CO2|air|k|epsilon|omega)Final"] = 1.0
 
     data: dict[str, Any] = {
@@ -697,13 +951,12 @@ def _resolve_mouth_params(
             else 15.0
         )
     )
+    # The surface may retain a frequency even for explicit constant exhalation.
     transient_sin = (
         bool(getattr(bc, "transient_sinusoidal", False))
         if btype == "HumanRespirationBC"
         else (cf.simulation_mode == "transient" and cf_s.breathing_freq_bpm is not None)
     )
-    if cf.simulation_mode == "transient" and cf_s.breathing_freq_bpm is not None:
-        transient_sin = True
 
     if btype == "HumanRespirationBC":
         speed = float(bc.mean_jet_speed_m_s)
@@ -762,6 +1015,23 @@ def _resolve_recirc_params(
     }
 
 
+def _hydrostatic_opening(
+    cf: ModelCarbonflyProperties, gauge_pa: float, temperature_k: float, y_co2: float
+) -> dict[str, Any]:
+    # External column of the same perfect-gas mixture as physicalProperties.
+    # pRef in constant/pRef is added separately by multicomponentFluid.
+    gas_constant = 8314.462618 * ((1 - y_co2) / MOLAR_MASS_AIR + y_co2 / MOLAR_MASS_CO2)
+    pressure_pa = cf.reference_pressure_pa + gauge_pa
+    if pressure_pa <= 0 or temperature_k <= 0:
+        raise ValueError("Hydrostatic opening requires positive absolute pressure and temperature")
+    return {
+        "type": "prghUniformDensityHydrostaticPressure",
+        "rhoRef": pressure_pa / (gas_constant * temperature_k),
+        "pRef": gauge_pa,
+        "value": FoamUniform(gauge_pa),
+    }
+
+
 def _patch_bc_for_field(
     field_name: str,
     patch_name: str,
@@ -770,8 +1040,10 @@ def _patch_bc_for_field(
     y_co2_amb: float,
     *,
     has_pressure_anchor_outlet: bool = False,
+    numerics: str,
 ) -> dict[str, Any]:
     role: str = entry["role"]
+    hydrostatic = numerics in _HYDROSTATIC
     bc = entry["bc"]
     cf_s: SurfaceCarbonflyProperties = entry["cf"]
     btype = type(bc).__name__ if bc is not None else ""
@@ -829,7 +1101,8 @@ def _patch_bc_for_field(
         if field_name == "k":
             return {"type": "kqRWallFunction", "value": "$internalField"}
         if field_name == "epsilon":
-            return {"type": "epsilonWallFunction", "value": "$internalField"}
+            wall = "cfSmoothEpsilonWallFunction" if numerics in _SMOOTH_WALL else "epsilonWallFunction"
+            return {"type": wall, "value": "$internalField"}
         if field_name == "omega":
             return {"type": "omegaWallFunction", "value": "$internalField"}
         if field_name == "G":
@@ -933,6 +1206,8 @@ def _patch_bc_for_field(
                     "type": "fixedValue",
                     "value": FoamUniform(explicit_return_u),
                 }
+            if hydrostatic and role == "outlet":
+                return {"type": "pressureInletOutletVelocity", "value": FoamUniform((0, 0, 0))}
             return {
                 "type": "inletOutlet",
                 "inletValue": FoamUniform((0, 0, 0)),
@@ -964,6 +1239,8 @@ def _patch_bc_for_field(
                     "type": "fixedFluxPressure",
                     "value": "$internalField",
                 }
+            if hydrostatic and role == "outlet":
+                return _hydrostatic_opening(cf, gauge_p, t_out, y_co2_out)
             return {
                 "type": "fixedValue",
                 "value": FoamUniform(gauge_p),
@@ -1030,6 +1307,8 @@ def _patch_bc_for_field(
         if field_name == "p":
             return {"type": "calculated", "value": "$internalField"}
         if field_name == "p_rgh":
+            if hydrostatic:
+                return _hydrostatic_opening(cf, 0.0, t_amb, y_co2_win)
             return {
                 "type": "totalPressure",
                 "p0": FoamUniform(wind_p),
@@ -1077,6 +1356,16 @@ def _patch_bc_for_field(
                     mp["ve_l_min"],
                     name=f"breathingSine_{patch_name}",
                 )
+            if numerics not in _BASIC and btype == "HumanRespirationBC":
+                # A normal jet can use the meshed area. Keep oblique direction
+                # data intact when a normal flow rate would rotate the jet.
+                normal = getattr(entry["surface"].geometry, "normal", None)
+                if normal is not None and normal.dot(bc.direction) > 1 - 1e-8:
+                    return {
+                        "type": "flowRateInletVelocity",
+                        "volumetricFlowRate": mp["ve_l_min"] / 60000.0,
+                        "value": FoamUniform((0, 0, 0)),
+                    }
             return {"type": "fixedValue", "value": FoamUniform(mp["u_vec"])}
         if field_name == "T":
             if is_sin:
@@ -1229,6 +1518,37 @@ def _patch_bc_for_field(
     return {"type": "zeroGradient"}
 
 
+def _apply_normal_recirc_flows(
+    boundary: dict[str, Any], entries: Mapping[str, Mapping[str, Any]]
+) -> None:
+    """Use the requested volume rates on the meshed supply and return areas."""
+    for name, supply in entries.items():
+        if supply["role"] not in ("recirc_supply", "fan_supply"):
+            continue
+        bc = supply["bc"]
+        if type(bc).__name__ != "RecirculationBC" or bc.role != "supply":
+            continue
+        pair = supply["cf"].pair_return_patch or bc.pair_patch
+        outlet = entries.get(pair)
+        if not outlet or outlet["role"] not in ("recirc_return", "fan_return"):
+            continue
+        ret = outlet["bc"]
+        if (type(ret).__name__ != "RecirculationBC" or ret.role != "return"
+                or ret.pair_patch != name or min(bc.flow_rate_m3_s, ret.flow_rate_m3_s) <= 0):
+            continue
+        # An internal device face may have either winding. The inlet/outlet
+        # role sets the sign. Leave both BCs untouched for a directed jet.
+        if any(abs(p["surface"].geometry.normal.dot(p["bc"].direction)) < 1 - 1e-8
+               for p in (supply, outlet)):
+            continue
+        for patch, rate in ((name, bc.flow_rate_m3_s), (pair, -ret.flow_rate_m3_s)):
+            boundary[patch] = {
+                "type": "flowRateInletVelocity",
+                "volumetricFlowRate": rate,
+                "value": FoamUniform((0, 0, 0)),
+            }
+
+
 def _build_field_file(
     field_name: str,
     foam_class: str,
@@ -1238,6 +1558,10 @@ def _build_field_file(
     cf: ModelCarbonflyProperties,
     y_co2_amb: float,
     dl: OpenFOAMDialect,
+    *,
+    numerics: str = "standard",
+    object_name: str | None = None,
+    offset: float = 0.0,
 ) -> FoamFile:
     has_pressure_anchor_outlet = any(
         entry["role"] in ("outlet", "dynamic_window")
@@ -1252,12 +1576,20 @@ def _build_field_file(
             cf,
             y_co2_amb,
             has_pressure_anchor_outlet=has_pressure_anchor_outlet,
+            numerics=numerics,
         )
+        if offset:
+            for key in ("value", "inletValue"):
+                value = bf[pname].get(key)
+                if isinstance(value, FoamUniform):
+                    bf[pname][key] = FoamUniform(value.value - offset)
+    if field_name == "U" and numerics == "transient-robust" and has_pressure_anchor_outlet:
+        _apply_normal_recirc_flows(bf, patch_entries)
     return dl.make_file(
-        field_name,
+        object_name or field_name,
         {
             "dimensions": dimensions,
-            "internalField": FoamUniform(internal_value),
+            "internalField": FoamUniform(internal_value - offset if offset else internal_value),
             "boundaryField": bf,
         },
         foam_class=foam_class,
@@ -1270,12 +1602,37 @@ def _build_field_file(
 # ---------------------------------------------------------------------------
 
 
+def _refine_manikin(model: Any) -> Any:
+    """Raise only manikin surface levels on a copy, preserving finer user settings."""
+    settings = model.mesh_settings
+    if settings.backend != "snappyHexMesh" or (
+        settings.snappy_hex_mesh is not None and not settings.snappy_hex_mesh.castellated_mesh
+    ):
+        raise ValueError("The fine manikin mesh requires snappyHexMesh with castellatedMesh enabled")
+    refined = model.duplicate()
+    # Surface levels in the Carbonfly developer's 05_dynamic_respiration_v13 case.
+    levels = {"body": (5, 7), "mouth": (6, 8)}
+    found = False
+    for surface in refined.surfaces:
+        role = _infer_patch_role(surface, _get_surface_cf(surface))
+        if role in levels:
+            found = True
+            lo, hi = surface.refinement_level
+            lower, upper = levels[role]
+            surface.refinement_level = (max(lo, lower), max(hi, upper))
+    if not found:
+        raise ValueError("The fine manikin mesh requires a body or mouth surface")
+    return refined
+
+
 def write_carbonfly_case(
     model: Any,
     case_dir: Union[str, Path],
     *,
     dialect: OpenFOAMDialect | str = "foundation_v13",
     write_mesh_files: bool = True,
+    numerics: str = "default",
+    manikin_mesh: str = "model",
 ) -> Path:
     """Translate a Butterfly ``Model`` into a runnable OpenFOAM v13 Carbonfly case.
 
@@ -1285,23 +1642,34 @@ def write_carbonfly_case(
     - ``solver_mode == 'passive_scalar'``: delegates to
       ``butterfly_openfoam.writer.write_openfoam_case`` ensuring CO₂ scalar
       transport is enabled.
+    - Default to transient-v13 on compatible OF13 transient cases and standard
+      on other OF13 multicomponent cases, including imposed window pressures.
+    - With manikin_mesh="fine", raise body and mouth refinement levels when
+      writing snappyHexMesh inputs. The original model is left unchanged.
     """
     cf = _get_model_cf(model)
     dl = get_dialect(dialect)
+    numerics = _resolve_numerics(numerics, cf, dl)
     case_path = Path(case_dir).resolve()
-    case_path.mkdir(parents=True, exist_ok=True)
+    if manikin_mesh not in MANIKIN_MESHES:
+        raise ValueError(f"Unknown manikin mesh {manikin_mesh!r}. Choose from {MANIKIN_MESHES}.")
+    mesh_model = model
+    if manikin_mesh == "fine":
+        if not write_mesh_files:
+            raise ValueError("The fine manikin mesh requires writing mesh files")
+        mesh_model = _refine_manikin(model)
 
     # Secondary mode: passive scalar delegation to butterfly-openfoam
     if cf.solver_mode == "passive_scalar":
         from butterfly_openfoam.writer import write_openfoam_case
 
-        ss = getattr(model, "solver_settings", None)
+        ss = getattr(mesh_model, "solver_settings", None)
         orig_co2 = getattr(ss, "co2_transport", False) if ss is not None else False
         try:
             if ss is not None and hasattr(ss, "co2_transport"):
                 ss.co2_transport = True
             return write_openfoam_case(
-                model,
+                mesh_model,
                 case_path,
                 dialect=dl,
                 write_mesh_files=write_mesh_files,
@@ -1312,6 +1680,14 @@ def write_carbonfly_case(
 
     # Primary mode: OpenFOAM Foundation v13 multicomponentFluid
     patch_entries = _collect_patch_entries(model)
+    roles = {entry["role"] for entry in patch_entries.values()}
+    # A hydrostatic initial field is appropriate for an initially still room.
+    # Do not balance prescribed mechanical fluxes as a static column.
+    initialise = (
+        cf.simulation_mode == "transient" and numerics in _HYDROSTATIC and "dynamic_window" in roles
+        and not roles.intersection(("inlet", "recirc_supply", "fan_supply"))
+    )
+    case_path.mkdir(parents=True, exist_ok=True)
     regime, turb_model = _turbulence_spec(cf)
     y_co2_amb = _co2_ppm_to_field_value(cf.ambient_co2_ppm, cf)
     y_air_amb = max(0.0, 1.0 - y_co2_amb)
@@ -1329,7 +1705,7 @@ def write_carbonfly_case(
         if backend == "blockMesh":
             build_block_mesh_dict(model, dialect=dl).write(case_path / "system" / "blockMeshDict")
         else:
-            write_meshing_files(model, case_path, dialect=dl)
+            write_meshing_files(mesh_model, case_path, dialect=dl)
 
     if n_procs > 1:
         build_decompose_par_dict(n_procs, dialect=dl).write(
@@ -1337,24 +1713,42 @@ def write_carbonfly_case(
         )
 
     # 2. system/ dictionaries
-    build_carbonfly_control_dict(model, cf, dialect=dl).write(case_path / "system" / "controlDict")
-    build_carbonfly_residuals_dict(dialect=dl).write(case_path / "system" / "residuals")
-    build_carbonfly_fv_schemes(cf, dialect=dl).write(case_path / "system" / "fvSchemes")
-    build_carbonfly_fv_solution(cf, has_fixed_pressure=has_fixed_p, dialect=dl).write(
-        case_path / "system" / "fvSolution"
+    system = case_path / "system"
+    build_carbonfly_control_dict(model, cf, dialect=dl, numerics=numerics).write(system / "controlDict")
+    build_carbonfly_residuals_dict(
+        dialect=dl, include_radiation=cf.radiation.enabled and cf.radiation.model == "P1",
+        numerics=numerics,
+    ).write(system / "residuals")
+    schemes = build_carbonfly_fv_schemes(cf, dialect=dl, numerics=numerics)
+    solution = build_carbonfly_fv_solution(
+        cf, has_fixed_pressure=has_fixed_p, dialect=dl, numerics=numerics,
+        initialise_hydrostatic=initialise,
     )
-    dl.make_file(
-        "fvConstraints",
-        {
-            "limitT": {
-                "type": "limitTemperature",
-                "cellZone": "all",
-                "min": 200,
-                "max": 500,
-            }
-        },
-        location="constant",
-    ).write(case_path / "constant" / "fvConstraints")
+    if numerics in _STAGED:
+        warm_schemes = build_carbonfly_fv_schemes(cf, dialect=dl, numerics="steady-robust")
+        warm_solution = build_carbonfly_fv_solution(
+            cf, has_fixed_pressure=has_fixed_p, dialect=dl, numerics="steady-robust",
+        )
+        warm_solution.data["PIMPLE"]["residualControl"] = dict.fromkeys(_STRICT_FIELDS, 1e-4)
+        warm_dir = system / "carbonfly"
+        warm_schemes.write(warm_dir / "fvSchemes")
+        warm_solution.write(warm_dir / "fvSolution")
+        # Keep the variable inside an include. OF13 also parses controlDict
+        # before the solver starts, when the restart variable can be absent.
+        (warm_dir / "startTime").write_text(
+            "startTime $BF_CARBONFLY_START;\n", encoding="utf-8", newline="\n"
+        )
+        for dictionary in (schemes, solution):
+            dictionary.preamble.extend((
+                "#ifeq $BF_CARBONFLY_STAGE warm",
+                f'#include "carbonfly/{dictionary.header.foam_object}"',
+                "#else",
+            ))
+            dictionary.data["__raw_end"] = FoamRaw("#endif")
+    schemes.write(system / "fvSchemes")
+    solution.write(system / "fvSolution")
+    constraints_path, constraints = dl.build_fv_constraints(limit_temperature=(200, 500))
+    constraints.write(case_path / constraints_path)
 
     # 3. constant/ dictionaries
     _, g_file = dl.build_gravity_file((0.0, 0.0, -9.81))
@@ -1382,7 +1776,8 @@ def write_carbonfly_case(
     k_init, eps_init, omega_init = 0.01, 0.01, 1.0
 
     _build_field_file(
-        "U", "volVectorField", DIM_VELOCITY, (0.0, 0.0, 0.0), patch_entries, cf, y_co2_amb, dl
+        "U", "volVectorField", DIM_VELOCITY, (0.0, 0.0, 0.0), patch_entries, cf, y_co2_amb, dl,
+        numerics=numerics,
     ).write(zero_dir / "U")
     _build_field_file(
         "T", "volScalarField", DIM_TEMPERATURE, cf.ambient_temperature_k, patch_entries, cf, y_co2_amb, dl
@@ -1390,6 +1785,11 @@ def write_carbonfly_case(
     _build_field_file(
         "CO2", "volScalarField", DIM_DIMENSIONLESS, y_co2_amb, patch_entries, cf, y_co2_amb, dl
     ).write(zero_dir / "CO2")
+    if numerics in _EXCESS:
+        _build_field_file(
+            "CO2", "volScalarField", DIM_DIMENSIONLESS, y_co2_amb, patch_entries, cf,
+            y_co2_amb, dl, object_name="CO2Excess", offset=_reference_y(model, cf),
+        ).write(zero_dir / "CO2Excess")
     _build_field_file(
         "air", "volScalarField", DIM_DIMENSIONLESS, y_air_amb, patch_entries, cf, y_co2_amb, dl
     ).write(zero_dir / "air")
@@ -1397,8 +1797,14 @@ def write_carbonfly_case(
         "p", "volScalarField", DIM_PRESSURE, cf.reference_pressure_pa, patch_entries, cf, y_co2_amb, dl
     ).write(zero_dir / "p")
     _build_field_file(
-        "p_rgh", "volScalarField", DIM_PRESSURE, 0.0, patch_entries, cf, y_co2_amb, dl
+        "p_rgh", "volScalarField", DIM_PRESSURE, 0.0, patch_entries, cf, y_co2_amb, dl,
+        numerics=numerics,
     ).write(zero_dir / "p_rgh")
+    if initialise:
+        _build_field_file(
+            "p_rgh", "volScalarField", DIM_PRESSURE, 0.0, patch_entries, cf, y_co2_amb, dl,
+            numerics=numerics, object_name="ph_rgh",
+        ).write(zero_dir / "ph_rgh")
 
     if regime != "laminar":
         _build_field_file(
@@ -1416,7 +1822,8 @@ def write_carbonfly_case(
             ).write(zero_dir / "omega")
         else:
             _build_field_file(
-                "epsilon", "volScalarField", DIM_TURBULENCE_EPSILON, eps_init, patch_entries, cf, y_co2_amb, dl
+                "epsilon", "volScalarField", DIM_TURBULENCE_EPSILON, eps_init, patch_entries, cf,
+                y_co2_amb, dl, numerics=numerics,
             ).write(zero_dir / "epsilon")
 
     if cf.radiation.enabled and cf.radiation.model != "none":
@@ -1434,40 +1841,136 @@ def write_carbonfly_case(
 
 
 def check_carbonfly_solver(config: WSLConfig | None = None) -> dict[str, Any]:
-    """Verify WSL2 OpenFOAM v13 ``foamRun`` and ``libmulticomponentFluid.so`` availability."""
+    """Locate the base solver and the optional wall-function / excess library."""
     cfg = config or WSLConfig()
     info: EnvironmentInfo = detect_environment(cfg)
-    mc_lib = ""
-    mc_ok = False
+    libraries: dict[str, str] = {}
     if info.wsl_available and info.foam_run:
         probe = run_command(
-            "ls $FOAM_LIBBIN/libmulticomponentFluid.so 2>/dev/null || true",
+            'if [ -r "$FOAM_LIBBIN/libmulticomponentFluid.so" ]; then '
+            'echo "base=$FOAM_LIBBIN/libmulticomponentFluid.so"; fi; '
+            'lib="$HOME/.local/share/butterfly-solvers/carbonfly13/libbfCarbonflySteady.so"; '
+            'if [ "${WM_PROJECT_VERSION:-}" = 13 ] && [ -r "$lib" ]; then echo "optional=$lib"; fi',
             config=cfg,
             check=False,
         )
-        mc_lib = probe.stdout.strip()
-        mc_ok = bool(mc_lib)
+        if probe.ok:
+            for line in probe.stdout.splitlines():
+                name, sep, path = line.partition("=")
+                if sep and path:
+                    libraries[name] = path
     return {
         "wsl_available": info.wsl_available,
         "distro": info.distro,
         "openfoam_version": info.openfoam_version,
         "dialect": info.dialect,
         "foam_run": info.foam_run,
-        "multicomponent_available": mc_ok,
-        "lib_multicomponent_fluid": mc_lib,
+        "multicomponent_available": "base" in libraries,
+        "lib_multicomponent_fluid": libraries.get("base", ""),
+        "bf_carbonfly_steady_installed": "optional" in libraries,
+        "lib_bf_carbonfly_steady": libraries.get("optional", ""),
         "warnings": list(info.warnings),
     }
 
 
 def _detect_case_solver(case_path: Path) -> str:
+    return read_control_dict_metadata(case_path).get("solver", "multicomponentFluid")
+
+
+def _case_checks(case_path: Path, *, include_reports: bool = False) -> tuple[int, float | None]:
+    """Return steady stages or the transient target, optionally including advisory audits."""
     ctrl = case_path / "system" / "controlDict"
-    if ctrl.is_file():
-        text = ctrl.read_text(encoding="utf-8", errors="ignore")
-        for line in text.splitlines():
-            stripped = line.strip()
-            if stripped.startswith("solver "):
-                return stripped.split()[1].rstrip(";")
-    return "multicomponentFluid"
+    if not ctrl.is_file():
+        return 0, None
+    raw = ctrl.read_text(encoding="utf-8", errors="replace")
+    cleaned = re.sub(r"/\*.*?\*/|//[^\n]*", "", raw, flags=re.DOTALL)
+    match = re.search(r"(?m)^\s*cfSteadyStages\s+([^;]+);", cleaned)
+    audit = re.search(r"(?m)^\s*cfTransientAudit\s+(yes|report)\s*;", cleaned)
+    if audit and (include_reports or audit[1] == "yes"):
+        end = read_control_dict_metadata(case_path).get("endTime")
+        if match or end is None or not 0 < end < math.inf:
+            raise ValueError("Expected a transient controlDict with a positive finite endTime")
+        return 0, end
+    if match is None:
+        return 0, None
+    count = match[1].strip()
+    if count not in ("1", "2"):
+        raise ValueError("Expected cfSteadyStages 1 or 2 in system/controlDict")
+    return int(count), None
+
+
+def _audit_result(result: CommandResult, transient_end: float | None) -> dict[str, Any]:
+    if transient_end is None:
+        return audit_steady(result.stdout.splitlines())
+    # Large transient logs may contain thousands of outer correctors.
+    # Avoid creating another in-memory copy of all lines.
+    if result.log_file and result.log_file.is_file():
+        with result.log_file.open(encoding="utf-8", errors="replace") as log:
+            return audit_transient(log, transient_end)
+    return audit_transient(result.stdout.splitlines(), transient_end)
+
+
+def _run_staged_steady(
+    command: list[str],
+    *,
+    case: Path,
+    cwd: str,
+    config: WSLConfig,
+    log_file: Path,
+    timeout: float | None,
+    check: bool,
+    monitor: ExecutionMonitor | None,
+    **callbacks: Any,
+) -> CommandResult:
+    """Run both phases in one mesh/decomposition, with a single iteration budget."""
+    end = read_control_dict_metadata(case).get("endTime")
+    if not end or not end.is_integer():
+        raise ValueError("steady-staged requires an integer endTime")
+    env = callbacks.pop("env", None) or {}
+    result = run_command(
+        command, cwd=cwd, config=config, timeout=timeout, check=False,
+        env={**env, "BF_CARBONFLY_STAGE": "warm"}, **callbacks,
+    )
+    warm = _steady_report(result.stdout.splitlines(), 1e-4)
+    result.stdout = f"{_WARM}\n{result.stdout}"
+    message = ""
+    if result.ok and not (monitor and (monitor.write_now_requested or monitor.abort_requested)):
+        step = warm["converged_in"]
+        if not warm["ok"] or warm["first_iteration"] != 1:
+            message = "Warm-up did not converge at 1e-4. No refinement was run."
+        elif step >= end:
+            message = "No iterations remain for refinement. Increase --steady-iterations."
+        elif timeout is not None and result.duration_seconds >= timeout:
+            result.timed_out = True
+            message = "Time limit reached after warm-up."
+        else:
+            final = run_command(
+                command, cwd=cwd, config=config, check=False,
+                timeout=None if timeout is None else timeout - result.duration_seconds,
+                env={**env, "BF_CARBONFLY_STAGE": "refine", "BF_CARBONFLY_START": str(step)},
+                **callbacks,
+            )
+            final.stdout = f"{result.stdout}\n{_REFINE}\n{final.stdout}"
+            final.stderr = result.stderr + final.stderr
+            final.duration_seconds += result.duration_seconds
+            result = final
+            if result.ok and not (monitor and monitor.write_now_requested):
+                report = audit_steady(result.stdout.splitlines())
+                if not report["ok"] or report["iteration"] > end:
+                    message = "Steady refinement did not reach 1e-5 within the iteration budget."
+
+    if message:
+        # Return a failed workflow even when foamRun itself merely reached endTime.
+        result.command = "carbonfly steady-staged"
+        result.returncode = 1
+        result.stderr += "\n" + message
+    result.log_file = log_file
+    log_file.write_text(result.stdout + "\n" + result.stderr, encoding="utf-8", newline="\n")
+    if check and not result.ok:
+        if message:
+            raise RuntimeError(f"{message} See {log_file}.")
+        result.raise_for_status()
+    return result
 
 
 def run_carbonfly_case(
@@ -1487,6 +1990,7 @@ def run_carbonfly_case(
     cfg = config or WSLConfig()
     win_case = Path(case_dir).resolve()
     solver_name = _detect_case_solver(win_case)
+    steady_stages, transient_end = _case_checks(win_case)
 
     if n_processors > 1 and not (win_case / "system" / "decomposeParDict").is_file():
         build_decompose_par_dict(n_processors).write(win_case / "system" / "decomposeParDict")
@@ -1630,8 +2134,7 @@ def run_carbonfly_case(
             if monitor is not None:
                 monitor.mark_stage_start("solver", is_solver=True)
             try:
-                res = run_command(
-                    solver_cmd,
+                solver_kwargs = dict(
                     cwd=run_dir,
                     config=cfg,
                     log_file=win_case / f"log.{solver_name}",
@@ -1639,6 +2142,25 @@ def run_carbonfly_case(
                     check=check,
                     **cmd_kw,
                 )
+                if steady_stages == 2:
+                    res = _run_staged_steady(
+                        solver_cmd, case=win_case, monitor=monitor, **solver_kwargs
+                    )
+                else:
+                    res = run_command(solver_cmd, **solver_kwargs)
+                    if ((steady_stages == 1 or transient_end is not None) and res.ok
+                            and not (monitor and monitor.write_now_requested)
+                            and not _audit_result(res, transient_end)["ok"]):
+                        res.command = "carbonfly run"
+                        res.returncode = 1
+                        message = (
+                            "Steady solve ended without verified 1e-5 convergence."
+                            if transient_end is None else
+                            "Transient solve did not verify every step at 1e-5 through endTime."
+                        )
+                        res.stderr += "\n" + message
+                        if check:
+                            raise RuntimeError(f"{message} See {solver_kwargs['log_file']}.")
                 if monitor is not None:
                     monitor.finalize_solver_result(res)
                     if res.ok:
@@ -1654,8 +2176,13 @@ def run_carbonfly_case(
                 if monitor is not None:
                     monitor.mark_stage_start("reconstructPar")
                 try:
+                    time_args = ["-latestTime"]
+                    if steady_stages:
+                        iteration = audit_steady(res.stdout.splitlines())["iteration"]
+                        if iteration is not None:
+                            time_args = ["-time", str(int(iteration))]
                     run_command(
-                        ["reconstructPar", "-latestTime"],
+                        ["reconstructPar", *time_args],
                         cwd=run_dir,
                         config=cfg,
                         log_file=win_case / "log.reconstructPar",
