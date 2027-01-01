@@ -110,7 +110,9 @@ $$(c_0 \rho_0 + c_l w_s)\frac{\partial T_s}{\partial t} = \nabla \cdot (\lambda_
 
 ![UMCF 属性设置、bfUrbanHAM 求解启动与空气域网格检查 Grasshopper 局部画布](assets/umcf-tutorial-03-streetcanyon-cfdham-grass/gh_snippet_03_umcf_props_and_run.png)
 
-左端 `BF UMCF Properties` 接收 `_model`、迭代滑块 `_end_time_ = 120`、草地特征 `features_`、逐时气象 `weather_` 与构造集 `ham_set_`。面板 `_solver_ = bfUrbanHAM` 锁定多区域耦合求解器。`_hours_` 默认设为 `1` 小时，范围 `1` 至 `24` 小时。`_max_step_` 设为 `30` 秒，`fine_grid_` 保持 `False`。
+左端 `BF UMCF Properties` 接收 `_model`、迭代滑块 `_end_time_ = 1000`、草地特征 `features_`、逐时气象 `weather_` 与构造集 `ham_set_`。面板 `_solver_ = bfUrbanHAM` 锁定多区域耦合求解器。`_hours_` 默认设为 `1` 小时，范围 `1` 至 `24` 小时。`_max_step_` 设为 `30` 秒，`fine_grid_` 保持 `False`。
+
+在 `turbulence_` 接入粗糙壁面 `KEpsilon`，`nut_max_coeff_` 取 `1e6`。`air_scheme_` 选 `standard_second_order`，速度和焓的松弛因子分别为 `0.7` 和 `0.72`。`humidity_reference_` 设为 `auto`，按入口比湿求解差值，输出仍为实际比湿。
 
 中段 `BF Run UMCF` 接收配置好的模型 `_model`。其中 `_write` 控制写盘，`run_` 需配合 `_write = True` 使用并支持三态控制，传入 `0` 或 `False` 仅写出算例目录而不求解，传入 `1` 或 `True` 写盘并启动带实时残差监控窗口的求解进程，传入 `2` 则写盘并在静默后台运行。开启 `_write` 与 `run_` 后，依次执行四区域 `blockMesh`、`mappedWall` 补丁、`cellZone` 划分与 `hydrostatic` 初始化。
 
@@ -141,7 +143,9 @@ $$(c_0 \rho_0 + c_l w_s)\frac{\partial T_s}{\partial t} = \nabla \cdot (\lambda_
 
 ### 4.2 默认首小时收敛与夜间气孔关闭
 
-按默认参数 `_hours_ = 1`、`_end_time_ = 120`、`_max_step_ = 30`、`fine_grid_ = False` 执行，全流程总耗时 `57.37 s`，其中求解 CPU 时间 `27.77 s`，墙钟时间 `33 s`。首小时内空气域完成 `120` 步 SIMPLE 迭代，三个固体域在自适应步长下推进至 `t = 3600 s`，末步长 `25.21 s`，总记录 `375` 步。各变量残差列于下表。
+当前画布在首小时第 302 步达到[街谷草地参考判据](https://github.com/OpenFOAM-BuildingPhysics/urbanMicroclimateFoam-tutorials/blob/1e6d81393103d2cf3d0b5658ca484d986906a591/streetCanyon_CFDHAM_grass/system/air/fvSolution)。修正压力初始残差为 `5.62e-5`，低于 `1e-3`。其余空气方程均低于 `1e-4`，其中湍动能为 `9.89e-5`。下表和切片保留原演示的 120 步记录。
+
+原演示采用 `_hours_ = 1`、`_end_time_ = 120`、`_max_step_ = 30`、`fine_grid_ = False` 执行，全流程总耗时 `57.37 s`，其中求解 CPU 时间 `27.77 s`，墙钟时间 `33 s`。首小时内空气域完成 `120` 步 SIMPLE 迭代，三个固体域在自适应步长下推进至 `t = 3600 s`，末步长 `25.21 s`，总记录 `375` 步。各变量残差列于下表。
 
 | 求解变量 | 所属区域 | 初始步残差 | 中段残差 | 末步初始残差 | 末步最终残差 |
 | :--- | :---: | :---: | :---: | :---: | :---: |

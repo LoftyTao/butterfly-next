@@ -66,7 +66,9 @@ $$\nabla \cdot (\mathbf{u} \varepsilon) = \nabla \cdot \left[\left(\nu + \frac{\
 
 中间支路将位于 $x = 24.0, z \in [0, 2.0]$ 的出口面 `Outlet Face` 与默认零参考压的 `BF Outlet` 绑定，命名 `outlet`。
 
-底部支路将前后两侧共四片 $XZ$ 平面汇入 `Symmetry Geos` 并送入 `BF Face`。这些平面分别对应入口段与扩张段在 $y = 0$ 与 $y = 0.2\text{ m}$ 处的盖板。面板 `SymmetryBC` 接入 `BF Boundary Condition` 的 `_bc_type_` 端口，输出对称边界对象连至 `_bc_`，命名 `symmetry` 并派生 `symmetry_0` 至 `symmetry_3`。四组 `BF Face` 输出经最右侧 `Merge` 组件 `All Faces` 汇总为十片闭合表面。
+底部支路将前后两侧共四片 $XZ$ 平面汇入 `Symmetry Geos` 并送入 `BF Face`。这些平面分别对应入口段与扩张段在 $y = 0$ 与 $y = 0.2\text{ m}$ 处的盖板。面板 `symmetry` 接入 `BF Boundary Condition` 的 `_bc_type_` 端口，输出对称边界对象连至 `_bc_`，命名 `symmetry` 并派生 `symmetry_0` 至 `symmetry_3`。四组 `BF Face` 输出经最右侧 `Merge` 组件 `All Faces` 汇总为十片闭合表面。
+
+`symmetry` 逐面处理法向，可用于贴体后存在轻微起伏的面。`SymmetryBC` 仍使用要求整个补丁共面的 `symmetryPlane`，适用于严格平面。
 
 ### 轴测边界着色核查
 
@@ -135,6 +137,8 @@ $$\nabla \cdot (\mathbf{u} \varepsilon) = \nabla \cdot \left[\left(\nu + \frac{\
 求解阶段由 `BF Turbulence Model` 与 `BF Indoor Airflow Recipe` 两个核心组件完成装配。如上图左侧所示，面板 `KEpsilon` 接入 `BF Turbulence Model` 的 `_model_` 端口，选用标准 $k\text{-}\varepsilon$ 两方程 RANS 闭合及默认标准壁面函数。输出 `turbulence` 对象连入右侧 `BF Indoor Airflow Recipe` 的 `turbulence_` 端口。
 
 在 `BF Indoor Airflow Recipe` 上，顶部 `Buoyant` 布尔开关保持 `False` 接入 `_buoyant_` 端口，配方选用等温不可压缩稳态求解器 `incompressibleFluid` 及 SIMPLE 算法。滑块 `Iterations` 当前设为 `800`，可调范围 `50` 至 `2000`，接入 `_end_time_` 端口作为最大迭代上限。
+
+[OpenFOAM 13 后向台阶教程](https://github.com/OpenFOAM/OpenFOAM-13/blob/master/tutorials/incompressibleFluid/pitzDailySteady/system/fvSolution)对压力使用 `1e-2`，对速度和湍流量使用 `1e-3`。本例的几何和网格与该教程有差别。修正对称边界后，第 291 步已满足该组条件，画布保留更严的 `1e-4` 并在第 407 步停机。
 
 > [!NOTE]
 > `BF Indoor Airflow Recipe` 默认将各物理量初始残差收敛阈值设为 $10^{-4}$，压力松弛因子取 `0.3`，速度与湍流量松弛因子取 `0.7`。在 SIMPLE 稳态压力速度解耦迭代中，压力修正场对分离回流区扰动更为敏感，对压力施加强欠松弛（`0.3`）可抑制迭代过冲与发散，而对动量与湍流输运方程采用相对温和的欠松弛（`0.7`）可在保障稳定的同时加快整体收敛。上游 `BF Model` 接入 `model_` 端口，底部由 `Write Only` 与 `Run CFD` 分别控制 `_write_` 与 `run_` 端口。

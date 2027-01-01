@@ -140,13 +140,17 @@ $$U(z) = \frac{u^\ast}{\kappa}\ln\left(\frac{z - z_{\text{ground}} + z_0}{z_0}\r
 
 ![RealizableKE 湍流模型与室外风环境求解配方 Grasshopper 局部画布](assets/classic-05-tower-district/gh_snippet_04_outdoor_wind_solve.png)
 
-文本面板 `RealizableKE` 接入 `BF Turbulence Model` 的 `_model_` 端口，输出 `turbulence` 对象连入 `BF Outdoor Wind Recipe` 的 `turbulence_` 端口。滑块 `Iterations` 默认 `400`、范围 `50` 至 `1500`，接入 `_end_time_` 端口。上游 `BF Model` 连入 `model_` 端口。
+文本面板 `RealizableKE` 接入 `BF Turbulence Model` 的 `_model_` 端口，输出 `turbulence` 对象连入 `BF Outdoor Wind Recipe` 的 `turbulence_` 端口。滑块 `Iterations` 默认 `1000`、范围 `50` 至 `1500`，接入 `_end_time_` 端口。上游 `BF Model` 连入 `model_` 端口。
 
-`BF Outdoor Wind Recipe` 的风速、风向、参考高度与粗糙度端口保持留空，自动继承模型中 `BF Wind Tunnel` 的大气边界层参数。`_potential_init_` 默认开启，迭代前由势流求解器 `potentialFoam` 生成连续性初场。本次建网与求解通过 `_n_procs_` 配置 8 核并行完成，面向常规多核桌面工作站使单核平均承担约 `10` 万单元，在并行加速收益与域分解通信开销之间取得折中。底部 `Write Only` 与 `Run CFD` 默认关闭，分别连入 `_write_` 与 `run_` 端口。
+`BF Turbulence Model` 的 `nut_max_coeff_` 输入 `1e7`。在 [OpenFOAM 13 的 realizableKE 模型](https://cpp.openfoam.org/v13/realizableKE_8C_source.html)中，这个系数参与计算湍流耗散率的下限。修改它会影响尾流中的湍流输运。速度、压力与湍流量仍使用[建筑绕流参考算例](https://github.com/OpenFOAM/OpenFOAM-13/blob/master/tutorials/incompressibleFluid/windAroundBuildings/system/fvSolution)的 `1e-4` 判据。
+
+`BF Outdoor Wind Recipe` 的风速、风向、参考高度与粗糙度端口保持留空，自动继承模型中 `BF Wind Tunnel` 的大气边界层参数。`_potential_init_` 默认开启，迭代前由势流求解器 `potentialFoam` 生成连续性初场。原演示的建网与求解通过 `_n_procs_` 配置 8 核并行完成，面向常规多核桌面工作站使单核平均承担约 `10` 万单元，在并行加速收益与域分解通信开销之间取得折中。底部 `Write Only` 与 `Run CFD` 默认关闭，分别连入 `_write_` 与 `run_` 端口。
 
 ### 迭代残差与流量守恒
 
-将 `Run CFD` 设为 `True` 后，求解器按二阶迎风与线形修正格式执行 400 步稳态 SIMPLE 迭代。整数 `1` 开启终端监控，整数 `2` 静默后台运行。初始与终止步残差如下表所示。
+将 `Run CFD` 设为 `True` 后，求解器采用带梯度限制的线性迎风格式求解动量方程。整数 `1` 开启终端监控，整数 `2` 静默后台运行。当前画布的单进程复算使用 793145 个单元，第 749 步各方程同时满足判据。垂向速度、压力、湍动能、耗散率的初始残差分别为 `9.99313e-5`、`1.33739e-5`、`4.3403e-5`、`9.81807e-7`。进出口体积流量分别为 `1153398.012 m³/s` 和 `1153397.897 m³/s`，差值占入口流量的 `9.97e-8`。
+
+下表列出原演示配置的初始与终止步残差。
 
 | 监控物理量 | 第 1 步初始残差 | 第 400 步初始残差 | 第 400 步最终残差 |
 | :--- | :---: | :---: | :---: |
@@ -181,7 +185,9 @@ $$U(z) = \frac{u^\ast}{\kappa}\ln\left(\frac{z - z_{\text{ground}} + z_0}{z_0}\r
 
 ## 6. 迎风角峰值与通道平均风速
 
-以下两张切片图采用与画布一致的 `LB Color Range` 索引 `0`、默认连续图例与 `color_mode_ = 1` 连续着色设置，经 Ladybug Tools 无头管线俯视导出。
+当前配置在 `1.5 m` 高度的 4137 个有效测点上，平均风速为 `1.384 m/s`，第 95 百分位为 `2.942 m/s`。主塔西南角 `(-6.95, -7.15) m` 的峰值为 `4.859 m/s`，西北角 `(-8.25, 5.85) m` 处为 `4.639 m/s`。在主塔下游 $x>8\,\mathrm{m}$ 的有效点中，约 `20.8%` 出现逆流。
+
+以下两张切片图及相应统计保留原配置的 400 步结果。图中采用与画布一致的 `LB Color Range` 索引 `0`、默认连续图例与 `color_mode_ = 1` 连续着色设置，经 Ladybug Tools 无头管线俯视导出。
 
 ![行人高度速度幅值 U 流场切片 Ladybug Tools 可视化图](assets/classic-05-tower-district/field_U.svg)
 
@@ -219,7 +225,7 @@ $$U(z) = \frac{u^\ast}{\kappa}\ln\left(\frac{z - z_{\text{ground}} + z_0}{z_0}\r
 | 主塔迎背风平均压差与峰值压差 | `7.85` / `12.44 m²/s²` |
 
 > [!NOTE]
-> 本算例的计算假设与局限包含三项。第一，默认关闭近壁棱柱边界层网格，采用稳态 Realizable $k\text{-}\varepsilon$ 模型。该稳态方法平滑了背风侧非定常脱涡脉动与阵风峰值。第二，400 步迭代终止时湍流耗散率 $\varepsilon$ 的初始残差仍为 `8.01e-03`。第三，计算仅覆盖正西风 $270^\circ$ 单一风向。
+> 本算例的计算假设与局限包含三项。第一，默认关闭近壁棱柱边界层网格，采用稳态 Realizable $k\text{-}\varepsilon$ 模型。该稳态方法平滑了背风侧非定常脱涡脉动与阵风峰值。第二，作为对照的原配置在 400 步迭代终止时湍流耗散率 $\varepsilon$ 的初始残差仍为 `8.01e-03`。第三，计算仅覆盖正西风 $270^\circ$ 单一风向。
 
 ## 参考文献
 

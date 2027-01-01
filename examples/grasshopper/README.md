@@ -14,6 +14,8 @@
 3. 执行计算前通过 `BF Check WSL Env` 确认 WSL2 OpenFOAM Foundation v13 可用；UMCF 与 `bfUrbanHAM` 案例需预先构建对应求解器。随后启用运行开关。
 4. 通过 `BF Run PostProcess` / `BF Probe Series` 与 `BF Load Probe Result` 结合 `LB Preview VisualizationSet` 查看结果。
 
+计算完成后，对照[案例收敛判据与来源](../openfoam/convergence.md)检查日志。稳态案例需要核对各方程的初始残差，逐时热湿耦合案例需要逐个气象小时检查。瞬态脱涡案例另需检查时间步与周期响应。
+
 ## 案例索引
 
 ### 综合工作流

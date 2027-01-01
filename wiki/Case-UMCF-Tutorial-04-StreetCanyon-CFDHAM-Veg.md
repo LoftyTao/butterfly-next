@@ -111,9 +111,11 @@ $$\frac{\partial w_s}{\partial p_c}\frac{\partial p_c}{\partial t} = \nabla \cdo
 
 ![UMCF-HAM 设置、bfUrbanHAM 求解启动与多区域网格检查 Grasshopper 局部画布](assets/umcf-tutorial-04-streetcanyon-cfdham-veg/gh_snippet_03_umcf_props_and_run.png)
 
-`BF UMCF Properties` 依次接收 `BF Model`、滑块 `Air Iterations = 120` 接入 `_end_time_`、树冠特征 `features_`、气象 `weather_` 与 `ham_set_`。
+`BF UMCF Properties` 依次接收 `BF Model`、滑块 `Air Iterations = 1000` 接入 `_end_time_`、树冠特征 `features_`、气象 `weather_` 与 `ham_set_`。
 
 下方设 `_solver_ = bfUrbanHAM`、`_hours_ = 1`、`_max_step_ = 30` 与 `Fine Grid = False`。
+
+`BF Turbulence Model` 选择 `KEpsilon` 与粗糙壁面，`nut_max_coeff_` 输入 `1e6`。`air_scheme_` 选 `standard_second_order`，焓方程采用有限制的线性插值与 `0.72` 的松弛因子。`humidity_reference_` 设为 `auto`，气象更新后使用当前入口的比湿作为参考。
 
 配置好的模型接入 `BF Run UMCF._model`，由 `Write Case` 与 `Run UMCF` 开关门控写出与启动。其中 `run_` 需配合 `_write = True` 使用并支持三态控制，传入 `0` 或 `False` 仅写盘不求解，传入 `1` 或 `True` 写盘并启动带实时残差监控窗口的求解进程，传入 `2` 则写盘并在静默后台批处理模式运行。右侧 `BF Check Mesh` 接收 `case_dir`，设 `region_ = air` 独立核查空气网格质量。
 
@@ -154,7 +156,13 @@ $$\frac{\partial w_s}{\partial p_c}\frac{\partial p_c}{\partial t} = \nabla \cdo
 - `viewFactorsGen -region vegetation` 基于 `289` 个粗化面生成长波视角因子矩阵 `F`，文件大小 `116.6 KB`，以及 `skyViewCoeff`。
 - `solarRayTracingGen -region vegetation` 针对 `6` 个实体与树冠补丁的 `220` 个粗化面生成 `sunViewCoeff` 与 `solarLoadFineFaces`。
 
-默认 `Hours = 1` 对应 `t = 3600 s` 即苏黎世夏季 `01:00` 夜间无日照小时。空气域完成 `120` 步稳态迭代，叶温求解子循环相对残差小于 `9.61e-05`。主要变量初始残差列于下表。
+当前画布在首小时第 303 步达到[原街谷树冠案例的空气域判据](https://github.com/OpenFOAM-BuildingPhysics/urbanMicroclimateFoam-tutorials/blob/1e6d81393103d2cf3d0b5658ca484d986906a591/streetCanyon_CFDHAM_veg/system/air/fvSolution)。修正压力初始残差为 `7.96e-5`，低于 `1e-3`，速度分量、焓、比湿及湍流量均低于 `1e-4`。本地植被子循环单独检查叶温，末次相对残差为 `4.35e-6`。
+
+将 `Hours` 调至 `24`，保持默认网格和气象序列，从零时连续推进至 `86400 s`。24 个小时均达到上述判据，每小时迭代 143 至 303 次，合计 4666 次。逐小时末步的修正压力残差最大为 `3.33e-4`，垂向速度为 `9.98848e-5`，比湿为 `3.84e-5`。第 18 小时蒸腾停止，求解器确认均匀比湿满足含边界项的无源输运方程，该小时在第 177 步收敛。
+
+以下用原来 120 步的记录说明空气与叶温迭代的差别。
+
+原计算的 `Hours = 1` 对应 `t = 3600 s` 即苏黎世夏季 `01:00` 夜间无日照小时。空气域完成 `120` 步稳态迭代，叶温求解子循环相对残差小于 `9.61e-05`。主要变量初始残差列于下表。
 
 | 求解变量 | 第 1 步残差 | 第 30 步残差 | 第 60 步残差 | 第 90 步残差 | 第 120 步残差 |
 | :--- | :---: | :---: | :---: | :---: | :---: |

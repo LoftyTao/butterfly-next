@@ -69,7 +69,7 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot \left[\left(\frac{\mu}{Pr} + \
 
 三条平行支路绑定对称面、进风口与排风口，并与 `Floor Face` 和 `Wall Faces` 一同汇入右侧 `Merge` 组件 `All Faces`。
 
-顶部支路将主中庭前后两侧 $12.0 \times 4.0\text{ m}$ 与天窗前后两侧 $4.0 \times 2.5\text{ m}$ 共四片 `XZ Plane` 平面合并为 `Symmetry Geos (4)`，位于 $y = 0$ 与 $y = 0.4\text{ m}$。曲面接入 `BF Face` 并命名 `symmetry`。面板 `SymmetryBC` 接入 `BF Boundary Condition` 的 `_bc_type_` 端口，输出 `bc` 连入 `_bc_`，生成 `symmetry_0` 至 `symmetry_3`。
+顶部支路将主中庭前后两侧 $12.0 \times 4.0\text{ m}$ 与天窗前后两侧 $4.0 \times 2.5\text{ m}$ 共四片 `XZ Plane` 平面合并为 `Symmetry Geos (4)`，位于 $y = 0$ 与 $y = 0.4\text{ m}$。曲面接入 `BF Face` 并命名 `symmetry`。面板 `symmetry` 接入 `BF Boundary Condition` 的 `_bc_type_` 端口，输出 `bc` 连入 `_bc_`，生成 `symmetry_0` 至 `symmetry_3`。
 
 中间支路将西墙底部的 `Low Inlet` 平面接入 `BF Face` 并命名 `inlet`，范围覆盖 $x = 0, y \in [0, 0.4], z \in [0, 0.6]\text{ m}$。面板 `0.5` 经 `Unit X` 转为矢量 `(0.5, 0, 0)` 连入 `BF Inlet` 的 `_velocity` 端口，面板 `20.0` 连入 `_temperature_c_` 端口，输出 `bc` 接入 `_bc_`。
 
@@ -148,11 +148,13 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot \left[\left(\frac{\mu}{Pr} + \
 
 顶部 `Buoyant` 布尔开关设为 `True` 并接入 `_buoyant_` 端口，配方切换至底层 `fluid` 求解器、`incompressiblePerfectGas` 状态方程、稳态 PIMPLE 耦合与修正压力 $p _ {\text{rgh}}$。
 
-默认参考室内气温 `_ref_temp_c_` 为 `20.0 °C` 即 `293.15 K`。与完全封闭且无进排风的 [封闭热方腔自然对流](Case-Classic-04-Heated-Cavity.md) 选用冷热壁中值 `25.0 °C` 不同，本算例为持续引入 `20.0 °C` 室外冷新风的开放通风空间，以室外环境参考温度初始化全场可使室内初始密度与入口来流密度 $\rho_0 = 1.2043\text{ kg/m}^3$ 保持一致，避免入口边界处出现非物理初始浮力阶跃。滑块 `Iterations` 当前设为 `800`，范围 `50` 至 `2000`，接入 `_end_time_` 端口。`model_` 接收上游 `BF Model`，`Write Only` 与 `Run CFD` 默认关闭。
+默认参考室内气温 `_ref_temp_c_` 为 `20.0 °C` 即 `293.15 K`。与完全封闭且无进排风的 [封闭热方腔自然对流](Case-Classic-04-Heated-Cavity.md) 选用冷热壁中值 `25.0 °C` 不同，本算例为持续引入 `20.0 °C` 室外冷新风的开放通风空间，以室外环境参考温度初始化全场可使室内初始密度与入口来流密度 $\rho_0 = 1.2043\text{ kg/m}^3$ 保持一致，避免入口边界处出现非物理初始浮力阶跃。滑块 `Iterations` 当前设为 `3500`，接入 `_end_time_` 端口。`model_` 接收上游 `BF Model`，`Write Only` 与 `Run CFD` 默认关闭。
 
 ### 迭代记录、质量收支与显热排出
 
-打开 `Run CFD` 后，求解器依次建网、检查网格并进行浮力耦合迭代。稳态配方关闭动量预测器，松弛因子取 `p_rgh = 0.7`、`U = 0.3`、`h = 0.3`，湍流输运方程 `k` 与 `epsilon` 取 `0.7`。较小的速度和焓松弛因子限制了每轮温度变化经密度与浮力反馈给速度场的幅度。第 `800` 步全局连续性误差为 `2.88e-09`，各方程残差如下。
+打开 `Run CFD` 后，求解器依次建网、检查网格并进行浮力耦合迭代。稳态配方关闭动量预测器，松弛因子取 `p_rgh = 0.7`、`U = 0.3`、`h = 0.3`，湍流输运方程 `k` 与 `epsilon` 取 `0.7`。较小的速度和焓松弛因子限制了每轮温度变化经密度与浮力反馈给速度场的幅度。当前画布在第 2940 步达到 `1e-4` 判据，修正压力、焓、湍动能和耗散率初始残差分别为 `9.99e-5`、`7.58e-5`、`6.27e-5` 和 `3.47e-5`。关闭动量预测器时，速度随压力校正更新，日志没有独立的速度线性求解残差。
+
+下表及后文的排热量与切片沿用 800 步短算。该步的全局连续性误差已低至 `2.88e-9`，同一采样面上的平均速度在第 800 步与第 2940 步仍分别为 `0.1594 m/s` 和 `0.1451 m/s`。使用这些排热量时应同时说明取样步。
 
 | 物理量 | 第 5 步初始残差 | 第 800 步初始残差 | 第 800 步最终残差 |
 | :--- | :---: | :---: | :---: |

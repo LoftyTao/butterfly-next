@@ -14,6 +14,16 @@
 
 源码位于 [butterfly-solvers](../../../packages/butterfly-solvers/README.md)，默认安装至 WSL `~/.local/share/butterfly-solvers/of13`。
 
+开启 `humidityReferencePatch` 的案例需要用当前源码重新构建 `bfUrbanHAM` 和 `liburbanMicroclimate.so`。已有安装可用 `--prefix` 构建到新目录，再按[求解器说明](../../../packages/butterfly-solvers/README.md)选择该目录。启用后，求解日志会输出 `w physical L1 defect / supply`。旧二进制文件可能直接忽略新关键字。
+
+## 空气域收敛判据
+
+六个教程沿用固定上游版本的[街谷空气域](https://github.com/OpenFOAM-BuildingPhysics/urbanMicroclimateFoam-tutorials/blob/1e6d81393103d2cf3d0b5658ca484d986906a591/streetCanyon_CFD/system/air/fvSolution)和[建筑群空气域](https://github.com/OpenFOAM-BuildingPhysics/urbanMicroclimateFoam-tutorials/blob/1e6d81393103d2cf3d0b5658ca484d986906a591/windAroundBuildings_CFDHAM_veg/system/air/fvSolution)判据。每个气象小时分别检查 `p_rgh < 1e-3`，速度各分量、焓、比湿、湍动能和耗散率的初始残差分别低于 `1e-4`。植被模型另行检查叶温的相对残差。固体热湿子步和线性求解器有各自的误差控制。
+
+街谷每小时最多迭代 1000 次，建筑群最多 2000 次。带树建筑群的[上游算例](https://github.com/OpenFOAM-BuildingPhysics/urbanMicroclimateFoam-tutorials/blob/1e6d81393103d2cf3d0b5658ca484d986906a591/windAroundBuildings_CFDHAM_veg/system/controlDict)只给了 30 次空气迭代。这里为它保留与无树建筑群相同的迭代预算。用 `--iterations` 指定短流程时，请按实际残差判断每个小时是否达标。
+
+建筑群使用 realizable k-ε 模型和有界迎风格式。入口风速来自大气边界层剖面，其余侧面采用压力驱动的速度边界。四个侧面的温湿度和顶面的温度跟随逐时气象，取消边缘速度混合。上述条件与原教程读取外部风场的做法有区别。比较热舒适或行人风速时，还需单独核对风场、网格和离散格式的影响。
+
 ## 目录内容
 
 - [`plans.py`](plans.py)：6 个教程的 `.bfjson` 生成脚本，输出通过 `butterfly-schema` 校验。

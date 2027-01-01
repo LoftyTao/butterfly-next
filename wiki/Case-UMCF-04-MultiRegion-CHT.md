@@ -90,11 +90,13 @@ $$T_{\text{air}}\big|_{z = 0^+} = T_{\text{solid}}\big|_{z = 0^-}, \qquad -\kapp
 
 左侧两条并行支路均面向共轭补丁 `air_to_ground_solid`。上方 `BF UMCF Surface Props` 设定 `_land_cover_ = grass`、`_lai_ = 2.0` 与 `_moisture_ = 0.5`，草高保持默认 `0.1 m`。下方 `BF UMCF Surface Props` 设定 `_land_cover_ = solar_load` 与 `_solar_flux_ = 500.0 W/m²`。
 
-两支路经 `Merge` 连入 `BF UMCF Properties.features_`，配合 `_init_humidity_ = 0.010 kg/kg`、`_ref_temp_c_ = 30.0 °C` 与 `_end_time_ = 20.0` 完成空气区字典配置。空气区稳态欠松弛因子沿用 `p_rgh = 0.3` 与其余变量 `0.5` 以稳定浮力及辐射热源耦合迭代；`20` 步上限是为缩短多区域教学示例运行时间而设定的默认演示步数，实际工程模拟应调大迭代上限直至残差收敛至 `1e-4` 量级。
+两支路经 `Merge` 连入 `BF UMCF Properties.features_`，设置初始比湿 `0.010 kg/kg`、初温 `30.0 °C` 和迭代上限 `300`。空气域保留修正压力 `0.3` 和其他方程 `0.5` 的松弛因子。
 
 最右侧 `BF MultiRegion Recipe` 汇总装配双区域算例。`_model` 接收携带地表特征的 UMCF 模型，`_solid_regions` 接收 `ground_solid` 固体对象。
 
-右侧参数指定流体区域名 `_fluid_name_ = air`、流体模块 `_fluid_solver_ = urbanMicroclimate`、流体包围盒 `_fluid_box_ = Air Box (0..8m)` 覆盖 `[0, 20] × [0, 8] × [0, 8] m`，以及初温 `_init_temp_c_ = 30.0 °C`、稳态开关 `_steady_ = True` 与总步数 `_end_time_ = 20.0`。
+右侧参数指定流体区域名 `_fluid_name_ = air`、流体模块 `_fluid_solver_ = urbanMicroclimate`、流体包围盒 `_fluid_box_ = Air Box (0..8m)` 覆盖 `[0, 20] × [0, 8] × [0, 8] m`，以及初温 `_init_temp_c_ = 30.0 °C`、稳态开关 `_steady_ = True` 与迭代上限 `_end_time_ = 300`。
+
+`BF MultiRegion Recipe` 的 `linear_tolerance_` 接入 `1e-10`。`residual_` 设为 `1e-4`，分别控制空气域速度与焓、固体域内能。`turbulence_residual_` 设为 `5e-3`，沿用 [OpenFOAM 13 共轭传热教程](https://github.com/OpenFOAM/OpenFOAM-13/blob/master/tutorials/multiRegion/CHT/circuitBoardCooling/system/fluid/fvSolution)的空气域判据。
 
 > [!NOTE]
 > 本例的 `BF Solid Region` 虽接有 `heat_flux_ = 350.0 W/m²`，该值保存在固体区域属性中，当前写出的 `coupledTemperature` 界面没有附加的 `qs` 热源。计算短波输入时只取空气侧的 `500.0 W/m²`。将它乘以 `160 m²` 的地表面积，得到 `80 kW`，与下文热量核算采用的输入一致。
@@ -153,7 +155,9 @@ $$T_{\text{air}}\big|_{z = 0^+} = T_{\text{solid}}\big|_{z = 0^-}, \qquad -\kapp
 
 ### 子模型激活与残差演变
 
-在 `EndTime = 20` 步设定下，`foamMultiRun` 总耗时约 `7.52 s`，核心求解 CPU 时间 `0.24 s`。
+本例在第 146 步满足两个区域的停机判据。空气域横向速度初始残差为 `9.98e-5`，焓为 `1.24e-10`，固体内能为 `1.16e-11`。额外核对的空气域修正压力和比湿初始残差分别为 `2.77e-8` 与 `1.22e-10`。
+
+在各区域分别用 `wallHeatFlux` 对耦合面进行积分，第 146 步空气侧为 `-1777.56 W`，土壤侧为 `+1781.29 W`。两侧热流的代数和为 `3.73 W`，约占较大绝对值的 `0.21%`。地下只有一层单元，评价土壤内部温度梯度时仍需加密网格。以下保留第 20 步短算的分区结果与切片，用以说明早期迭代中的界面传热。
 
 日志确认 `air` 区域加载了总短波功率 `80,000 W` 的 `solarLoadModel metadata` 与 `grassModel simpleGrass`，后者总潜热吸收 `-17,786.7 W`，总水汽释放速率 `0.007115 kg/s`。各变量在第 `1`、`10` 与 `20` 步的初始残差见下表。
 
@@ -266,7 +270,7 @@ $$T_{\text{air}}\big|_{z = 0^+} = T_{\text{solid}}\big|_{z = 0^-}, \qquad -\kapp
 粗糙边界层持续消耗动量，行人高度风速由上游均值 `2.512 m/s` 衰减至下游 `2.240 m/s`。风速降低叠加下游气温升高 `0.56 °C`，使 `MRT = 42.0 °C` 背景下的 UTCI 由上游 `30.11 °C` 单调升至下游 `31.11 °C`，沿程增幅 `1.00 °C`。按 UTCI 热应激十级分类，全部 `320` 个采样点均处于 `26 °C` 至 `32 °C` 的 `Moderate Heat Stress` 区间。
 
 > [!NOTE]
-> 本算例采用 `1.0 m` 各向同性背景网格，地下土壤层在垂向上仅含 `1` 层单元，以线性分段近似导热温度梯度。稳态求解总步数为教学演示默认值 `20` 步。第 `20` 步时热量、水汽与固体内能残差位于 `1.26e-02` 至 `1.73e-02` 量级，空气速度与压力残差仍位于 `1.25e-01` 至 `5.13e-01` 量级，实际工程计算应调大迭代步数直至各区域残差收敛至 `1e-4` 量级。土壤模型为纯导热固体，未包含多孔介质液态水迁移与相变潜热过程。
+> 本例采用 `1.0 m` 各向同性背景网格，地下土壤垂向只有一层单元。第 20 步时热量、水汽与固体内能仍有 `1.26e-2` 至 `1.73e-2` 量级的残差，应以各区域达到判据后的场评价传热量。土壤按纯导热固体处理，未包含多孔介质液态水迁移与相变潜热过程。
 
 ## 参考文献
 

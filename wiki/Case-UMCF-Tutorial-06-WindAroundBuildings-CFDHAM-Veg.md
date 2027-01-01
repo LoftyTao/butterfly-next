@@ -20,7 +20,7 @@ Grasshopper 画布上的三条支路分别承担不同任务。`BF HAM Set` 提�
 
 单株冠宽约 `4.0 m`，底高 `3.0 m`，顶高 `11.0 m`，整体占据 $x \in [94.90, 110.23]\text{ m}$、 $y \in [86.15, 112.66]\text{ m}$、 $z \in [3.00, 11.00]\text{ m}$。
 
-计算系统含四个求解区域。`air` 求解可压缩浮力稳态 RANS、显焓、比湿、标准 $k\text{-}\varepsilon$ 与植被源项，在 $z > 90\text{ m}$ 设 `60 m` 瑞利阻尼层，`alphaCoeffU = 0.3`、`alphaCoeffT = 0.1`。该阻尼混合参数沿用上游官方教程设定，用于在域顶下方 `60 m` 区间将速度与温度平滑松弛至远场环境廓线，抑制紧致街区计算域顶边界的回流、重力内波与温度反射。
+计算系统含四个求解区域。`air` 求解可压缩浮力稳态 RANS、显焓、比湿和植被源项，使用 `RealizableKE` 湍流模型。四个侧面按逐时表设置温湿度，顶面温度也跟随气象更新。迎风入口使用大气边界层剖面，其他侧面按压力确定速度。当前配置取消原来的域顶阻尼混合。
 
 辐射域 `vegetation` 额外贴合 `trees.stl` 外包络形成 `air_to_vegetation` 交互面，承担长短波辐射。固体域 `buildings` 与 `ground` 分别挤出 `0.18 m` 与 `2.00 m`，求解毛细压力 $p_c$ 与温度 $T_s$ 方程。
 
@@ -102,9 +102,9 @@ $$R_{n,l} = Q_{\text{sens},l} + Q_{\text{lat},l} = \frac{2\rho c_p}{r_a}\left(T_
 
 ![五路属性设置、求解启动与空气域网格质检 Grasshopper 局部画布](assets/umcf-tutorial-06-windaroundbuildings-cfdham-veg/gh_snippet_03_umcf_props_and_run.png)
 
-左侧 `BF UMCF Properties` 依次接收 `_model`、迭代滑块 `Air Iterations = 30` 接入 `_end_time_`、树群 `features_`、气象 `weather_`、地面覆写 `ham_regions_` 与构造集 `ham_set_`。画布默认将 `Air Iterations` 设为 `30` 系面向四区域大网格教程的快速演示迭代上限，可在数分钟内跑通完整耦合链路；由于第 `30` 步时空气域 $p _ {\text{rgh}}$ 与 $w$ 初始残差仍停留在 `1e-2` 量级，正式工程计算应调大该迭代上限直至残差充分收敛。
+`BF UMCF Properties` 接收 `_model`、树群 `features_`、气象 `weather_`、地面覆写 `ham_regions_` 与构造集 `ham_set_`。[上游运行控制](https://github.com/OpenFOAM-BuildingPhysics/urbanMicroclimateFoam-tutorials/blob/1e6d81393103d2cf3d0b5658ca484d986906a591/windAroundBuildings_CFDHAM_veg/system/controlDict)给每小时预留 30 次空气迭代。当前画布将 `Air Iterations` 调至 `2000`，为达到原方程判据留出足够迭代次数。
 
-下方设 `_solver_ = bfUrbanHAM`、`_hours_ = 1`、`_max_step_ = 100`、`damping_ = 60` 与 `Fine Grid = False`。
+设置 `_solver_ = bfUrbanHAM`、`_hours_ = 1`、`_max_step_ = 100` 与 `Fine Grid = False`。`damping_` 留空，`pressure_outlets_` 打开，`humidity_reference_` 选择 `auto`。`nut_max_coeff_` 设为 `1e7`，`air_scheme_` 选择 `robust_first_order`。有界迎风格式会增加数值扩散，应在采样时核对树冠下方的风速与温度分布。
 
 右侧 `BF Run UMCF` 接收上游 `model`，由 `Write Case` 与 `Run UMCF` 控制写出与运行。其中 `run_` 需配合 `_write = True` 使用并支持三态控制，传入 `0` 或 `False` 仅写盘不求解，传入 `1` 或 `True` 写盘并启动带实时残差监控窗口的求解进程，传入 `2` 则写盘并在静默后台执行。`case_dir` 接入 `BF Check Mesh`，设 `region_ = air` 核查贴体空气网格。
 
@@ -150,7 +150,15 @@ $$R_{n,l} = Q_{\text{sens},l} + Q_{\text{lat},l} = \frac{2\rho c_p}{r_a}\left(T_
 
 `viewFactorsGen -region vegetation` 在 `399` 个粗面求解长波视角系数矩阵，`solarRayTracingGen -region vegetation` 在 `3` 个补丁的 `343` 个粗面预计算直射与散射系数。
 
-端到端总耗时 `168.39 s`，其中 `bfUrbanHAM` CPU 时间 `72.88 s`，墙钟时间 `78 s`。前 `10.60 s` 完成 `air` 稳态流场、叶温与辐射更新，后 `62.27 s` 完成两块超 `35` 万单元固体域的非稳态推进。
+当前配置在首小时第 614 步满足[带树建筑群原始判据](https://github.com/OpenFOAM-BuildingPhysics/urbanMicroclimateFoam-tutorials/blob/1e6d81393103d2cf3d0b5658ca484d986906a591/windAroundBuildings_CFDHAM_veg/system/air/fvSolution)。修正压力初始残差为 `4.38e-4`，低于 `1e-3`。其他空气输运方程均低于 `1e-4`，其中湍动能为 `9.94e-5`。叶温子循环最后一次相对残差为 `3.87e-6`。
+
+保持默认网格和气象序列，将 `Hours` 从 1 调至 24。自零时起连续推进到 `86400 s`，24 个小时均达标，空气域每小时迭代 144 至 868 次，共 10593 次。第 7 小时的迭代次数最多，横向速度与湍动能在迭代中出现波动后回落。逐小时末步的修正压力、横向速度和比湿初始残差最大值分别为 `4.98e-4`、`9.99902e-5`、`9.99582e-5`。
+
+第 21 小时蒸腾停止。修正均匀比湿求解前，该小时迭代 2000 次，比湿初始残差仍为 `8.50e-3`。当前求解器在第 318 步达到判据。两次计算写出的各单元比湿相同，5665 个有效测点的平均风速相差约 `0.09%`，单点最大风速差为 `0.126 m/s`。比较局部风速峰值时，应复查对应位置的迭代稳定性。
+
+下表与后续切片保留原来 30 步的对照记录。
+
+原配置端到端总耗时 `168.39 s`，其中 `bfUrbanHAM` CPU 时间 `72.88 s`，墙钟时间 `78 s`。前 `10.60 s` 完成 `air` 稳态流场、叶温与辐射更新，后 `62.27 s` 完成两块超 `35` 万单元固体域的非稳态推进。
 
 在 `30` 步 SIMPLE 迭代中，每步调用 `simplifiedVegetation` 子迭代 `6` 至 `8` 次，将叶温 `Tl` 相对残差压至 $7.0 \times 10^{-5}$ 至 $9.6 \times 10^{-5}$。第 `30` 步末各方程最终残差达 $10^{-4}$ 至 $10^{-6}$ 量级，局部连续性误差 `3.58e-06`，全局瞬时误差 `1.40e-06`，但 $p _ {\text{rgh}}$（`4.84e-02`）与 $w$（`8.93e-02`）初始残差仍位于 `1e-2` 量级，属默认 `30` 步快速演示上限下的未完全收敛状态，正式工程分析应显著提高 `Air Iterations` 上限。空气域残差见下表。
 

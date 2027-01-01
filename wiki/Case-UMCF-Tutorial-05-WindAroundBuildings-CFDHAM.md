@@ -22,7 +22,7 @@
 
 空气计算域取 $x \in [-115, 365]\text{ m}$、 $y \in [-120, 300]\text{ m}$、 $z \in [0, 150]\text{ m}$，尺寸 `480 m` 乘 `420 m` 乘 `150 m`。西侧上游约 `123 m` 合 `2.2` 倍 $H _ {\max}$，东侧下游约 `128 m`，南北各约 `139 m`，域顶为 `2.65` 倍 $H _ {\max}$。东西及南北侧域边距（约 `2.2` 至 `2.5` 倍 $H _ {\max}$）与域顶高度（`2.65` 倍 $H _ {\max}$）小于 COST 732 常规建议（上游 `5H`、下游 `15H`、侧向 `5H` 及顶高 `5H` 至 `6H`），系沿用上游 `urbanMicroclimateFoam-tutorials` 中 `windAroundBuildings_CFDHAM` 标准算例尺寸以保证基准可比性，同时借助开放侧界与高空阻尼混合层抑制近边界反射。
 
-域顶以下 `60 m` 区间 $z \in [90, 150]\text{ m}$ 开启阻尼混合层，`blending true`，动量混合系数 `alphaCoeffU = 0.3` 与温度混合系数 `alphaCoeffT = 0.1` 沿用上游官方教程设定，用于在近顶区域将速度与温度平滑松弛至远场环境廓线，抑制顶边界回流、重力内波与温度反射。
+原配置在域顶以下 `60 m` 采用阻尼混合。当前画布保留计算域尺寸，取消这层混合，由逐时气象表给定远场温湿度。模拟建筑绕流时，仍需检验计算域尺寸对结果的影响。
 
 ### 1.2 边界条件与控制方程
 
@@ -30,7 +30,7 @@
 
 $$u(z) = \frac{u_\ast}{\kappa}\ln\left(\frac{z + z_0}{z_0}\right), \qquad u_\ast = \frac{\kappa U_{\text{ref}}}{\ln\left((Z_{\text{ref}} + z_0)/z_0\right)}, \qquad k = \frac{u_\ast^2}{\sqrt{C_\mu}}, \qquad \varepsilon(z) = \frac{u_\ast^3}{\kappa(z + z_0)}$$
 
-东侧 `east` 与南北 `north`、`south` 施加 `inletOutlet` 与静压 $p _ {\text{rgh}} = 101,325\text{ Pa}$，允许侧向绕流溢出。顶部 `top` 为 `slip` 边界。
+`east`、`north` 和 `south` 的速度边界为 `pressureInletOutletVelocity`，修正压力保持 `101325 Pa`。四个侧面使用逐时温湿度表。顶面速度与比湿为 `slip`，温度按同一气象表更新。侧面的热湿条件与[上游温度边界](https://github.com/OpenFOAM-BuildingPhysics/urbanMicroclimateFoam-tutorials/blob/1e6d81393103d2cf3d0b5658ca484d986906a591/windAroundBuildings_CFDHAM/0/air/T)相符，速度入口仍由画布上的大气边界层参数确定。
 
 地面 `ground` 施加含 $z_0 = 0.05\text{ m}$ 的 `nutkAtmRoughWallFunction`，建筑 `buildings` 施加 `nutkWallFunction`。
 
@@ -70,7 +70,7 @@ $$-\lambda_s \left.\frac{\partial T_s}{\partial n}\right|_{\Gamma} = h_c\left(T_
 
 ![建筑群高度分级总平面、行人高度采样框与双层多孔固体构造对照图](assets/umcf-tutorial-05-windaroundbuildings-cfdham/geom_site_plan.svg)
 
-轴测图中西侧蓝框标示 `270°` 西风入口，紫框标示 `z = 90` 至 `150 m` 阻尼层，绿框标示 `z = 1.5 m` 行人采样区，覆盖 $x \in [0, 250]\text{ m}$、 $y \in [0, 180]\text{ m}$。
+轴测图中西侧蓝框标示 `270°` 西风入口，紫框标示 `z = 90` 至 `150 m` 原阻尼层的位置，绿框标示 `z = 1.5 m` 行人采样区，覆盖 $x \in [0, 250]\text{ m}$、 $y \in [0, 180]\text{ m}$。
 
 总平面图将 `25` 栋建筑分为高层 `40` 至 `56.6 m`、中层 `20` 至 `38 m` 与低层 `8` 至 `16 m`，并标示 `18 cm` 双层墙体与 `2.0 m` 双层地基。
 
@@ -97,9 +97,9 @@ $$-\lambda_s \left.\frac{\partial T_s}{\partial n}\right|_{\Gamma} = h_c\left(T_
 
 ![BF UMCF Properties 参数设置、BF Run UMCF 求解执行与 BF Check Mesh 核查 Grasshopper 局部画布](assets/umcf-tutorial-05-windaroundbuildings-cfdham/gh_snippet_03_umcf_props_and_run.png)
 
-`BF UMCF Properties` 接收 `_model`、`weather_` 与 `ham_set_`。`_end_time_` 设为 `60` 范围 `5` 至 `1000`，`_solver_ = bfUrbanHAM`，`_hours_` 默认 `1` 对应 `3600 s`。
+`BF UMCF Properties` 接收 `_model`、`weather_` 与 `ham_set_`。`_end_time_` 给每小时预留 `2000` 次空气迭代，`_solver_` 指定 `bfUrbanHAM`。默认 `_hours_ = 1` 对应 `3600 s`。
 
-`_max_step_` 设为 `100` s 范围 `10` 至 `300` s，`damping_` 设为 `60` m 范围 `20` 至 `100` m。
+`_max_step_` 为 `100 s`。`damping_` 留空，开启 `pressure_outlets_` 并将 `humidity_reference_` 设为 `auto`。`BF Turbulence Model` 选择 `RealizableKE`，`nut_max_coeff_` 输入 `1e7`。`air_scheme_` 选 `robust_first_order`，动量与焓采用有界迎风格式。较强的数值扩散会影响近建筑尾流与局部峰值。
 
 开关 `Fine Grid` 保持 `False`，启用快速网格档位。此时 `snappyHexMesh` 建筑加密上限取 `base_level + 1` 即 `(2, 3)` 级，固体每层名义挤出层数由写出器自动切半（每层下限保留 `2` 层），使建筑墙体由 `10 + 4 = 14` 层切半为 `5 + 2 = 7` 层、地面由 `6 + 14 = 20` 层切半为 `3 + 7 = 10` 层，在保留双层结构热阻与近表梯度分辨力的前提下将三区域总单元数控制在约 `42.3` 万以便交互式快速求解。开启 `True` 后则恢复完整 `14` 层与 `20` 层挤出及 `(2, 4)` 级高密贴体网格。
 
@@ -146,7 +146,9 @@ $$-\lambda_s \left.\frac{\partial T_s}{\partial n}\right|_{\Gamma} = h_c\left(T_
 
 ### 4.2 辐射预计算、耗时与收敛特性
 
-默认参数下，前处理与第 `1` 小时求解总耗时 `148.28 s`。`surfaceFeatures` 耗时 `0.09 s`，`snappyHexMesh` 耗时 `17.44 s`。辐射预处理将空气边界面聚类为 `297` 个长波粗面，`solarRayTracingGen` 针对 `241` 个受照粗面计算太阳遮挡系数。
+当前画布首小时在第 530 步满足[原建筑群算例的空气域判据](https://github.com/OpenFOAM-BuildingPhysics/urbanMicroclimateFoam-tutorials/blob/1e6d81393103d2cf3d0b5658ca484d986906a591/windAroundBuildings_CFDHAM/system/air/fvSolution)。修正压力初始残差为 `4.81e-4`，低于 `1e-3`，速度各分量、焓、比湿、湍动能和耗散率均低于 `1e-4`。其中湍动能为 `9.99898e-5`。下面的表与切片来自原来 60 步的配置，比较时还应考虑湍流模型和远场边界的变化。
+
+原演示参数下，前处理与第 `1` 小时求解总耗时 `148.28 s`。`surfaceFeatures` 耗时 `0.09 s`，`snappyHexMesh` 耗时 `17.44 s`。辐射预处理将空气边界面聚类为 `297` 个长波粗面，`solarRayTracingGen` 针对 `241` 个受照粗面计算太阳遮挡系数。
 
 `bfUrbanHAM` 的 CPU 时间为 `80.29 s`，实际运行约 `86 s`。空气域执行 `60` 次 SIMPLE 迭代。两个固体区合计记录了 `94` 个自适应子步，步长由 `6.00 s` 增至上限 `100.0 s`，末步截短至 `75.35 s`。各区都从本小时起点推进到 `3600 s`，计算模拟时长时不能把不同区域的时间相加。下表列出空气域的初始残差。
 

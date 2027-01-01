@@ -80,7 +80,7 @@ $$u_\ast = \frac{\kappa U_{\text{ref}}}{\ln\left((Z_{\text{ref}} + z_0)/z_0\righ
 
 滑块 `WindSpeed (m/s)` 当前值为 `6.0`，范围 1.0 至 20.0，连入 `BF Outdoor Wind Recipe` 的 `_wind_speed_` 端口。面板 `270` 连入 `_wind_dir_` 端口。保持默认 `KOmegaSST` 配置的 `BF Turbulence Model` 输出 `turbulence` 连入 `turbulence_` 端口。
 
-滑块 `EndTime` 当前值为 `200`，范围 10 至 2000，连入 `_end_time_` 端口。将默认迭代步数取为 `200` 步是在教学演示耗时与主体绕流形态基本建立之间所作的折中取舍，实际工程风环境评估建议调大该值直至全部残差收敛至 `1e-4` 量级以下。组件同时输出承载风场与粗糙度参数的 `recipe`，以及承载定常 SIMPLE 迭代、松弛因子与湍流封闭控制的 `solver_settings`。
+滑块 `EndTime` 的当前上限为 `500`，连入 `_end_time_`。`BF Turbulence Model` 选择 `KOmegaSST`，在 `nut_max_coeff_` 接入 `1e6`。该参数限制湍流黏度与分子黏度的比值，可能改变尾流中的湍流输运。`recipe` 保存风场与粗糙度，`solver_settings` 保存迭代与松弛设置。
 
 > [!NOTE]
 > `BF Outdoor Wind Recipe` 其余可选端口保持默认值，参考高度取 $Z _ {\text{ref}} = 10.0\text{ m}$，地表粗糙度取 $z_0 = 0.1\text{ m}$，默认启用 `potentialFoam` 势流初始化与 OpenFOAM Foundation v13 语法。
@@ -146,7 +146,7 @@ $$u_\ast = \frac{\kappa U_{\text{ref}}}{\ln\left((Z_{\text{ref}} + z_0)/z_0\righ
 
 ### 求解收敛性与质量流量守恒
 
-开启 `Run study` 后，求解器先运行 `potentialFoam` 生成满足连续性方程的初始速度场，再以定常 `incompressibleFluid` 配合 $k\text{-}\omega$ SST 模型迭代 200 步。各场初始残差从第 1 步量级 `1.0` 单调下降。
+`Run study` 开启后先运行 `potentialFoam`，再由 `incompressibleFluid` 求解。参照 [OpenFOAM 13 建筑绕流算例](https://github.com/OpenFOAM/OpenFOAM-13/blob/master/tutorials/incompressibleFluid/windAroundBuildings/system/fvSolution)，压力、速度分量、湍动能和比耗散率的初始残差均需低于 `1e-4`。当前配置在第 277 步停机。以下保留原配置 200 步的结果和切片，用于说明当时的风场与取样方式。
 
 至第 200 步，各物理场最终残差为 `Ux = 1.32e-05`、`Uy = 3.54e-04`、`Uz = 2.18e-04`、`p = 9.45e-04`、`k = 2.80e-05` 与 `omega = 2.82e-03`，压力末次非正交修正残差为 `8.91e-05`。
 
@@ -239,7 +239,7 @@ $$u_\ast = \frac{\kappa U_{\text{ref}}}{\ln\left((Z_{\text{ref}} + z_0)/z_0\righ
 建筑南北两侧角部加速翼内共 `76` 个单元处于 `Strolling` 等级，占比 `11.80%`。全部 `644` 个有效采样点中，`BusinessWalking` 与 `Uncomfortable` 单元数均为 `0`，超过 `15 m/s` 强风安全阈值的点位数为 `0`。
 
 > [!NOTE]
-> 本算例的计算假设包括三项。其一，稳态 SIMPLE 迭代步数 `EndTime = 200` 为兼顾演示运行速度的默认取舍，第 `200` 步时 `omega` 与 `p` 残差分别为 `2.82e-03` 与 `9.45e-04`，工程应用宜延长步数至 `1e-4` 量级，且网格设置关闭近壁附面层挤出。其二，流场仅求解 `270°` 单一西风来流，`BF Lawson Wind Comfort` 将全年 8,760 小时风速均映射至该单风向放大系数场。其三，算例基于单一背景网格尺寸 `CellSize (m) = 2.0` 与两级加密，未开展多套加密网格独立性对比。
+> 原配置在第 200 步时，`omega` 与 `p` 残差分别为 `2.82e-3` 和 `9.45e-4`。当前配置满足残差判据后，仍需考虑三项限制。网格未挤出近壁附面层，全年 8760 小时风速仅映射至 `270°` 西风的放大系数场，且未开展多套网格的独立性对比。
 
 ## 参考文献
 

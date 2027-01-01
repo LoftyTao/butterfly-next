@@ -42,9 +42,11 @@ $$e = \frac{p\thinspace w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}
 
 画布最左侧以原生平面矩形构建六张独立表面，包含 `32 × 32 m` 的庭院地面 `ground`（ $z = 0.0\text{ m}$）以及 `4 × 4 × 3 m` 亭体的屋顶与四向立面 `pavilion_roof`、`pavilion_south`、`pavilion_north`、`pavilion_west` 与 `pavilion_east`。六张几何分别接入 `HB Face` 赋予同名标识（其中 `ground` 设 `_type_ = RoofCeiling`、`_bc_ = Outdoors` 以启用室外向上传感器生成），随后汇入 `HB Model` 封装为 `outdoor_umcf_rad`。
 
+北墙与南墙通过同向的 `XZ Plane` 生成，西墙与东墙通过同向的 `YZ Plane` 生成。在北墙和西墙通向 `HB Face` 的支路各插入一个 `Flip`，使传感器偏移到亭体外侧。用默认几何检查时，北墙测点的 $y$ 坐标应为 `2.05 m`、法向为 `+Y`，西墙测点的 $x$ 坐标应为 `-2.05 m`、法向为 `-X`。两条支路不改变送往 `BF Face` 的几何。
+
 中间传感器网格支路使用两组 `HB Sensor Grid from Faces`（`_face_type_ = All`）分别在 `ground` 上以 `2.0 m` 间距、法向抬升 `0.1 m` 生成 `256` 个地面测点，并对嫁接后的五张亭体立面以 `1.0 m` 间距、法向抬升 `0.05 m` 各生成 `16` 个屋顶测点与 `12` 个立面测点。全部六套 `SensorGrid` 汇总后经 `HB Assign Grids and Views` 挂载至 `HB Model`。
 
-下方天空支路通过 `LB Analysis Period` 选定 7 月 21 日 12 时至 14 时夏季午后三小时窗口，将其 `hoys` 输出与北京 TMYx 气象文件路径 `Beijing EPW` 一同连入 `HB Wea From EPW` 生成三小时气象天空文件。右侧 `HB Annual Irradiance` 接收挂载网格后的 `HB Model` 与 `wea`，将 `visible_` 设为 `False` 以输出全太阳光谱短波辐照度（单位 $\text{W/m}^2$），辐射参数取 `-ab 2 -ad 1024 -lw 0.001`。开启 `Run Radiance` 后，组件在约 `44.5 s` 内完成光线追踪并从 `results` 端口输出六份对应的 `.ill` 辐照度矩阵文件，7 月 21 日 13 时 30 分（列索引 `1`）各表面实测平均入射短波辐照度见下表。
+下方天空支路通过 `LB Analysis Period` 选定 7 月 21 日 12 时至 14 时夏季午后三小时窗口，将其 `hoys` 输出与北京 TMYx 气象文件路径 `Beijing EPW` 一同连入 `HB Wea From EPW` 生成三小时气象天空文件。右侧 `HB Annual Irradiance` 接收挂载网格后的 `HB Model` 与 `wea`，将 `visible_` 设为 `False` 以输出全太阳光谱短波辐照度（单位 $\text{W/m}^2$），辐射参数取 `-ab 2 -ad 1024 -lw 0.001`。原演示开启 `Run Radiance` 后，组件在约 `44.5 s` 内完成光线追踪并从 `results` 端口输出六份对应的 `.ill` 辐照度矩阵文件，7 月 21 日 13 时 30 分（列索引 `1`）各表面的模拟结果见下表。当前画布按修正后的测点方向复算，结果见第 4 节。
 
 | 表面补丁标识符 | 传感器数量 | 最小辐照度 | 平均入射辐照度 $I$ | 最大辐照度 |
 | :--- | :---: | :---: | :---: | :---: |
@@ -79,7 +81,9 @@ $$e = \frac{p\thinspace w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}
 
 ![UMCF 草地与冠层植被特性及 HB-Radiance 多文件耦合局部画布](assets/workflow-03-outdoor-umcf-hb-radiance/gh_snippet_03_umcf_and_radiance.png)
 
-画布左侧并联两组微气候地表特性。`BF UMCF Surface Props` 将 `ground` 补丁设为 `grass` 地表，草高 `0.1 m`、叶面积指数 `2.0`、土壤含水率 `0.5`。`BF UMCF Vegetation` 在同一 `ground` 补丁上加载冠层植被参数，冠层高度 `6.0 m`、叶面积指数 `3.0`、拖曳系数 `0.2`、水分可用率 `0.8` 与默认消光系数 `0.6`。在同一 `ground` 补丁上同时绑定 `0.1 m` 草地与 `6.0 m` `simplifiedVegetation` 冠层，旨在演示两类植被源项在单补丁近壁单元上的兼容叠加运行，区别于 [街谷树冠阻力与蒸散](Case-UMCF-02-StreetCanyon-Vegetation.md) 中独立建立悬空树冠体几何的做法。两项输出经 `Merge` 汇入 `BF UMCF Properties` 的 `features_` 端口，初始比湿 `0.015 kg/kg`、参考气温 `30.0 °C`、最大稳态步数 `EndTime = 150`、进程数 `_n_procs_ = 1`（单进程确保 OpenFOAM v13 模块直接读取根 `constant/` 下的全部微气候属性字典），稳态欠松弛因子沿用 `p_rgh = 0.3`、其余变量 `0.5` 以稳定辐射热源与多植被源项的耦合求解。
+画布左侧并联两组微气候地表特性。`BF UMCF Surface Props` 将 `ground` 补丁设为 `grass` 地表，草高 `0.1 m`、叶面积指数 `2.0`、土壤含水率 `0.5`。`BF UMCF Vegetation` 在同一 `ground` 补丁上加载冠层植被参数，冠层高度 `6.0 m`、叶面积指数 `3.0`、拖曳系数 `0.2`、水分可用率 `0.8` 与默认消光系数 `0.6`。在同一 `ground` 补丁上同时绑定 `0.1 m` 草地与 `6.0 m` `simplifiedVegetation` 冠层，旨在演示两类植被源项在单补丁近壁单元上的兼容叠加运行，区别于 [街谷树冠阻力与蒸散](Case-UMCF-02-StreetCanyon-Vegetation.md) 中独立建立悬空树冠体几何的做法。两项输出经 `Merge` 汇入 `BF UMCF Properties` 的 `features_` 端口，初始比湿 `0.015 kg/kg`、参考气温 `30.0 °C`、最大稳态步数 `EndTime = 400`、进程数 `_n_procs_ = 1`（单进程确保 OpenFOAM v13 模块直接读取根 `constant/` 下的全部微气候属性字典），稳态欠松弛因子沿用 `p_rgh = 0.3`、其余变量 `0.5` 以稳定辐射热源与多植被源项的耦合求解。
+
+`BF Turbulence Model` 使用标准 k-ε 模型与 `nut_max_coeff_ = 1e6`。把均匀入口名 `inlet_xmin` 接入 `BF UMCF Properties.humidity_reference_`，求解器内部以入口为基准计算比湿差。落盘和后处理仍使用实际比湿。这样可以减少近均匀场中两个相近数值相减造成的精度损失。
 
 将 `BF UMCF Properties` 输出的模型接到 `BF Apply HB Radiance` 的 `_model`，`HB Annual Irradiance` 的 `results` 接到 `_res_file`。组件从结果列表中选出六份 `.ill` 文件。用 `Target Patches` 指定六个目标补丁，`_hoy_ = 1` 读取第二列，`_apply_umcf_ = True` 将辐射负荷传给 UMCF。
 
@@ -136,6 +140,8 @@ $$e = \frac{p\thinspace w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}
 | `pavilion_east` | `wall` | `80` |
 
 ### 热湿源项激活与残差收敛
+
+当前画布未加载外部辐射结果时，第 192 步达到 `1e-4` 判据。使用北京天气文件重新计算并接入六个面的辐照度后，第 193 步停机，修正压力、焓、比湿初始残差分别为 `5.76e-6`、`1.71e-6` 和 `3.91e-6`。复算时北墙与西墙的平均辐照度分别为 `325.1 W/m²` 和 `620.5 W/m²`，六面短波功率合计约 `1.95 MW`。辐照度随光线采样而变化。下文保留原配置有短波负荷时的 150 步对照记录。
 
 在求解记录中，`solarLoadModel metadata` 匹配到六张表面，总短波功率为 `1,956,060 W`。`simpleGrass` 在 `ground` 上释放水汽 `0.06835 kg/s`，对应潜热冷却功率 `170,874 W`。`simplifiedVegetation` 另给出 `70,217 W` 的显热交换和 `0.10003 kg/s` 的水汽源项。
 

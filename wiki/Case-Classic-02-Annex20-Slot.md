@@ -57,7 +57,7 @@ $$(\mathbf{u} \cdot \nabla)\mathbf{u} = -\nabla p + \nabla \cdot \left[(\nu + \n
 
 另外三条平行支路分别构建前后对称面、顶槽送风口与下侧回风口，并与四面墙体一同汇入右侧 `Merge` 组件 `All Faces`。
 
-第二条支路将位于 $y = 0$ 与 $y = 0.2\text{ m}$ 的两块 `9.0 m` 乘 `3.0 m` 的 `XZ Plane` 平面合并为 `Symmetry Geos`，接入 `BF Face` 的 `_geo` 端口并命名 `symmetry`。左侧面板 `SymmetryBC` 连入 `BF Boundary Condition` 的 `_bc_type_` 端口，输出对称边界对象 `bc` 接入 `_bc_` 端口，生成 `symmetry_0` 与 `symmetry_1` 两个对称面补丁。
+第二条支路将位于 $y = 0$ 与 $y = 0.2\text{ m}$ 的两块 `9.0 m` 乘 `3.0 m` 的 `XZ Plane` 平面合并为 `Symmetry Geos`，接入 `BF Face` 的 `_geo` 端口并命名 `symmetry`。左侧面板 `symmetry` 连入 `BF Boundary Condition` 的 `_bc_type_` 端口，输出对称边界对象 `bc` 接入 `_bc_` 端口，生成 `symmetry_0` 与 `symmetry_1` 两个对称面补丁。
 
 第三条支路将西墙顶部窄缝 `Inlet Slot` 接入 `BF Face` 的 `_geo` 端口并命名 `inlet`，其位置覆盖 $x = 0, y \in [0, 0.2]\text{ m}, z \in [2.832, 3.0]\text{ m}$。面板 `0.455` 经原生 `Unit X` 转换为矢量 `(0.455, 0, 0)`，连入 `BF Inlet` 的 `_velocity` 端口并把输出 `bc` 接入 `_bc_`。
 
@@ -132,11 +132,11 @@ $$(\mathbf{u} \cdot \nabla)\mathbf{u} = -\nabla p + \nabla \cdot \left[(\nu + \n
 
 在 `BF Indoor Airflow Recipe` 中，`_buoyant_` 接入默认关闭的布尔开关 `Buoyant`，使求解器工作在等温不可压缩稳态模式并调用 `incompressibleFluid` SIMPLE 算法。
 
-将 `BF Model` 接入 `model_`，把 `Iterations` 滑块接入 `_end_time_`。滑块范围为 `50` 至 `2000`，默认上限为 `1000` 步。`Write Only` 与 `Run CFD` 初始均关闭。
+将 `BF Model` 接入 `model_`，把 `Iterations` 滑块接入 `_end_time_`。滑块范围为 `50` 至 `2000`，默认上限为 `2000` 步。`Write Only` 与 `Run CFD` 初始均关闭。
 
 ### 残差收敛与通量守恒
 
-将 `Run CFD` 切换为开启状态后，求解器依次执行背景网格、表面特征提取、贴体切割、质量检查与 1000 步稳态迭代。总求解耗时约 `38 s`。各物理量第 5 步与第 1000 步残差统计如下表所示。
+贴体网格的前后补丁使用逐面对称条件，允许各面元法向存在轻微差异。速度、压力与湍流量的初始残差判据均保持 `1e-4`。当前画布在第 1755 步达到判据，此时压力初始残差为 `9.92e-5`。下表和后续切片保留原来 1000 步的结果，便于识别限制收敛的方程。
 
 | 物理量 | 第 5 步初始残差 | 第 1000 步初始残差 | 第 1000 步最终残差 |
 | :--- | :---: | :---: | :---: |
@@ -147,7 +147,7 @@ $$(\mathbf{u} \cdot \nabla)\mathbf{u} = -\nabla p + \nabla \cdot \left[(\nu + \n
 | 湍动能 $k$ | `1.74e-01` | `1.09e-04` | `5.07e-06` |
 | 比耗散率 $\omega$ | `7.71e-02` | `2.97e-05` | `1.16e-06` |
 
-第 `1000` 步的运动压力初始残差为 `9.76e-04`，仍高于 `1e-4` 的提前停机阈值。同一步线性求解结束时的 `3.04e-05` 反映本轮压力方程的求解精度。若要判断回流速度是否还在变化，可增加迭代上限，用相同的两条垂线再读取一次峰值和换向高度。
+第 `1000` 步的运动压力初始残差为 `9.76e-04`，仍高于 `1e-4` 的提前停机阈值。同一步线性求解结束时的 `3.04e-05` 反映本轮压力方程的求解精度。比较第 1000 步与停机步时，可在相同的两条垂线上读取峰值和换向高度。
 
 对第 1000 步保存的流场做边界面通量积分检验。送风口 `inlet` 体积流量为 `0.01528800 m³/s`，与理论值 $U_0 h W = 0.455 \times 0.168 \times 0.2 = 0.01528800\text{ m}^3/\text{s}$ 一致。
 

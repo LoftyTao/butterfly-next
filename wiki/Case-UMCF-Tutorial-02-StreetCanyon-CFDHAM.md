@@ -101,9 +101,11 @@ $$-\lambda(w_s)\frac{\partial T_s}{\partial n}\bigg|_{\text{wall}} = h_c \left(T
 
 ![多区域属性设置、求解启动与空气网格质检 Grasshopper 局部画布](assets/umcf-tutorial-02-streetcanyon-cfdham/gh_snippet_03_umcf_props_and_run.png)
 
-左端 `BF UMCF Properties` 依次接收 `_model`、迭代滑块 `Air Iterations = 120` 接入 `_end_time_`、`weather_` 与 `ham_set_`。
+左端 `BF UMCF Properties` 依次接收 `_model`、迭代滑块 `Air Iterations = 1000` 接入 `_end_time_`、`weather_` 与 `ham_set_`。
 
 下方控件设 `_solver_ = bfUrbanHAM`、`_hours_ = 1`、`_max_step_ = 30` 与 `fine_grid_ = False`。组件据此开启多区域标志，并按两栋 `BF Room` 坐标派生 `street`、`leeward` 与 `windward` 三块固体域。
+
+空气域采用粗糙壁面的 `KEpsilon`，`nut_max_coeff_` 输入 `1e6`。`air_scheme_` 选 `standard_second_order`，焓的松弛因子取 `0.72`。将 `humidity_reference_` 设为 `auto` 后，求解器以每小时的入口比湿为基准求解比湿差，热湿耦合和写盘使用实际比湿。
 
 右端 `BF Run UMCF` 接收上游 `model`，由 `Write Case` 与 `Run UMCF` 分别控制 `_write` 与 `run_`。`run_` 需配合 `_write = True` 使用并支持三态控制，取 `0` 或 `False` 仅写出算例目录而不执行求解，取 `1` 或 `True` 写盘并启动带实时残差监控窗口的求解进程，取 `2` 则写盘并在静默后台运行（无终端窗口，适合批处理）。求解后 `case_dir` 接入 `BF Check Mesh`，配合 `region_ = air` 与 `Check Mesh` 开关审计正交性与扭曲度。
 
@@ -142,7 +144,9 @@ $$-\lambda(w_s)\frac{\partial T_s}{\partial n}\bigg|_{\text{wall}} = h_c \left(T
 
 在此聚合结果基础上，`viewFactorsGen -region air` 对覆盖全部 `10` 个补丁的 `269` 个长波粗化面元求解长波视角系数矩阵与天空视角系数。`solarRayTracingGen -region air` 仅针对 `ground`、`air_to_street`、`air_to_windward`、`air_to_leeward` 与 `buildings` 五个受照实体补丁自动聚合出的 `200` 个短波粗化面元，沿气象时序表 `constant/sunPosVector` 给出的 `25` 个逐时太阳矢量（对应苏黎世夏季 `24` 小时周期中 `00:00` 至 `24:00` 共 `25` 个整点时段）执行光线追踪，写出 `sunViewCoeff` 与 `skyViewCoeff`。
 
-主求解全流程耗时 `58.97 s`，其中 `bfUrbanHAM` 求解器 CPU 时间 `28.56 s`，墙钟时间 `34 s`。空气域完成 `120` 步稳态 SIMPLE 迭代，各控制方程初始残差列于下表。
+当前画布首小时在第 303 步满足[原热湿耦合街谷的空气域判据](https://github.com/OpenFOAM-BuildingPhysics/urbanMicroclimateFoam-tutorials/blob/1e6d81393103d2cf3d0b5658ca484d986906a591/streetCanyon_CFDHAM/system/air/fvSolution)。修正压力初始残差为 `6.80e-5`，低于 `1e-3`。其余空气方程均低于 `1e-4`，其中湍动能为 `9.81e-5`。比湿在首小时保持均匀，比湿差残差为零。用原始比湿方程核对，所有单元的绝对不平衡量之和与入口水汽流量之比为 `2.48e-14`。将模拟时长延长至 3 小时后，第 2 和第 3 小时分别迭代 196 和 183 次。
+
+下表与切片记录原演示结果。该次主求解全流程耗时 `58.97 s`，其中 `bfUrbanHAM` 求解器 CPU 时间 `28.56 s`，墙钟时间 `34 s`。空气域完成 `120` 步稳态 SIMPLE 迭代，各控制方程初始残差列于下表。
 
 | 空气域变量 | 第 1 步残差 | 第 60 步残差 | 第 120 步残差 |
 | :--- | :---: | :---: | :---: |

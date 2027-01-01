@@ -114,7 +114,9 @@ $$\frac{\ln((10+z_0)/z_0)}{\ln((1.5+z_0)/z_0)}\approx1.48.$$
 
 面板 `Solar [W/m2]` 将短波通量 `_solar_flux_` 设为 `600.0`，对应 `constant/solarLoadProperties` 的 `metadata` 映射模式。两条支路输出经原生 `Merge` 合并后接入 `BF UMCF Properties` 的 `features_` 端口。
 
-在 `BF UMCF Properties` 上，`_model` 接入基础模型。面板 `Init w [kg/kg]` 与 `Ref T [C]` 分别填入 `0.0085` 和 `30.0`，面板 `End Iter` 将稳态最大迭代步数 `_end_time_` 设为 `60`。该步数上限是为缩短教学示例运行时间而设定的默认演示值，实际工程计算应调大迭代步数直至各方程残差收敛至 `1e-4` 量级。
+将基础模型接入 `BF UMCF Properties._model`，初始比湿与参考气温分别设为 `0.0085 kg/kg` 和 `30.0 °C`，`End Iter` 设为 `800`。
+
+将 `BF Turbulence Model` 的 `nut_max_coeff_` 设为 `1e6`，把输出接入 `turbulence_`。这一上限影响湍流黏度和耗散率的约束，可能改变局部速度与热湿输运。计算时仍要求修正压力、各速度分量、焓、比湿和湍流量的初始残差分别低于 `1e-4`。
 
 组件返回独立模型副本，自动配置 `urbanMicroclimate` 单区域求解器、标准 $k\text{-}\varepsilon$ 粗糙壁面湍流模型与 `heRhoThermo` 热物性。稳态欠松弛因子设定为 `p_rgh = 0.3`，`U`、`h`、`w`、`k` 与 `epsilon` 均为 `0.5`。压差场施加更强的欠松弛可有效抑制速度与压力耦合震荡，其余输运量取 `0.5` 则能在强太阳辐射与浮力源项耦合下兼顾迭代稳定性与推进速率。
 
@@ -173,6 +175,8 @@ $$\frac{\ln((10+z_0)/z_0)}{\ln((1.5+z_0)/z_0)}\approx1.48.$$
 > `checkMesh` 检出最大扭曲度 `4.887`，超过默认阈值 `4.0`，共 `50` 个高扭曲度面写入 `skewFaces` 集合。局部放大网格表明，这批高扭曲度面集中于草地垫层底缘与两栋建筑基座之间 `0.5 m` 宽的窄缝内，即 $x \in [10.0, 10.5]\text{ m}$ 与 $x \in [19.5, 20.0]\text{ m}$ 区间，在 `4.0 m` 背景网格与 `_cells_between_ = 2` 条件下形成局部楔形过渡单元。
 
 在 `BF Check Mesh` 中先核对失败项目，再用 `BF Load Mesh` 放大草地边缘。若要保持原几何，可以先在两条窄缝附近加密，重新检查 `skewFaces` 的数量和位置。若改动垫层厚度，还要记录有效草地面积与离地采样高度的变化，避免把几何变化归入网格误差。
+
+当前配置在第 508 步满足全部停机判据。下文保留原配置 60 步的残差、通量和切片，供比较早期迭代的流场。调整湍流黏度上限后，评价行人高度风速和热舒适时需使用重新计算的场。
 
 ### 第 60 步的残差与边界通量
 
@@ -272,7 +276,7 @@ $$\frac{\ln((10+z_0)/z_0)}{\ln((1.5+z_0)/z_0)}\approx1.48.$$
 按 UTCI 热应激十级分类统计，全部 `910` 个有效流体点中有 `32` 点占 `3.5%` 处于 `Moderate Heat Stress`，`860` 点占 `94.5%` 处于 `Strong Heat Stress`，`18` 点占 `2.0%` 处于 `Very Strong Heat Stress`。另有 `520` 个建筑内部占位点标记为 `OutOfDomain`。
 
 > [!NOTE]
-> 本算例的计算参数按教学演示耗时配置，采用 `CellSize = 4.0 m`、`_cells_between_ = 2` 与默认演示步数 `End Iter = 60` 步。第 `60` 步时 $U_z$ 与 $p _ {\text{rgh}}$ 的初始残差仍位于 `1.18e-02` 至 `2.96e-02` 量级，工程应用应将迭代上限调大至各场残差降至 `1e-4` 量级。物理模型对三块表面施加均匀 `600.0 W/m²` 短波辐射热源，后处理阶段采用人为设定的空间均匀背景值 `MRT = 45.0 °C`，未计入建筑相互遮挡带来的阴影反差以及土壤内部蓄热吸湿响应。相关拓展物理建模可分别参阅 [街谷树冠阻力与蒸散](Case-UMCF-02-StreetCanyon-Vegetation.md)、[室外 UMCF 与 Honeybee Radiance 耦合](Case-Workflow-03-Outdoor-UMCF-HB-Radiance.md) 以及 [街谷土壤 HAM 与草地](Case-UMCF-Tutorial-03-StreetCanyon-CFDHAM-Grass.md)。
+> 本算例的计算参数按教学演示耗时配置，采用 `CellSize = 4.0 m`、`_cells_between_ = 2` 与原演示配置 `End Iter = 60` 步。第 `60` 步时 $U_z$ 与 $p _ {\text{rgh}}$ 的初始残差仍位于 `1.18e-02` 至 `2.96e-02` 量级，工程应用应将迭代上限调大至各场残差降至 `1e-4` 量级。物理模型对三块表面施加均匀 `600.0 W/m²` 短波辐射热源，后处理阶段采用人为设定的空间均匀背景值 `MRT = 45.0 °C`，未计入建筑相互遮挡带来的阴影反差以及土壤内部蓄热吸湿响应。相关拓展物理建模可分别参阅 [街谷树冠阻力与蒸散](Case-UMCF-02-StreetCanyon-Vegetation.md)、[室外 UMCF 与 Honeybee Radiance 耦合](Case-Workflow-03-Outdoor-UMCF-HB-Radiance.md) 以及 [街谷土壤 HAM 与草地](Case-UMCF-Tutorial-03-StreetCanyon-CFDHAM-Grass.md)。
 
 ## 参考文献
 

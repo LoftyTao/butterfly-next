@@ -119,7 +119,9 @@ $$S_{h,\text{tree}} = (1 - m_a)\thinspace f_{\text{abs}}\thinspace I_{\text{sola
 
 四条支路输出的 `feature` 对象经 `Merge` 连入 `BF UMCF Properties` 的 `features_` 端口。
 
-组件同时接收 `Base Model` 与三项参数面板，即 `_init_humidity_ = 0.0085`、`_ref_temp_c_ = 30.0` 和 `_end_time_ = 60`。此处 `60` 步是为缩短教学示例运行时间而设定的默认演示迭代上限，工程应用建议增大步数至残差收敛到 `1e-4` 量级。输出模型绑定单区域 `urbanMicroclimate` 稳态求解器、`kEpsilon` 粗糙壁面湍流模型与可压缩浮力物性，稳态欠松弛因子采用 `p_rgh = 0.3`、其余变量 `0.5`，以在四类蓝绿热湿源项并行激活时稳定压速耦合迭代。
+将 `Base Model` 接入 `BF UMCF Properties`，设置 `_init_humidity_ = 0.0085`、`_ref_temp_c_ = 30.0` 和 `_end_time_ = 600`。单区域稳态求解采用 `kEpsilon` 与大气粗糙壁面，修正压力松弛因子为 `0.3`，其余输运方程为 `0.5`。
+
+将 `BF Turbulence Model` 的 `nut_max_coeff_` 设为 `2e6`，把输出接入 `turbulence_`。这一上限影响湍流黏度和耗散率的约束，可能改变局部速度与热湿输运。计算时仍要求修正压力、各速度分量、焓、比湿和湍流量的初始残差分别低于 `1e-4`。
 
 ## 4. 模型检核、网格质量与求解诊断
 
@@ -176,6 +178,8 @@ $$S_{h,\text{tree}} = (1 - m_a)\thinspace f_{\text{abs}}\thinspace I_{\text{sola
 | `courtyard_tree` | `wall` | `116` |
 
 ### 子模型激活与残差收敛
+
+当前配置在第 335 步满足全部停机判据。下文保留原配置 60 步的残差、通量和切片，供比较早期迭代的流场。调整湍流黏度上限后，评价行人高度风速和热舒适时需使用重新计算的场。
 
 在 `EndTime = 60` 步设定下，全流程建网与求解耗时约 `57.7 s`，核心 `urbanMicroclimate` CPU 时间 `17.20 s`。日志确认四类子模型均已生效。
 

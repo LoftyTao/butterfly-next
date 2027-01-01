@@ -2,7 +2,7 @@
 
 封闭方腔没有进出口。左壁加热、右壁冷却，上下壁面绝热，空气靠温差产生的浮力沿热壁上升、沿冷壁下降。达到稳态时，从热壁进入的热量应与冷壁带走的热量相等。这给出了第一个检查条件。第二个问题是，网格能否分辨决定传热量的近壁温度梯度。
 
-Grasshopper 案例 [`04_heated_cavity.gh`](../examples/grasshopper/classics/04_heated_cavity.gh) 保留层流起始配置。第 4 节比较它与 `KOmegaSST` 配置的迭代记录，后续图表采用后者。将封闭空间改为有开口的流动时，可参阅[天窗中庭](Case-Classic-06-Roof-Lantern.md)与[双分区窗](Case-Carbonfly-03b-Nat-Vent-Human-Steady.md)。
+Grasshopper 案例 [`04_heated_cavity.gh`](../examples/grasshopper/classics/04_heated_cavity.gh) 采用二维近壁加密网格与 `KOmegaSST`。第 3、4 节分别说明当前画布和原贴体网格的对照结果。第 5 节的切片取自原网格，保留用于讨论近壁分辨率。将封闭空间改为有开口的流动时，可参阅[天窗中庭](Case-Classic-06-Roof-Lantern.md)与[双分区窗](Case-Carbonfly-03b-Nat-Vent-Human-Steady.md)。
 
 ## 1. 物理问题与控制方程
 
@@ -12,7 +12,7 @@ Grasshopper 案例 [`04_heated_cavity.gh`](../examples/grasshopper/classics/04_h
 
 左侧竖直热壁位于 $x = 0$，外法向 $-X$，施加恒定壁温 $T_h = 30.0\ ^\circ\text{C} = 303.15\text{ K}$。右侧竖直冷壁位于 $x = 1.0\text{ m}$，外法向 $+X$，施加恒定壁温 $T_c = 20.0\ ^\circ\text{C} = 293.15\text{ K}$。左右壁面温差 $\Delta T = 10.0\text{ K}$，腔体算术平均温度 $T_m = 25.0\ ^\circ\text{C} = 298.15\text{ K}$。
 
-顶面 $z = 1.0\text{ m}$ 与底面 $z = 0$ 保持绝热无滑移壁面条件，即 $\mathbf{u} = \mathbf{0}$ 且 $\partial T / \partial n = 0$。前后侧面 $y = 0$ 与 $y = 0.1\text{ m}$ 赋予对称边界条件，使展向速度分量与各标量法向梯度归零，以在三维有限体积网格上表征准二维自然对流。
+顶面 $z = 1.0\text{ m}$ 与底面 $z = 0$ 保持绝热无滑移。当前网格沿 $Y$ 方向仅划分一层单元，前后两面分别位于 $y = 0$ 与 $y = 0.1\text{ m}$。两面使用 `empty` 边界，速度与热量输运按二维问题求解。
 
 ### 变密度浮力控制方程
 
@@ -61,37 +61,47 @@ $$Ra = \frac{g \beta \Delta T H^3}{\nu \alpha} = \frac{9.81 \times 3.354 \times 
 
 闭合盒体连入 `BF Room` 的 `_geo` 端口，面板 `heated_cavity` 接入 `_name_` 端口。`BF Room` 校验体量水密性并按法向识别墙面、底面与顶面。
 
-`faces` 端口输出 `heated_cavity_floor_0`、`heated_cavity_wall_1` 至 `heated_cavity_wall_4` 与 `heated_cavity_roof_5` 六个默认绝热无滑移对象。`room` 端口供下游网格组件引用。调整 `Cavity Height (m)` 滑块会同步改变 $H / L$ 与瑞利数 $Ra \propto H^3$。
+`faces` 端口输出四个侧壁、顶面和底面。`room` 接入 `BF Model.rooms_`，下游按法向分配的六个边界面接入 `faces_`，按标识符替换房间的默认边界。调整 `Cavity Height (m)` 会同步改变 $H / L$ 与瑞利数 $Ra \propto H^3$。
 
 下方 Ladybug Tools `XZ` 平面拓扑图标明六个边界面的几何方位、外法向箭头以及内部流体定位点坐标。
 
 ![封闭方腔 XZ 平面边界条件与法向筛选拓扑示意图](assets/classic-04-heated-cavity/geom_cavity_xz.svg)
 
-### 按法向级联筛选壁面并赋予热边界与对称边界
+### 按法向选择冷热壁与二维边界
 
 ![按面法向级联筛选与边界条件赋值 Grasshopper 局部画布](assets/classic-04-heated-cavity/gh_snippet_02_filter_and_bcs.png)
 
+图中原贴体网格使用前后对称面。当前画布用相同的法向筛选支路选择前后面，把边界类型改为 `EmptyBC`。不同版本的房间面编号可能有差别，核对时以法向和温度为准。
+
 画布采用四级串联的 `BF Filter Faces` 按外法向依次剥离目标壁面，避免按列表索引手动拆取。
 
-第一条支路 `Hot Wall (-X)` 将 `Room Faces` 接入 `_bf_objs` 端口，面板 `-X` 接入 `normal_dir_` 端口，在默认 `30°` 容差角内筛出左侧热壁 `heated_cavity_wall_4`。
+第一条支路 `Hot Wall (-X)` 将 `Room Faces` 接入 `_bf_objs` 端口，面板 `-X` 接入 `normal_dir_` 端口，在默认 `30°` 容差角内筛出左侧热壁 `heated_cavity_wall_3`。
 
 `matched` 端口连入 `BF Set Boundary Condition` 组件 `Set Hot` 的 `_bf_objs` 端口。滑块 `Hot Wall (C)` 当前值 `30.0`、范围 `22.0` 至 `50.0`，接入 `BF Wall` 组件 `Hot 30C` 的 `temperature_c_` 端口，赋予 `303.15 K` 恒温壁面条件。
 
-第二条支路 `Cold Wall (+X)` 接收上一级 `unmatched` 端口输出的剩余五个面，按 `+X` 筛出右侧冷壁 `heated_cavity_wall_2`。滑块 `Cold Wall (C)` 当前值 `20.0` 经 `BF Wall` 组件 `Cold 20C` 与 `Set Cold` 赋予 `293.15 K` 恒温壁面条件。
+第二条支路 `Cold Wall (+X)` 接收上一级 `unmatched` 端口输出的剩余五个面，按 `+X` 筛出右侧冷壁 `heated_cavity_wall_1`。滑块 `Cold Wall (C)` 当前值 `20.0` 经 `BF Wall` 组件 `Cold 20C` 与 `Set Cold` 赋予 `293.15 K` 恒温壁面条件。
 
-第三条与第四条支路 `Front (-Y)` 与 `Back (+Y)` 沿 `unmatched` 链条按 `-Y` 和 `+Y` 筛出前后侧面 `heated_cavity_wall_3` 与 `heated_cavity_wall_1`。两者共享 `BF Boundary Condition` 组件 `Symmetry BC`，`_bc_type_` 接入面板 `SymmetryBC`。
+`Front (-Y)` 与 `Back (+Y)` 从其余面中筛出前后两面 `heated_cavity_wall_0` 和 `heated_cavity_wall_2`。它们共享 `BF Boundary Condition`，在 `_bc_type_` 上输入 `EmptyBC`。
 
-经 `Set Front Sym` 与 `Set Back Sym` 赋予对称边界后，第四级 `unmatched` 端口保留顶面 `heated_cavity_roof_5` 与底面 `heated_cavity_floor_0`，维持默认绝热无滑移条件。五组面对象汇入最右侧 `Merge` 组件 `All Faces`。
+`Set Front Empty` 和 `Set Back Empty` 赋予二维边界后，`unmatched` 端口仅保留绝热顶面与底面。五组对象送入 `Merge` 组件 `All Faces`。
 
 ### 三维轴测边界条件核查
 
-模型接入 `BF Visualize by BC` 可按边界类型核查闭合性与归属。下图为 Ladybug Tools 无头管线导出的三维轴测图，隐藏前侧 `-Y` 对称面实体着色并保留十二条盒体线框。左侧红色内壁为 `30 °C` 热壁，右侧蓝色壁面为 `20 °C` 冷壁，上下浅灰条带为绝热顶底壁面，后侧浅紫平面为 `+Y` 对称面。
+模型接入 `BF Visualize by BC` 可按边界类型核查闭合性与归属。下图展示原对称边界方案，隐藏前侧 `-Y` 对称面实体着色并保留十二条盒体线框。左侧红色内壁为 `30 °C` 热壁，右侧蓝色壁面为 `20 °C` 冷壁，上下浅灰条带为绝热顶底壁面，后侧浅紫平面为 `+Y` 对称面。
 
 ![封闭方腔三维轴测边界条件 Ladybug Tools 可视化图](assets/classic-04-heated-cavity/geom_bc_iso.svg)
 
-## 3. 自动贴体网格与模型组装
+## 3. 近壁加密与网格对照
 
-### 自动网格参数与模型装配
+### 当前画布的单层结构化网格
+
+`Box Corners` 从建模所用的 `Domain Box` 提取相对角点 `A` 与 `G`，分别接入 `BF BlockMesh Settings` 的 `_min_pt` 和 `_max_pt`。`block_mesh` 输出接入 `BF Mesh Grading`，将 `n_cells_` 设为 `56`、`1`、`56`。`x_` 和 `z_` 共用两行分级数据。每段占该轴长度与网格数的一半，前半段末首单元宽度比为 `22`，后半段为其倒数。因此两端网格同时加密，第一层宽度约 `2.56 mm`。
+
+将分级后的 `block_mesh` 接入 `BF Model.mesh_settings_`。默认几何生成 3136 个六面体单元，体积合计 `0.1 m³`，最大非正交角为零，`checkMesh` 通过。仅在展向保持一层且前后面都使用 `EmptyBC` 时，才可按这一二维设置求解。
+
+### 原贴体网格的对照设置
+
+下面的网格图与质量统计记录了早期的 `BF Auto Mesh` 方案。它用前后逐面对称边界来近似二维流动，保留了展向单元。
 
 ![BF Auto Mesh 与 BF Model 组装 Grasshopper 局部画布](assets/classic-04-heated-cavity/gh_snippet_03_mesh_and_model.png)
 
@@ -102,7 +112,7 @@ $$Ra = \frac{g \beta \Delta T H^3}{\nu \alpha} = \frac{9.81 \times 3.354 \times 
 > [!NOTE]
 > 在贴体吸附前的台阶化削切阶段，前后对称面上的初始面元尚未完全共面。若在 `snappyHexMeshDict` 中将对称补丁声明为严格要求共面的 `symmetryPlane`，OpenFOAM v13 会触发非平面错误。本流程将前后对称面映射为宽容型 `symmetry` 补丁，其在平面上与 `symmetryPlane` 的物理边界条件等价。
 
-### 计算网格形态与质量核对
+### 原贴体网格的形态与质量核对
 
 经 ParaView 无头渲染沿展向中面 $y = 0.05\text{ m}$ 切取 `XZ` 平面并开启平行投影 `Surface With Edges`。特征边 1 级加密沿四条外围壁面形成宽约 `0.095 m`、单元尺度约 `0.024 m` 的四层细化带。近壁分辨率为核心区约 `0.048 m` 尺度的两倍，过渡多面体衔接至内部正交六面体核心。
 
@@ -137,7 +147,15 @@ $$Ra = \frac{g \beta \Delta T H^3}{\nu \alpha} = \frac{9.81 \times 3.354 \times 
 
 ## 4. 浮力求解配置、流态诊断与定量核验
 
-### 求解配方与层流及湍流对照
+### 当前画布的稳态计算
+
+本例在建筑尺度下取 `KOmegaSST`。模型选择与 [OpenFOAM 13 浮力方腔](https://github.com/OpenFOAM/OpenFOAM-13/blob/master/tutorials/fluid/buoyantCavity/constant/momentumTransport)一致，两者几何和温差不同。经典低瑞利数层流解不能直接作为此工况的定量目标。`BF Indoor Airflow Recipe` 的 `_ref_temp_c_` 设为冷热壁中值 `25`，`_non_ortho_` 为 `0`，`Iterations` 上限为 `6000`。
+
+`robust_buoyancy_` 打开后采用有界迎风格式，速度和焓松弛因子分别为 `0.15` 和 `0.16`，线性方程绝对容差为 `1e-9`。[参考算例](https://github.com/OpenFOAM/OpenFOAM-13/blob/master/tutorials/fluid/buoyantCavity/system/fvSolution)的修正压力与焓判据为 `1e-4`，湍流量为 `1e-3`。本例保留全部参与判定的方程均低于 `1e-4` 的条件。关闭动量预测器后，速度随压力校正更新，日志不单列速度残差。
+
+第 3802 步触发停止。修正压力、焓、湍动能和比耗散率初始残差分别为 `9.05e-5`、`4.86e-5`、`9.99e-5` 和 `3.95e-7`。热壁输入 `1.38414 W`，冷壁导出 `1.38662 W`，两者绝对差占热壁输入的 `0.18%`。中面 1600 个采样点的平均温度为 `298.14 K`，热壁附近空气上升，冷壁附近空气下降。该结果对应当前网格与稳态湍流闭合方式。近壁加密、初温与离散格式均会影响预测热流。
+
+### 原贴体网格的层流与湍流对照
 
 ![湍流模型与室内浮力求解配方 Grasshopper 局部画布](assets/classic-04-heated-cavity/gh_snippet_04_buoyant_solve.png)
 
@@ -145,14 +163,14 @@ $$Ra = \frac{g \beta \Delta T H^3}{\nu \alpha} = \frac{9.81 \times 3.354 \times 
 
 `Iterations` 滑块控制稳态最大迭代步数，`model_` 接入上游 `BF Model`，`Write Only` 与 `Run CFD` 分别控制 `_write_` 与 `run_` 端口。
 
-打开画布时，`BF Turbulence Model` 预置为 `Laminar`，`Iterations` 为 `800`。`_ref_temp_c_` 留空，按默认 `20.0 °C` 初始化。本例 $Ra=1.011\times10^9$。层流稳态计算到第 `800` 步时仍未收敛，$p_{\mathrm{rgh}}$ 与 $h$ 的残差分别为 `2.40e-02` 和 `5.26e-03`，最高风速为 `1.74 m/s`，腔内平均温度为 `20.35 °C`。这些数值记录了该次计算的停止状态。
+原贴体网格的第一次试算中，`BF Turbulence Model` 预置为 `Laminar`，`Iterations` 为 `800`。`_ref_temp_c_` 留空，按默认 `20.0 °C` 初始化。本例 $Ra=1.011\times10^9$。层流稳态计算到第 `800` 步时仍未收敛，$p_{\mathrm{rgh}}$ 与 $h$ 的残差分别为 `2.40e-02` 和 `5.26e-03`，最高风速为 `1.74 m/s`，腔内平均温度为 `20.35 °C`。这些数值记录了该次计算的停止状态。
 
-复现下文切片时，将 `BF Turbulence Model` 的 `_model_` 设为 `KOmegaSST`，将 `BF Indoor Airflow Recipe` 的 `_ref_temp_c_` 设为冷热壁中值 `25.0`，`Iterations` 调至 `2000`。两次计算同时改变了模型、参考温度和迭代上限。若要单独考察湍流闭合的影响，应先统一后两项。
+下文的对照切片使用同一贴体网格，关闭 `robust_buoyancy_`，将 `BF Turbulence Model` 的 `_model_` 设为 `KOmegaSST`，将 `BF Indoor Airflow Recipe` 的 `_ref_temp_c_` 设为冷热壁中值 `25.0`，`Iterations` 调至 `2000`。两次计算同时改变了模型、参考温度和迭代上限。若要单独考察湍流闭合的影响，应先统一后两项。
 
 > [!NOTE]
 > 修正压力 $p _ {\text{rgh}}$ 在 `101325 Pa` 基准大气压附近的浮力扰动量级约为 `0.16 Pa`。输出精度设为 `writePrecision 10` 可避免 6 位有效数字舍入抹平压力梯度。
 
-### 收敛结果与全局平衡检验
+### 原贴体网格达到迭代上限时的热量平衡
 
 采用 `KOmegaSST` 后，显焓、湍动能与比耗散率的初始残差从第 `1` 步的 `1.00`、`1.00`、`6.59e-02` 降至第 `2000` 步的 `1.11e-03`、`6.66e-03` 和 `7.61e-04`。三项仍高于 `BF Indoor Airflow Recipe` 预设的 `1e-4` 阈值。本次计算到达迭代上限后停止。
 
@@ -204,7 +222,7 @@ $$Ra = \frac{g \beta \Delta T H^3}{\nu \alpha} = \frac{9.81 \times 3.354 \times 
 
 ## 6. 近壁环流与核心区温度分层
 
-以下三张流场切片图采用与 Grasshopper 画布一致的 `LB Color Range` 索引 `0`、默认连续图例与 `color_mode_ = 1` 连续着色设置，经 Ladybug Tools 无头导出。左侧红线标示 `30 °C` 热壁，右侧蓝线标示 `20 °C` 冷壁，上下黑线标示绝热壁面。
+以下三张原贴体网格第 2000 步的流场切片图采用与 Grasshopper 画布一致的 `LB Color Range` 索引 `0`、默认连续图例与 `color_mode_ = 1` 连续着色设置，经 Ladybug Tools 无头导出。左侧红线标示 `30 °C` 热壁，右侧蓝线标示 `20 °C` 冷壁，上下黑线标示绝热壁面。
 
 ![温度场 T 切片 Ladybug Tools 可视化图](assets/classic-04-heated-cavity/field_T.svg)
 
@@ -225,7 +243,7 @@ $$Ra = \frac{g \beta \Delta T H^3}{\nu \alpha} = \frac{9.81 \times 3.354 \times 
 修正压力 $p _ {\text{rgh}}$ 切片中，静水参考压头已被分离。图中 `101324.88 Pa` 至 `101325.04 Pa` 总跨度 `0.1609 Pa` 的空间变化反映了热分层诱发的残余浮力压差。上部热空气较轻、下部冷空气较重，修正压力沿高度自底向顶递减。该量级与核心 `4.2 K` 垂向温差估算的浮力压差 $\Delta\rho _ {\text{core}} g H \approx 0.164\text{ Pa}$ 相近。左上热壁顶角形成局部低压区，右侧冷壁附近形成相对高压区。
 
 > [!NOTE]
-> 本算例的计算假设与局限包含两项。第一，默认网格尺寸 `0.05 m` 共 `3,590` 单元，近壁第一层尺度约 `0.024 m`。在 $Ra = 1.011 \times 10^9$ 下真实热边界层为毫米量级，较粗网格低估壁面温度梯度，测得平均努塞尔数 $\overline{Nu} = 42.67$ 低于边界层细网格文献值 `51` 至 `55`。第二，求解仅包含空气对流与导热，未启用表面间长波辐射交换。
+> 本算例的计算假设与局限包含两项。第一，对照组网格尺寸 `0.05 m` 共 `3,590` 单元，近壁第一层尺度约 `0.024 m`。在 $Ra = 1.011 \times 10^9$ 下真实热边界层为毫米量级，较粗网格低估壁面温度梯度，测得平均努塞尔数 $\overline{Nu} = 42.67$ 低于边界层细网格文献值 `51` 至 `55`。第二，求解仅包含空气对流与导热，未启用表面间长波辐射交换。
 
 ## 参考文献
 

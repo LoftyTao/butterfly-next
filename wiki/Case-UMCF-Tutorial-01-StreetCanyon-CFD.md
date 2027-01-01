@@ -97,7 +97,9 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 右侧 `BF UMCF Properties` 汇总上游 `BF Model` 与 `BF UMCF Weather` 输出的 `weather` 对象。五项核心控件配置 `bfUrbanHAM` 的离散与推进参数，包括每小时内部稳态迭代上限 `Air Iterations`、求解后端 `_solver_`、总推进小时数 `Hours (1-24)`、最大固体时间步 `Solid Step (s)` 与网格档位开关 `Fine Grid`。
 
-在 `BF UMCF Properties` 上选择 `_solver_ = bfUrbanHAM`。`_hours_ = 1` 让计算从午夜推进到第一个整点，保存时刻为 `3600 s`。`_end_time_ = 120` 对应 `Air Iterations`，滑块范围为 `10` 至 `1000`，控制这一小时内空气方程的迭代次数。若要看日出后的街谷，需增加 `Hours`。若要改善同一小时的空气场收敛，则调节 `Air Iterations`。
+在 `BF UMCF Properties` 上选择 `_solver_ = bfUrbanHAM`。`_hours_ = 1` 让计算从午夜推进到第一个整点，保存时刻为 `3600 s`。`_end_time_ = 1000` 对应 `Air Iterations`，滑块范围为 `10` 至 `1000`，控制这一小时内空气方程的迭代次数。若要看日出后的街谷，需增加 `Hours`。同一小时内，一旦各空气方程满足残差判据，迭代可提前结束。
+
+`BF Turbulence Model` 选择 `KEpsilon` 和粗糙壁面，`nut_max_coeff_` 取 `1e6`。`air_scheme_` 选 `standard_second_order`，速度和焓的松弛因子分别为 `0.7` 和 `0.72`。本例保留原比湿方程，`humidity_reference_` 留空。
 
 画布保留了 `Solid Step (s) = 30` 到 `_max_step_` 的连线。当前模型只有空气域，下一篇加入墙体和路面后，这个参数才用来限制固体热湿方程的步长。
 
@@ -162,7 +164,9 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 ### 4.2 迭代残差与质量守恒
 
-在默认 `Hours = 1`、`Air Iterations = 120` 设置下，全流程耗时 `46.05 s`，其中求解器核心 CPU 时间 `21.41 s`，墙钟时间 `26 s`。算例正常写出第 `1` 小时末 `3600` 时间目录的完整三维场数据。主要控制方程在第 `1`、`30`、`60` 与 `120` 次内部迭代的初始残差列于下表。
+当前画布在首小时第 303 步满足[街谷空气域参考判据](https://github.com/OpenFOAM-BuildingPhysics/urbanMicroclimateFoam-tutorials/blob/1e6d81393103d2cf3d0b5658ca484d986906a591/streetCanyon_CFD/system/air/fvSolution)。修正压力初始残差为 `6.80e-5`，低于 `1e-3`。速度、焓、比湿和湍流量均低于 `1e-4`，其中垂直速度为 `5.28e-5`，湍动能为 `9.81e-5`。下表与后文的切片保留了原演示的结果。
+
+在原演示的 `Hours = 1`、`Air Iterations = 120` 设置下，全流程耗时 `46.05 s`，其中求解器核心 CPU 时间 `21.41 s`，墙钟时间 `26 s`。算例正常写出第 `1` 小时末 `3600` 时间目录的完整三维场数据。主要控制方程在第 `1`、`30`、`60` 与 `120` 次内部迭代的初始残差列于下表。
 
 | 求解变量 | 第 1 步残差 | 第 30 步残差 | 第 60 步残差 | 第 120 步残差 |
 | :--- | :---: | :---: | :---: | :---: |
@@ -179,7 +183,7 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 全计算域进出口质量通量 `phi` 积分校核显示，入口 `inlet` 净流入为 `-103,720.68 kg/s`，出口 `outlet` 净流出为 `+103,720.74 kg/s`。其余 `8` 个滑移面与无滑移壁面通量总和为 `10⁻¹⁵ kg/s` 机器零量级。进出口净质量守恒相对偏差仅 `5.21e-07`，即 `0.000052%`，瞬时全局连续性误差收敛至 `1.58e-08`。
 
-进出口收支核对的是整个风洞。这里更关心谷内的上升气流，而 `U_z` 正是第 `120` 步残差较大的分量。复算时可先保持 `Hours = 1`，提高 `Air Iterations`，再比较同一剖面东侧近墙区域的平均垂直速度。若平均值仍明显变化，先保留流向判断，暂缓比较峰值大小。
+进出口收支核对的是整个风洞。这里更关心谷内的上升气流，而 `U_z` 正是第 `120` 步残差较大的分量。复算时可先保持 `Hours = 1`，采用当前画布的求解设置，再比较同一剖面东侧近墙区域的平均垂直速度。若平均值仍明显变化，先保留流向判断，暂缓比较峰值大小。
 
 ## 5. 沿街谷中轴布置纵剖面
 

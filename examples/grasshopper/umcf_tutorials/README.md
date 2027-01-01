@@ -24,4 +24,10 @@
 5. `BF UMCF Surface Props` 与 `BF UMCF Vegetation` 配置草地蒸散、水体、太阳辐射与树冠参数。
 6. `BF UMCF Properties` → `BF Run UMCF` 自动路由至 `bfUrbanHAM` 或 `foamRun -solver urbanMicroclimate`。
 
-求解器构建与 CLI 运行见 [examples/openfoam/umcf/README.md](../../openfoam/umcf/README.md)。返回 [Grasshopper 案例索引](../README.md)。
+## 每个气象小时的收敛检查
+
+`BF UMCF Properties` 的 `_end_time_` 控制每小时的空气迭代上限，`_hours_` 控制模拟时长。街谷和建筑群分别预留 1000 和 2000 次迭代。先检查空气域 `p_rgh` 的初始残差是否低于 `1e-3`，再检查速度、焓、比湿、湍动能和耗散率是否分别低于 `1e-4`。达到迭代上限后仍可能写出结果并继续固体子步。
+
+案例 02 至 06 在 `humidity_reference_` 接入 `auto`。程序以当前迎风侧入口为基准求解比湿差，写出的 `w` 仍为实际比湿。案例 05 和 06 同时启用 `pressure_outlets_`，侧面温湿度和顶面温度逐时更新。更换风向、地表构造或天气后，应重新检查每个小时的残差记录。
+
+求解器构建、判据来源与 CLI 运行见 [UMCF 热湿耦合](../../openfoam/umcf/README.md)。返回 [Grasshopper 案例索引](../README.md)。

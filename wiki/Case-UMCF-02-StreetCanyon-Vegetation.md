@@ -113,7 +113,9 @@ $$e = \frac{p\thinspace w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}
 
 左下方 `BF UMCF Surface Props` 将 `bldg_upwind` 与 `bldg_downwind` 接入 `_patches`，`_land_cover_` 设为 `solar_load`，`_solar_flux_` 设为 `500.0 W/m²`。该设置表征建筑外墙吸收短波辐射后向近壁空气释放的热负荷。
 
-两条支路输出的特征对象经 `Merge` 合并后接入 `BF UMCF Properties` 的 `features_` 端口。组件同时接收基础模型、初始比湿 `0.0085 kg/kg`、参考气温 `30.0 °C` 以及稳态迭代上限 `_end_time_ = 60`。此处 `60` 步是为缩短教学示例运行时间而设定的默认演示步数，实际工程评估应调大步数直至各方程残差降至 `1e-4` 量级。
+两条支路经 `Merge` 合并后接入 `BF UMCF Properties.features_`。组件同时接收基础模型、初始比湿 `0.0085 kg/kg` 和参考气温 `30.0 °C`，`_end_time_` 的当前上限为 `600`。
+
+将 `BF Turbulence Model` 的 `nut_max_coeff_` 设为 `1e6`，把输出接入 `turbulence_`。这一上限影响湍流黏度和耗散率的约束，可能改变局部速度与热湿输运。计算时仍要求修正压力、各速度分量、焓、比湿和湍流量的初始残差分别低于 `1e-4`。
 
 输出模型配置为 `urbanMicroclimate` 单区域稳态求解器与粗糙壁面 $k\text{-}\varepsilon$ 湍流模型，欠松弛因子取 `p_rgh = 0.3`，`U`、`h`、`w`、`k` 与 `epsilon` 均取 `0.5`，以在冠层动量阻力、短波热源与浮力耦合迭代中抑制震荡并保证数值稳定。
 
@@ -166,6 +168,8 @@ $$e = \frac{p\thinspace w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}
 | `bldg_upwind` | `wall` | `1,058` |
 | `bldg_downwind` | `wall` | `1,022` |
 | `tree_canopy` | `wall` | `350` |
+
+当前配置在第 275 步满足全部停机判据。下文保留原配置 60 步的残差、通量和切片，供比较早期迭代的流场。调整湍流黏度上限后，评价行人高度风速和热舒适时需使用重新计算的场。
 
 ### 物理子模型与收敛特征
 
@@ -275,7 +279,7 @@ $$e = \frac{p\thinspace w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}
 全部 `910` 个有效行人点中，有 `128` 点处于 `26 °C` 至 `32 °C` 的 `Moderate Heat Stress` 区间，`782` 点处于 `32 °C` 至 `38 °C` 的 `Strong Heat Stress` 区间，无点位超过 `38 °C`。
 
 > [!NOTE]
-> 本算例稳态迭代上限为教学默认演示步数 `60` 步。第 `60` 步时 $U_z$ 与 $p _ {\text{rgh}}$ 的初始残差仍位于 `1.22e-02` 至 `2.92e-02` 量级，实际工程分析应调大步数至残差收敛至 `1e-4` 量级。模型使用悬空实体包络补丁结合滑移壁面与 `simplifiedVegetation` 近似表征树冠阻力与蒸散效应，未解析穿透多孔冠层的内部流场、逐面太阳阴影遮挡以及建筑材料昼夜蓄放热。与水体草坪协同的蓝绿组合见 [蓝绿庭院空间 UTCI](Case-UMCF-03-UrbanCourtyard-BlueGreen-UTCI.md)，多区域热湿耦合算例见 [街谷 Room 级 HAM 与树冠](Case-UMCF-Tutorial-04-StreetCanyon-CFDHAM-Veg.md)。
+> 对照组的稳态迭代上限为 `60` 步。第 `60` 步时 $U_z$ 与 $p _ {\text{rgh}}$ 的初始残差仍位于 `1.22e-02` 至 `2.92e-02` 量级，实际工程分析应调大步数至残差收敛至 `1e-4` 量级。模型使用悬空实体包络补丁结合滑移壁面与 `simplifiedVegetation` 近似表征树冠阻力与蒸散效应，未解析穿透多孔冠层的内部流场、逐面太阳阴影遮挡以及建筑材料昼夜蓄放热。与水体草坪协同的蓝绿组合见 [蓝绿庭院空间 UTCI](Case-UMCF-03-UrbanCourtyard-BlueGreen-UTCI.md)，多区域热湿耦合算例见 [街谷 Room 级 HAM 与树冠](Case-UMCF-Tutorial-04-StreetCanyon-CFDHAM-Veg.md)。
 
 ## 参考文献
 
