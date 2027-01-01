@@ -7,6 +7,7 @@
 \*---------------------------------------------------------------------------*/
 
 #include "urbanMicroclimate.H"
+#include "../../common/humidityDatum.H"
 #include "fvmDdt.H"
 #include "fvmDiv.H"
 #include "fvmLaplacian.H"
@@ -23,24 +24,31 @@ void Foam::solvers::urbanMicroclimate::moisturePredictor()
     );
     const scalar Sct = 0.7;
 
-    fvScalarMatrix wEqn
-    (
-        fvm::ddt(rho, w_)
-      + fvm::div(phi, w_)
-      - fvm::laplacian(rho*Dm + rho*momentumTransport->nut()/Sct, w_)
-     ==
-        fvModels().source(rho, w_)
-    );
+    humidityDatum datum(w_);
+    auto transport = [&](volScalarField& x)
+    {
+        tmp<fvScalarMatrix> eqn
+        (
+            fvm::ddt(rho, x)
+          + fvm::div(phi, x)
+          - fvm::laplacian(rho*Dm + rho*momentumTransport->nut()/Sct, x)
+         ==
+            fvModels().source(rho, x)
+        );
+        grassCover_.addMoistureSup(eqn.ref());
+        vegetation_.addMoistureSup(eqn.ref());
+        return eqn;
+    };
 
-    grassCover_.addMoistureSup(wEqn);
-    vegetation_.addMoistureSup(wEqn);
-
+    if (datum.active()) datum.balance(transport(w_)(), phi);
+    fvScalarMatrix wEqn(transport(datum.field()));
     wEqn.relax();
 
     fvConstraints().constrain(wEqn);
 
     wEqn.solve();
 
+    datum.restore();
     fvConstraints().constrain(w_);
 
     waterSurface_.correctMoisture(w_);

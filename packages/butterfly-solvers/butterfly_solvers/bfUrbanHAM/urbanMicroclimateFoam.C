@@ -42,6 +42,7 @@ Description
 #include "argList.H"
 #include "Time.H"
 #include "fvMesh.H"
+#include "../common/humidityDatum.H"
 #include "fvc.H"
 #include "fvMatrices.H"
 #include "fvm.H"

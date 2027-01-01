@@ -46,9 +46,10 @@ def build(prefix, jobs):
     # Keep the source checkout clean and build on Linux even for a checkout on NTFS.
     with tempfile.TemporaryDirectory(dir=prefix.parent, prefix=".build-") as tmp:
         stage = Path(tmp)
-        module = stage / "urbanMicroclimate"
+        module = stage / "modules/urbanMicroclimate"
         ham = stage / "bfUrbanHAM"
         ignore = shutil.ignore_patterns("lnInclude", "linux*Opt", "linux*Debug")
+        shutil.copytree(SOURCE / "common", stage / "common", ignore=ignore)
         shutil.copytree(SOURCE / "modules/urbanMicroclimate", module, ignore=ignore)
         shutil.copytree(SOURCE / "bfUrbanHAM", ham, ignore=ignore)
         install = stage / "install"
