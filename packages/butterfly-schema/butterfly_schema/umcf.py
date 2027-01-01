@@ -491,6 +491,10 @@ class HAMCouplingSettings(NoExtraBaseModel):
         default='auto',
         description='Air-domain meshing strategy for bfUrbanHAM (auto, block_mesh, snappy_hex_mesh).'
     )
+    pressure_outlets: bool = Field(
+        default=False, strict=True,
+        description='Use pressure outlets, hourly lateral T and w, and hourly top T in districts.'
+    )
     fine_grid: bool = Field(
         default=False,
         description='Use fine reference tutorial grid density when True.'
@@ -564,6 +568,10 @@ class UMCFModelProperties(NoExtraBaseModel):
         description='Optional model-level default HAM construction set applied to exterior buildings and ground.'
     )
 
+    humidity_reference_patch: Union[str, None] = Field(
+        default=None, pattern=OPENFOAM_ID_PATTERN,
+        description='Uniform fixed-value inlet used for steady humidity differences.'
+    )
     initial_humidity_ratio: float = Field(
         default=0.008,
         ge=0.0,

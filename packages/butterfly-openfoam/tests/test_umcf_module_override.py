@@ -18,6 +18,27 @@ def test_solver_prefix_is_scoped_to_foundation_13(monkeypatch):
         wsl._build_bash_script("foamRun")
 
 
+def test_venv_can_select_a_matching_ham_and_microclimate_build(tmp_path, monkeypatch):
+    monkeypatch.setattr(wsl.sys, "prefix", str(tmp_path))
+    monkeypatch.delenv("BUTTERFLY_SOLVERS_ROOT", raising=False)
+    monkeypatch.delenv("BUTTERFLY_UMCF_LIBDIR", raising=False)
+    config = tmp_path / "etc" / "butterfly" / "solvers-root"
+    config.parent.mkdir(parents=True)
+    config.write_text("/home/test/of13 project\n", encoding="utf-8-sig")
+    assert "bf_root='/home/test/of13 project'" in wsl._build_bash_script("bfUrbanHAM")
+    config.with_name("umcf-libdir").write_text("/opt/override", encoding="utf-8")
+    script = wsl._build_bash_script("foamRun")
+    assert script.index("bf_root=") < script.index("BUTTERFLY_UMCF_LIBDIR=/opt/override")
+    monkeypatch.setenv("BUTTERFLY_SOLVERS_ROOT", "/opt/explicit")
+    assert "bf_root=/opt/explicit" in wsl._build_bash_script("bfUrbanHAM")
+    monkeypatch.setenv("BUTTERFLY_SOLVERS_ROOT", "")
+    assert "of13 project" not in wsl._build_bash_script("foamRun")
+    monkeypatch.delenv("BUTTERFLY_SOLVERS_ROOT")
+    config.write_text("/opt/one:/opt/two", encoding="utf-8")
+    with pytest.raises(ValueError, match="BUTTERFLY_SOLVERS_ROOT"):
+        wsl._build_bash_script("bfUrbanHAM")
+
+
 def test_module_selection_precedence_and_safe_shell_quoting(tmp_path, monkeypatch):
     monkeypatch.delenv("BUTTERFLY_UMCF_LIBDIR", raising=False)
     monkeypatch.setattr(wsl.sys, "prefix", str(tmp_path))

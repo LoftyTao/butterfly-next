@@ -14,7 +14,7 @@ from pathlib import Path
 import re
 from typing import Any, Callable, Mapping, Sequence, Union
 
-from butterfly_openfoam.dialect import OpenFOAMDialect, get_dialect
+from butterfly_openfoam.dialect import OpenFOAMDialect, apply_linear_tolerance, get_dialect
 from butterfly_openfoam.foamfile import (
     DIM_DIMENSIONLESS,
     DIM_GRAVITY,
@@ -262,6 +262,12 @@ def build_umcf_control_dict(
         "minFluidIteration": 0,
         "maxFluidIteration": max(1, int(round(eff_end / max(eff_dt, 1e-9)))),
     }
+    humidity_patch = _get_umcf_props(model).humidity_reference_patch
+    if humidity_patch:
+        if not steady or dl.name != "foundation_v13":
+            raise ValueError("humidity_reference_patch requires a steady Foundation v13 solve.")
+        data["humidityReferencePatch"] = humidity_patch
+
     libs: list[str] = []
     if include_libs:
         libs.append('"liburbanMicroclimate.so"')
@@ -372,6 +378,7 @@ def build_umcf_fv_solution(
         },
     }
 
+    apply_linear_tolerance(solvers_block, getattr(ss, "linear_tolerance", None))
     data: dict[str, Any] = {"solvers": solvers_block}
     if steady:
         data["SIMPLE"] = {

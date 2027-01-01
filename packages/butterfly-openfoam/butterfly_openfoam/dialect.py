@@ -31,6 +31,17 @@ SUPPORTED_DIALECTS = (
 )
 
 
+def apply_linear_tolerance(solvers: Mapping[str, Any], tolerance: float | None) -> None:
+    """Override absolute matrix tolerances without changing relTol or outer targets."""
+    if tolerance is None:
+        return
+    if isinstance(tolerance, bool) or not math.isfinite(tolerance) or tolerance <= 0:
+        raise ValueError("linear_tolerance must be a finite positive number.")
+    for settings in solvers.values():
+        if isinstance(settings, dict) and "tolerance" in settings:
+            settings["tolerance"] = tolerance
+
+
 @dataclass(frozen=True)
 class SolverDispatch:
     """Resolved solver invocation and controlDict entry for a dialect."""
@@ -339,8 +350,8 @@ class OpenFOAMDialect:
         norm_regime = regime.strip()
         if nut_max_coeff is not None:
             if (self.name != "foundation_v13" or norm_regime.upper() != "RAS"
-                    or model not in ("kEpsilon", "RNGkEpsilon", "realizableKE")):
-                raise ValueError("nutMaxCoeff is supported here only for Foundation v13 k-epsilon models.")
+                    or model not in ("kEpsilon", "RNGkEpsilon", "realizableKE", "kOmegaSST")):
+                raise ValueError("nutMaxCoeff requires Foundation v13 k-epsilon or kOmegaSST.")
             if isinstance(nut_max_coeff, bool) or not math.isfinite(nut_max_coeff) or nut_max_coeff <= 0:
                 raise ValueError("nutMaxCoeff must be a finite positive number.")
         if norm_regime.lower() == "laminar":

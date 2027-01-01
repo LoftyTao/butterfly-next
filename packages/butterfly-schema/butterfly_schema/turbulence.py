@@ -38,14 +38,14 @@ class Laminar(NoExtraBaseModel):
     )
 
 
-class _EpsilonModel(NoExtraBaseModel):
+class _LimitedRASModel(NoExtraBaseModel):
     nut_max_coeff: Union[float, None] = Field(
         default=None, gt=0, allow_inf_nan=False, strict=True,
-        description='Optional RAS turbulent-to-molecular viscosity ratio cap for Foundation v13.'
+        description='Optional Foundation v13 RAS coefficient used to bound epsilon or omega.'
     )
 
 
-class KEpsilon(_EpsilonModel):
+class KEpsilon(_LimitedRASModel):
     """Standard k-epsilon 2-equation RANS turbulence model."""
 
     type: Literal['KEpsilon'] = 'KEpsilon'
@@ -57,7 +57,7 @@ class KEpsilon(_EpsilonModel):
     )
 
 
-class RNGKEpsilon(_EpsilonModel):
+class RNGKEpsilon(_LimitedRASModel):
     """RNG k-epsilon 2-equation RANS turbulence model (recommended for indoor HVAC)."""
 
     type: Literal['RNGKEpsilon'] = 'RNGKEpsilon'
@@ -69,7 +69,7 @@ class RNGKEpsilon(_EpsilonModel):
     )
 
 
-class RealizableKE(_EpsilonModel):
+class RealizableKE(_LimitedRASModel):
     """Realizable k-epsilon RANS model (recommended for outdoor urban wind)."""
 
     type: Literal['RealizableKE'] = 'RealizableKE'
@@ -81,7 +81,7 @@ class RealizableKE(_EpsilonModel):
     )
 
 
-class KOmegaSST(NoExtraBaseModel):
+class KOmegaSST(_LimitedRASModel):
     """Menter k-omega SST blended RANS turbulence model."""
 
     type: Literal['KOmegaSST'] = 'KOmegaSST'

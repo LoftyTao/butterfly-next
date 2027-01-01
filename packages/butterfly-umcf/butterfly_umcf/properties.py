@@ -1715,6 +1715,7 @@ class HAMCouplingSettings:
         "damping",
         "mesh_mode",
         "fine_grid",
+        "pressure_outlets",
         "roughness_z0",
         "regions",
     )
@@ -1729,6 +1730,7 @@ class HAMCouplingSettings:
         fine_grid: bool = False,
         roughness_z0: float | None = None,
         regions: Sequence[HAMRegionConfig | Mapping[str, Any]] = (),
+        pressure_outlets: bool = False,
     ) -> None:
         h = int(hours)
         if not 1 <= h <= 24:
@@ -1742,6 +1744,9 @@ class HAMCouplingSettings:
         self.damping = None if damping is None else _check_range(damping, "damping", gt=0.0)
         self.mesh_mode = _validate_choice(mesh_mode, HAM_MESH_MODES, "mesh_mode")
         self.fine_grid = bool(fine_grid)
+        if not isinstance(pressure_outlets, bool):
+            raise TypeError("pressure_outlets must be a boolean.")
+        self.pressure_outlets = pressure_outlets
         self.roughness_z0 = (
             None if roughness_z0 is None else _check_range(roughness_z0, "roughness_z0", gt=0.0)
         )
@@ -1763,6 +1768,7 @@ class HAMCouplingSettings:
             "damping": self.damping,
             "mesh_mode": self.mesh_mode,
             "fine_grid": self.fine_grid,
+            **({"pressure_outlets": True} if self.pressure_outlets else {}),
             "roughness_z0": self.roughness_z0,
             "regions": [r.to_dict() for r in self.regions],
         }
@@ -1776,6 +1782,7 @@ class HAMCouplingSettings:
             damping=data.get("damping"),
             mesh_mode=data.get("mesh_mode", "auto"),
             fine_grid=data.get("fine_grid", False),
+            pressure_outlets=data.get("pressure_outlets", False),
             roughness_z0=data.get("roughness_z0"),
             regions=data.get("regions") or (),
         )
@@ -1933,6 +1940,7 @@ class ModelUMCFProperties:
         "_ham",
         "_ham_set",
         "_initial_humidity_ratio",
+        "_humidity_reference_patch",
         "_ambient_temperature_schedule",
         "_ambient_humidity_schedule",
         "_epw_file",
@@ -1954,6 +1962,7 @@ class ModelUMCFProperties:
         ham: HAMCouplingSettings | None = None,
         ham_set: HAMSet | None = None,
         initial_humidity_ratio: float = 0.008,
+        humidity_reference_patch: str | None = None,
         ambient_temperature_schedule: Sequence[tuple[float, float]] | None = None,
         ambient_humidity_schedule: Sequence[tuple[float, float]] | None = None,
         epw_file: str | None = None,
@@ -1983,6 +1992,7 @@ class ModelUMCFProperties:
         self._initial_humidity_ratio = _check_range(
             initial_humidity_ratio, "initial_humidity_ratio", ge=0.0, le=1.0
         )
+        self.humidity_reference_patch = humidity_reference_patch
         self._ambient_temperature_schedule = (
             [(float(t), float(v)) for t, v in ambient_temperature_schedule]
             if ambient_temperature_schedule is not None
@@ -2106,6 +2116,18 @@ class ModelUMCFProperties:
         self._ham_set = value
 
     @property
+    def humidity_reference_patch(self) -> str | None:
+        """Fixed inlet providing the datum for steady humidity transport."""
+        return self._humidity_reference_patch
+
+    @humidity_reference_patch.setter
+    def humidity_reference_patch(self, value: str | None) -> None:
+        from butterfly.typing import valid_identifier
+        self._humidity_reference_patch = (
+            None if value is None else valid_identifier(value, "humidity_reference_patch")
+        )
+
+    @property
     def initial_humidity_ratio(self) -> float:
         return self._initial_humidity_ratio
 
@@ -2171,6 +2193,8 @@ class ModelUMCFProperties:
                 "ham": self._ham.to_dict() if self._ham is not None else None,
                 "ham_set": self._ham_set.to_dict() if self._ham_set is not None else None,
                 "initial_humidity_ratio": self._initial_humidity_ratio,
+                **({"humidity_reference_patch": self._humidity_reference_patch}
+                   if self._humidity_reference_patch is not None else {}),
                 "ambient_temperature_schedule": (
                     [[t, v] for t, v in self._ambient_temperature_schedule]
                     if self._ambient_temperature_schedule is not None
@@ -2251,6 +2275,7 @@ class ModelUMCFProperties:
             ham=hm,
             ham_set=hs,
             initial_humidity_ratio=float(payload.get("initial_humidity_ratio", 0.008)),
+            humidity_reference_patch=payload.get("humidity_reference_patch"),
             ambient_temperature_schedule=(
                 [(float(pair[0]), float(pair[1])) for pair in t_sched]
                 if t_sched is not None
@@ -2285,6 +2310,7 @@ class ModelUMCFProperties:
         self._ham = loaded._ham
         self._ham_set = loaded._ham_set
         self._initial_humidity_ratio = loaded._initial_humidity_ratio
+        self._humidity_reference_patch = loaded._humidity_reference_patch
         self._ambient_temperature_schedule = loaded._ambient_temperature_schedule
         self._ambient_humidity_schedule = loaded._ambient_humidity_schedule
         self._epw_file = loaded._epw_file
@@ -2304,6 +2330,7 @@ class ModelUMCFProperties:
             ham=self._ham.duplicate() if self._ham is not None else None,
             ham_set=self._ham_set.duplicate() if self._ham_set is not None else None,
             initial_humidity_ratio=self._initial_humidity_ratio,
+            humidity_reference_patch=self._humidity_reference_patch,
             ambient_temperature_schedule=deepcopy(self._ambient_temperature_schedule),
             ambient_humidity_schedule=deepcopy(self._ambient_humidity_schedule),
             epw_file=self._epw_file,
@@ -2327,6 +2354,7 @@ class ModelUMCFProperties:
         self._ham = None
         self._ham_set = None
         self._initial_humidity_ratio = 0.008
+        self._humidity_reference_patch = None
         self._ambient_temperature_schedule = None
         self._ambient_humidity_schedule = None
         self._epw_file = None

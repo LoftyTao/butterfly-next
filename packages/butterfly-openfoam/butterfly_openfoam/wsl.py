@@ -638,15 +638,19 @@ def wsl_to_win_path(
 SOLVERS_PREFIX = ".local/share/butterfly-solvers/of13"
 
 
-def _umcf_libdir() -> str:
-    """Resolve an explicit override or this virtual environment's local choice."""
-    if "BUTTERFLY_UMCF_LIBDIR" in os.environ:
-        return os.environ["BUTTERFLY_UMCF_LIBDIR"].strip()
+def _solver_path(variable: str, filename: str) -> str:
+    """An explicit value, including an empty override, wins over a venv selection."""
+    if variable in os.environ:
+        return os.environ[variable].strip()
     if sys.prefix != sys.base_prefix:
-        selected = Path(sys.prefix) / "etc" / "butterfly" / "umcf-libdir"
+        selected = Path(sys.prefix) / "etc" / "butterfly" / filename
         if selected.is_file():
             return selected.read_text(encoding="utf-8-sig").strip()
     return ""
+
+
+def _umcf_libdir() -> str:
+    return _solver_path("BUTTERFLY_UMCF_LIBDIR", "umcf-libdir")
 
 
 def _build_bash_script(
@@ -670,7 +674,7 @@ def _build_bash_script(
     # Activate the bundled OF13 tools only inside this process. An explicit
     # single-region library selection still takes precedence over the bundle.
     if source_openfoam:
-        root = os.environ.get("BUTTERFLY_SOLVERS_ROOT", "").strip()
+        root = _solver_path("BUTTERFLY_SOLVERS_ROOT", "solvers-root")
         if root and (not root.startswith("/") or any(c in root for c in (":", "\n", "\r"))):
             raise ValueError("BUTTERFLY_SOLVERS_ROOT must be one absolute WSL directory.")
         location = shlex.quote(root) if root else f'"$HOME/{SOLVERS_PREFIX}"'

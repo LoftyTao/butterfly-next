@@ -161,6 +161,10 @@ class RegionSpec(NoExtraBaseModel):
         description='Optional thin-wall layer thermal conductivities [W/(m*K)] matching '
         'thickness_layers.'
     )
+    residual_controls: Dict[
+        Annotated[str, Field(pattern=OPENFOAM_ID_PATTERN)],
+        Annotated[float, Field(gt=0, allow_inf_nan=False, strict=True)],
+    ] = Field(default_factory=dict, description='Steady residual targets for this region.')
 
     @model_validator(mode='after')
     def check_box_and_layers(self) -> 'RegionSpec':
@@ -300,6 +304,10 @@ class SolverSettings(NoExtraBaseModel):
         default_factory=lambda: {'p': 1e-4, 'U': 1e-4, 'k': 1e-4, 'omega': 1e-4},
         description='Convergence residual targets per field.'
     )
+    linear_tolerance: Union[float, None] = Field(
+        default=None, gt=0, allow_inf_nan=False, strict=True,
+        description='Optional absolute tolerance for the linear equation solvers.'
+    )
 
     relaxation_factors: Dict[str, float] = Field(
         default_factory=lambda: {'p': 0.3, 'U': 0.7, 'k': 0.7, 'omega': 0.7},
@@ -397,6 +405,10 @@ class OutdoorWindRecipe(NoExtraBaseModel):
         default=True,
         description='Initialize flow field with potentialFoam.'
     )
+    momentum_relaxation: float = Field(
+        default=0.7, ge=0.01, le=1.0, strict=True,
+        description='Under-relaxation of the steady momentum equation.'
+    )
 
     dialect: OpenFOAMDialect = Field(
         default=OpenFOAMDialect.foundation_v13,
@@ -449,6 +461,11 @@ class IndoorBuoyancyRecipe(NoExtraBaseModel):
     """Preset recipe for steady buoyant indoor thermal comfort / stack ventilation."""
 
     type: Literal['IndoorBuoyancyRecipe'] = 'IndoorBuoyancyRecipe'
+
+    robust_numerics: bool = Field(
+        default=False, strict=True,
+        description='Use bounded upwind convection and stronger relaxation for buoyant flow.'
+    )
 
     reference_temperature_k: float = Field(
         default=293.15,

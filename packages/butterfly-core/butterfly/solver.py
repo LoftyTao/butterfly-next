@@ -114,12 +114,13 @@ class Laminar(TurbulenceModel):
         return cls(wall_treatment=data.get('wall_treatment', 'none'))
 
 
-class _EpsilonModel(TurbulenceModel):
-    """Optional Foundation v13 cap on turbulent to molecular viscosity."""
+class _LimitedRASModel(TurbulenceModel):
+    """Optional Foundation v13 limiter for epsilon or omega."""
     __slots__ = ('_nut_max_coeff',)
+    _default_wall_treatment = 'standard_wall_function'
 
     def __init__(self, wall_treatment='standard_wall_function', nut_max_coeff=None):
-        super(_EpsilonModel, self).__init__(wall_treatment)
+        super(_LimitedRASModel, self).__init__(wall_treatment)
         self.nut_max_coeff = nut_max_coeff
 
     @property
@@ -135,18 +136,18 @@ class _EpsilonModel(TurbulenceModel):
 
     @classmethod
     def _from_dict_impl(cls, data):
-        return cls(wall_treatment=data.get('wall_treatment', 'standard_wall_function'),
+        return cls(wall_treatment=data.get('wall_treatment', cls._default_wall_treatment),
                    nut_max_coeff=data.get('nut_max_coeff'))
 
     def to_dict(self):
-        data = super(_EpsilonModel, self).to_dict()
+        data = super(_LimitedRASModel, self).to_dict()
         if self._nut_max_coeff is not None:
             data['nut_max_coeff'] = self._nut_max_coeff
         return data
 
 
 @lockable
-class KEpsilon(_EpsilonModel):
+class KEpsilon(_LimitedRASModel):
     """Standard k-epsilon 2-equation RANS turbulence model."""
     __slots__ = ()
     regime = 'RAS'
@@ -154,7 +155,7 @@ class KEpsilon(_EpsilonModel):
 
 
 @lockable
-class RNGKEpsilon(_EpsilonModel):
+class RNGKEpsilon(_LimitedRASModel):
     """RNG k-epsilon RANS model (recommended for indoor HVAC & recirculating flows)."""
     __slots__ = ()
     regime = 'RAS'
@@ -162,7 +163,7 @@ class RNGKEpsilon(_EpsilonModel):
 
 
 @lockable
-class RealizableKE(_EpsilonModel):
+class RealizableKE(_LimitedRASModel):
     """Realizable k-epsilon RANS model (recommended for outdoor urban wind flows)."""
     __slots__ = ()
     regime = 'RAS'
@@ -170,18 +171,16 @@ class RealizableKE(_EpsilonModel):
 
 
 @lockable
-class KOmegaSST(TurbulenceModel):
+class KOmegaSST(_LimitedRASModel):
     """Menter k-omega SST blended RANS model (default general-purpose & UMCF model)."""
     __slots__ = ()
     regime = 'RAS'
     model_name = 'kOmegaSST'
 
-    def __init__(self, wall_treatment='all_y_plus'):
-        super(KOmegaSST, self).__init__(wall_treatment=wall_treatment)
+    _default_wall_treatment = 'all_y_plus'
 
-    @classmethod
-    def _from_dict_impl(cls, data):
-        return cls(wall_treatment=data.get('wall_treatment', 'all_y_plus'))
+    def __init__(self, wall_treatment='all_y_plus', nut_max_coeff=None):
+        super(KOmegaSST, self).__init__(wall_treatment, nut_max_coeff)
 
 
 @lockable
@@ -668,6 +667,7 @@ class RegionSpec(object):
         '_locked', '_name', '_solver', '_steady', '_solid_material',
         '_initial_temperature_k', '_cell_zone_box', '_outer_temperature_k',
         '_surface_heat_flux_w_m2', '_thickness_layers', '_kappa_layers',
+        '_residual_controls',
     )
 
     def __init__(
@@ -682,6 +682,7 @@ class RegionSpec(object):
         surface_heat_flux_w_m2=None,
         thickness_layers=None,
         kappa_layers=None,
+        residual_controls=None,
     ):
         self._locked = False
         self.name = name
@@ -694,6 +695,7 @@ class RegionSpec(object):
         self.surface_heat_flux_w_m2 = surface_heat_flux_w_m2
         self.thickness_layers = () if thickness_layers is None else thickness_layers
         self.kappa_layers = () if kappa_layers is None else kappa_layers
+        self.residual_controls = residual_controls
         if len(self._thickness_layers) != len(self._kappa_layers):
             raise ValueError(
                 'thickness_layers length ({}) must match kappa_layers length ({}).'.format(
@@ -726,7 +728,23 @@ class RegionSpec(object):
             surface_heat_flux_w_m2=data.get('surface_heat_flux_w_m2', None),
             thickness_layers=data.get('thickness_layers', ()),
             kappa_layers=data.get('kappa_layers', ()),
+            residual_controls=data.get('residual_controls'),
         )
+
+    @property
+    def residual_controls(self):
+        """Per-field steady residual targets for this region. Empty disables the test."""
+        return dict(self._residual_controls)
+
+    @residual_controls.setter
+    def residual_controls(self, value):
+        if value is not None and not isinstance(value, dict):
+            raise TypeError('Region residual_controls must be a dict.')
+        self._residual_controls = {
+            valid_identifier(k, 'residual field'): float_strictly_positive(
+                v, 'residual_controls[{}]'.format(k))
+            for k, v in (value or {}).items()
+        }
 
     @property
     def name(self):
@@ -891,7 +909,7 @@ class RegionSpec(object):
                     len(self._thickness_layers), len(self._kappa_layers)
                 )
             )
-        return {
+        data = {
             'type': 'RegionSpec',
             'name': self._name,
             'solver': self._solver,
@@ -912,6 +930,9 @@ class RegionSpec(object):
             'thickness_layers': list(self._thickness_layers),
             'kappa_layers': list(self._kappa_layers),
         }
+        if self._residual_controls:
+            data['residual_controls'] = self.residual_controls
+        return data
 
     def __eq__(self, other):
         return isinstance(other, RegionSpec) and self.to_dict() == other.to_dict()
@@ -1079,7 +1100,7 @@ class SolverSettings(object):
     __slots__ = (
         '_solver', '_dialect', '_steady', '_end_time', '_delta_t',
         '_write_interval', '_turbulence_model', '_fluid_properties',
-        '_residual_controls', '_relaxation_factors',
+        '_residual_controls', '_relaxation_factors', '_linear_tolerance',
         '_n_non_orthogonal_correctors', '_init_with_potential_foam',
         '_schemes_preset', '_n_processors',
         '_co2_transport', '_ambient_co2_ppm', '_co2_diffusivity',
@@ -1108,6 +1129,7 @@ class SolverSettings(object):
         multi_region=None,
         force_coefficients=None,
         purge_write=0,
+        linear_tolerance=None,
     ):
         self.solver = solver
         self.dialect = dialect
@@ -1129,6 +1151,7 @@ class SolverSettings(object):
         )
         self.n_non_orthogonal_correctors = n_non_orthogonal_correctors
         self.init_with_potential_foam = init_with_potential_foam
+        self.linear_tolerance = linear_tolerance
         self.schemes_preset = schemes_preset
         self.n_processors = n_processors
         self.co2_transport = co2_transport
@@ -1194,6 +1217,18 @@ class SolverSettings(object):
             multi_region=multi_region,
             force_coefficients=ForceCoefficients.from_dict(force) if force else None,
             purge_write=data.get('purge_write', 0),
+            linear_tolerance=data.get('linear_tolerance'),
+        )
+
+    @property
+    def linear_tolerance(self):
+        """Absolute linear solver tolerance. None preserves each solver's settings."""
+        return self._linear_tolerance
+
+    @linear_tolerance.setter
+    def linear_tolerance(self, value):
+        self._linear_tolerance = (
+            None if value is None else float_strictly_positive(value, 'linear_tolerance')
         )
 
     @property
@@ -1393,6 +1428,8 @@ class SolverSettings(object):
             'schemes_preset': self._schemes_preset,
             'n_processors': self._n_processors,
         }
+        if self._linear_tolerance is not None:
+            d['linear_tolerance'] = self._linear_tolerance
         if self._co2_transport:
             d['co2_transport'] = True
             d['ambient_co2_ppm'] = self._ambient_co2_ppm
@@ -1473,6 +1510,7 @@ class OutdoorWindRecipe(object):
         init_with_potential_foam=True,
         dialect='foundation_v13',
         n_processors=1,
+        momentum_relaxation=0.7,
     ):
         self.wind_speed = float_strictly_positive(wind_speed, 'wind_speed')
         self.wind_direction_deg = float(wind_direction_deg) % 360.0
@@ -1483,6 +1521,9 @@ class OutdoorWindRecipe(object):
         )
         self.end_time = float_strictly_positive(end_time, 'end_time')
         self.init_with_potential_foam = bool(init_with_potential_foam)
+        self.momentum_relaxation = float_in_range(
+            momentum_relaxation, 0.01, 1.0, 'momentum_relaxation'
+        )
         self.dialect = dialect
         self.n_processors = int_in_range(n_processors, 1, 4096, 'n_processors')
 
@@ -1503,6 +1544,7 @@ class OutdoorWindRecipe(object):
             turbulence_model=turb,
             end_time=data.get('end_time', 1000.0),
             init_with_potential_foam=data.get('init_with_potential_foam', True),
+            momentum_relaxation=data.get('momentum_relaxation', 0.7),
             dialect=data.get('dialect', 'foundation_v13'),
             n_processors=data.get('n_processors', 1),
         )
@@ -1513,7 +1555,7 @@ class OutdoorWindRecipe(object):
         is_omega = isinstance(self.turbulence_model, KOmegaSST)
         turb_field = 'omega' if is_omega else 'epsilon'
         res = {'p': 1e-4, 'U': 1e-4, 'k': 1e-4, turb_field: 1e-4}
-        rel = {'p': 0.3, 'U': 0.7, 'k': 0.7, turb_field: 0.7}
+        rel = {'p': 0.3, 'U': self.momentum_relaxation, 'k': 0.7, turb_field: 0.7}
         return SolverSettings(
             solver=solver,
             dialect=self.dialect,
@@ -1532,7 +1574,7 @@ class OutdoorWindRecipe(object):
         )
 
     def to_dict(self):
-        return {
+        data = {
             'type': 'OutdoorWindRecipe',
             'wind_speed': self.wind_speed,
             'wind_direction_deg': self.wind_direction_deg,
@@ -1544,6 +1586,9 @@ class OutdoorWindRecipe(object):
             'dialect': self.dialect,
             'n_processors': self.n_processors,
         }
+        if self.momentum_relaxation != 0.7:
+            data['momentum_relaxation'] = self.momentum_relaxation
+        return data
 
 
 class IndoorAirflowRecipe(object):
@@ -1628,7 +1673,11 @@ class IndoorBuoyancyRecipe(object):
         n_non_orthogonal_correctors=1,
         dialect='foundation_v13',
         n_processors=1,
+        robust_numerics=False,
     ):
+        if not isinstance(robust_numerics, bool):
+            raise TypeError('robust_numerics must be a boolean.')
+        self.robust_numerics = robust_numerics
         self.reference_temperature_k = float_strictly_positive(
             reference_temperature_k, 'reference_temperature_k'
         )
@@ -1659,6 +1708,7 @@ class IndoorBuoyancyRecipe(object):
             buoyancy_model=data.get('buoyancy_model', 'incompressiblePerfectGas'),
             turbulence_model=turb,
             end_time=data.get('end_time', 1500.0),
+            robust_numerics=data.get('robust_numerics', False),
             n_non_orthogonal_correctors=data.get('n_non_orthogonal_correctors', 1),
             dialect=data.get('dialect', 'foundation_v13'),
             n_processors=data.get('n_processors', 1),
@@ -1671,6 +1721,8 @@ class IndoorBuoyancyRecipe(object):
         else:
             solver = 'buoyantBoussinesqSimpleFoam' if self.buoyancy_model == 'boussinesq' else 'buoyantSimpleFoam'
         turb_field = 'omega' if isinstance(self.turbulence_model, KOmegaSST) else 'epsilon'
+        robust = self.robust_numerics
+        turb_factor = 0.3 if robust else 0.7
         return SolverSettings(
             solver=solver,
             dialect=self.dialect,
@@ -1685,21 +1737,22 @@ class IndoorBuoyancyRecipe(object):
             ),
             residual_controls={'p_rgh': 1e-4, 'U': 1e-4, 'h': 1e-4, 'k': 1e-4, turb_field: 1e-4},
             relaxation_factors={
-                'p_rgh': 0.7,
+                'p_rgh': 0.25 if robust else 0.7,
                 'rho': 1.0,
-                'U': 0.3,
-                'h': 0.3,
-                'k': 0.7,
-                turb_field: 0.7,
+                'U': 0.15 if robust else 0.3,
+                'h': 0.16 if robust else 0.3,
+                'k': turb_factor,
+                turb_field: turb_factor,
             },
             n_non_orthogonal_correctors=self.n_non_orthogonal_correctors,
             init_with_potential_foam=False,
-            schemes_preset='standard_second_order',
+            schemes_preset='robust_first_order' if robust else 'standard_second_order',
+            linear_tolerance=1e-9 if robust else None,
             n_processors=self.n_processors,
         )
 
     def to_dict(self):
-        return {
+        data = {
             'type': 'IndoorBuoyancyRecipe',
             'reference_temperature_k': self.reference_temperature_k,
             'buoyancy_model': self.buoyancy_model,
@@ -1709,6 +1762,9 @@ class IndoorBuoyancyRecipe(object):
             'dialect': self.dialect,
             'n_processors': self.n_processors,
         }
+        if self.robust_numerics:
+            data['robust_numerics'] = True
+        return data
 
 
 class IndoorCO2Recipe(object):

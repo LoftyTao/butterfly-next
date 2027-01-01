@@ -14,7 +14,9 @@ import math
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence, Union
 
-from .dialect import OpenFOAMDialect, SolverDispatch, get_dialect, resolve_model_dialect
+from .dialect import (
+    OpenFOAMDialect, SolverDispatch, apply_linear_tolerance, get_dialect, resolve_model_dialect,
+)
 from .foamfile import (
     DIM_DIMENSIONLESS,
     DIM_KINEMATIC_PRESSURE,
@@ -1305,6 +1307,7 @@ def build_fv_solution(
         solvers["Phi"] = {"solver": "PCG", "preconditioner": "DIC", "tolerance": 1e-7, "relTol": 0}
         data["potentialFlow"] = {"nNonOrthogonalCorrectors": n_non_ortho,
                                  "PhiRefCell": 0, "PhiRefValue": 0}
+    apply_linear_tolerance(solvers, getattr(ss, "linear_tolerance", None))
     props = getattr(model, "properties", None)
     of_props = getattr(props, "_openfoam", None) if props is not None else None
     if of_props is not None:

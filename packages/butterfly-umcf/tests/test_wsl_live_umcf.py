@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
+import re
 import pytest
 from ladybug_geometry.geometry3d.face import Face3D
 from ladybug_geometry.geometry3d.pointvector import Point3D, Vector3D
@@ -34,7 +35,8 @@ def test_wsl_live_check_umcf_solver():
     assert status["solar_ray_tracing_gen"] is not None
 
 
-def test_wsl_live_umcf_foamrun_smoke_and_postprobes(tmp_path: Path):
+@pytest.mark.parametrize("datum, ranks", [(None, 1), ("inlet", 1), ("inlet", 2)])
+def test_wsl_live_umcf_foamrun_smoke_and_postprobes(tmp_path: Path, datum, ranks):
     """End-to-end live WSL2 smoke test:
     Model -> to_umcf_case -> blockMesh -> foamRun -solver urbanMicroclimate
     -> verify U, T, w, p_rgh fields -> foamPostProcess -func probes -> spatial UTCI.
@@ -107,14 +109,20 @@ def test_wsl_live_umcf_foamrun_smoke_and_postprobes(tmp_path: Path):
             delta_t=1,
             write_interval=3,
             turbulence_model=KEpsilon(),
+            n_processors=ranks,
         ),
         study_type="umcf",
     )
     model.properties.umcf.initial_humidity_ratio = 0.0075
-    model.properties.umcf.water_surface.add_surface(
-        "pond", ["water"], temperature=295.0, depth=0.5, humidity_ratio=0.009
-    )
-    model.properties.umcf.soil_material.add_feature("soil", ["water"], soil_type="loam", moisture=0.3)
+    model.properties.umcf.humidity_reference_patch = datum
+    # In parallel keep w exactly uniform. An internal processor face must
+    # contribute no net physical source to this constant solution.
+    if ranks == 1:
+        model.properties.umcf.water_surface.add_surface(
+            "pond", ["water"], temperature=295.0, depth=0.5, humidity_ratio=0.009
+        )
+        model.properties.umcf.soil_material.add_feature(
+            "soil", ["water"], soil_type="loam", moisture=0.3)
 
     case_dir = model.to_umcf_case(tmp_path / "umcf_live_smoke")
     cfg = WSLConfig(stage_to_linux=True)
@@ -123,6 +131,7 @@ def test_wsl_live_umcf_foamrun_smoke_and_postprobes(tmp_path: Path):
     res, residuals = run_umcf_case(
         case_dir,
         run_block_mesh=True,
+        n_processors=ranks,
         config=cfg,
         cleanup_staged=True,
         timeout=180.0,
@@ -131,6 +140,10 @@ def test_wsl_live_umcf_foamrun_smoke_and_postprobes(tmp_path: Path):
     assert res.returncode == 0
     assert "Ux" in residuals and len(residuals["Ux"]) >= 1
     assert "p_rgh" in residuals
+    defects = [float(v) for v in re.findall(r"w physical L1 defect / supply = (\S+)", res.stdout)]
+    assert len(defects) == (3 if datum else 0)
+    if ranks > 1:
+        assert max(defects) < 1e-10
 
     # 2. Verify output time directory contains U, T, w, p_rgh
     latest = case_dir / "3"
@@ -165,6 +178,8 @@ def test_wsl_live_umcf_foamrun_smoke_and_postprobes(tmp_path: Path):
     for idx in (0, 1, 2):
         assert 285.0 < probe_res.fields["T"][idx] < 315.0
         assert 0.001 < probe_res.fields["w"][idx] < 0.03
+        if ranks > 1:
+            assert probe_res.fields["w"][idx] == pytest.approx(0.0075)
 
     # 4. Feed live UMCF probe output directly into spatial UTCI calculation
     utci = compute_spatial_utci(probe_res, mrt_c=35.0)

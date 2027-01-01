@@ -16,7 +16,7 @@ import re
 from typing import Any, Callable, Mapping, Sequence, Union
 
 from .checkmesh_parser import parse_check_mesh
-from .dialect import OpenFOAMDialect, get_dialect, resolve_model_dialect
+from .dialect import OpenFOAMDialect, apply_linear_tolerance, get_dialect, resolve_model_dialect
 from .foamfile import (
     DIM_DIMENSIONLESS,
     DIM_GRAVITY,
@@ -567,6 +567,18 @@ def _build_coupled_temp_entry(
     return entry
 
 
+def _apply_region_controls(data: dict[str, Any], region: Any, settings: Any, steady: bool) -> None:
+    """Keep stopping conditions local to the equations solved in each region."""
+    apply_linear_tolerance(data["solvers"], _get(settings, "linear_tolerance"))
+    targets = _get(region, "residual_controls")
+    if steady and targets:
+        from butterfly.typing import float_strictly_positive, valid_identifier
+        data["PIMPLE"]["residualControl"] = {
+            valid_identifier(name): float_strictly_positive(value, "residual_controls")
+            for name, value in targets.items()
+        }
+
+
 def _write_solid_region(
     case_path: Path,
     reg: Any,
@@ -574,6 +586,7 @@ def _write_solid_region(
     steady: bool,
     default_t: float,
     dialect: OpenFOAMDialect,
+    settings: Any = None,
 ) -> None:
     rname = str(_get(reg, "name", "identifier"))
     mat = _get(reg, "solid_material", "material")
@@ -649,6 +662,7 @@ def _write_solid_region(
             }
         },
     }
+    _apply_region_controls(sol_data, reg, settings, steady)
     dialect.make_file(
         "fvSolution", sol_data, location=f"system/{rname}"
     ).write(case_path / "system" / rname / "fvSolution")
@@ -1403,6 +1417,7 @@ def _write_fluid_region(
             },
         },
     }
+    _apply_region_controls(fv_solution_data, reg, ss, steady)
     # UMCF steady mode may also inspect SIMPLE if used standalone, but foamMultiRun uses PIMPLE
     dialect.make_file(
         "fvSolution", fv_solution_data, location=f"system/{rname}"
@@ -1605,6 +1620,7 @@ def write_multiregion_case(
                 steady=steady,
                 default_t=default_t,
                 dialect=dl,
+                settings=ss,
             )
         else:
             _write_fluid_region(

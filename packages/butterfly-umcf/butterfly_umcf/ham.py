@@ -319,7 +319,13 @@ def _material_entry(item):
     )
 
 
-def _control_dict(model, has_damping):
+def _district_inlets(direction):
+    ux, uy, _ = _wind_flow_vector(direction)
+    normals = {"west": (-1, 0), "east": (1, 0), "south": (0, -1), "north": (0, 1)}
+    return [s for s, (x, y) in normals.items() if ux * x + uy * y < -1e-6] or ["west"]
+
+
+def _control_dict(model, is_district, wind_dir):
     solids = [name(r["name"]) for r in model["regions"] if r["role"] == "solid"]
     vegs = [name(r["name"]) for r in model["regions"] if r["role"] == "vegetation"]
     hours = int(model["hours"])
@@ -334,12 +340,16 @@ def _control_dict(model, has_damping):
         role_lines.append("    vegetation " + vector(vegs) + ";")
 
     blending = ""
-    if has_damping and model.get("damping") is not None:
+    if is_district and model.get("damping") is not None:
         blending = (
             "blending true;\nblendingCoeffs\n{\n"
             f"    dampingThickness {number(model['damping'])};\n"
             "    alphaCoeffU 0.3;\n    alphaCoeffT 0.1;\n}\n"
         )
+    reference = model.get("humidity_reference_patch")
+    if reference == "auto":
+        reference = _district_inlets(wind_dir)[0] if is_district else "inlet"
+    datum = f"humidityReferencePatch {name(reference)};\n" if reference else ""
     return f"""application {SOLVER};
 startFrom startTime;
 startTime 0;
@@ -350,7 +360,7 @@ writeControl timeStep;
 writeInterval 1;
 purgeWrite 0;
 writeFormat ascii;
-writePrecision {8 if has_damping else 6};
+writePrecision {8 if is_district else 6};
 writeCompression on;
 timeFormat general;
 timePrecision 12;
@@ -361,7 +371,7 @@ maxDeltaT {number(model['max_solid_step'])};
 minFluidIteration 0;
 maxFluidIteration {limit};
 pcEqnForm pc-based;
-{blending}regions
+{datum}{blending}regions
 {{
 {chr(10).join(role_lines)}
 }}"""
@@ -402,15 +412,21 @@ mixture
 }}"""
 
 
-def _air_momentum_transport():
-    return """simulationType RAS;
+def _air_momentum_transport(controls=None):
+    controls = controls or {}
+    closure = controls.get("model", "kEpsilon")
+    if closure not in ("kEpsilon", "RNGkEpsilon", "realizableKE"):
+        raise ValueError("bfUrbanHAM requires a k-epsilon closure.")
+    limit = controls.get("nut_max_coeff")
+    cap = f"\n    nutMaxCoeff         {number(limit)};" if limit is not None else ""
+    return f"""simulationType RAS;
 
 RAS
-{
-    RASModel            kEpsilon;
+{{
+    RASModel            {closure};{cap}
     turbulence          on;
     printCoeffs         on;
-}"""
+}}"""
 
 
 def _gravity_dict():
@@ -514,8 +530,10 @@ simplifiedVegetationCoeffs
 }}"""
 
 
-def _air_fv_schemes(has_lad=False):
+def _air_fv_schemes(has_lad=False, *, upwind=False):
     interp_extra = "\n    LAD             cell;" if has_lad else ""
+    u_scheme = "upwind" if upwind else "linearUpwind grad(U)"
+    h_scheme = "upwind" if upwind else "limitedLinear 1"
     return f"""ddtSchemes
 {{
     default         steadyState;
@@ -524,14 +542,14 @@ def _air_fv_schemes(has_lad=False):
 gradSchemes
 {{
     default         Gauss linear;
-    grad(U)         cellLimited Gauss linear 0.5;
+    grad(U)         cellLimited Gauss linear {1 if upwind else 0.5};
 }}
 
 divSchemes
 {{
     default         none;
-    div(phi,U)      bounded Gauss linearUpwind grad(U);
-    div(phi,h)      bounded Gauss limitedLinear 1;
+    div(phi,U)      bounded Gauss {u_scheme};
+    div(phi,h)      bounded Gauss {h_scheme};
     div(phi,e)      bounded Gauss upwind;
     div(phi,K)      bounded Gauss upwind;
     div(phi,Ekp)    bounded Gauss upwind;
@@ -563,9 +581,27 @@ fluxRequired
 }}"""
 
 
-def _air_fv_solution(relaxed=True, has_veg=False):
-    u_rel = "0.4" if relaxed else "0.7"
-    h_rel = "0.5" if relaxed else "0.9"
+def _air_fv_solution(relaxed=True, has_veg=False, controls=None):
+    controls = controls or {}
+    relax = controls.get("relaxation_factors") or {}
+    targets = controls.get("residual_controls") or {}
+
+    def factor(field, default):
+        value = float(relax.get(field, default))
+        if not 0 < value <= 1:
+            raise ValueError(f"Invalid relaxation factor for {field}")
+        return number(value)
+
+    def target(field, default="1e-4"):
+        return number(targets[field]) if field in targets else default
+
+    k_limit = target("k")
+    epsilon_limit = target("epsilon", k_limit)
+    turb_limits = (f'"(k|epsilon|omega)" {k_limit};' if k_limit == epsilon_limit else
+                   f"k               {k_limit};\n        epsilon         {epsilon_limit};")
+    linear = controls.get("linear_tolerance")
+    pressure_tol = number(linear) if linear is not None else "1e-9"
+    other_tol = number(linear) if linear is not None else "1e-12"
     tl_res = "\n        Tl 1e-4;" if has_veg else ""
     tl_rel = "\n    Tl  0.3;" if has_veg else ""
     return f"""solvers
@@ -573,7 +609,7 @@ def _air_fv_solution(relaxed=True, has_veg=False):
     p_rgh
     {{
         solver           GAMG;
-        tolerance        1e-9;
+        tolerance        {pressure_tol};
         relTol           0.01;
         smoother         DICGaussSeidel;
         cacheAgglomeration true;
@@ -587,7 +623,7 @@ def _air_fv_solution(relaxed=True, has_veg=False):
     {{
         solver          PBiCGStab;
         preconditioner  DILU;
-        tolerance       1e-12;
+        tolerance       {other_tol};
         relTol          0.01;
     }}
 
@@ -595,7 +631,7 @@ def _air_fv_solution(relaxed=True, has_veg=False):
     {{
         solver          PBiCGStab;
         preconditioner  DILU;
-        tolerance       1e-12;
+        tolerance       {other_tol};
         relTol          0.01;
         minIter         1;
         maxIter         100;
@@ -608,11 +644,11 @@ SIMPLE
 
     residualControl
     {{
-        p_rgh           1e-3;
-        U               1e-4;
-        "(h|e)"         1e-4;
-        w               1e-4;
-        "(k|epsilon|omega)" 1e-4;{tl_res}
+        p_rgh           {target("p_rgh", "1e-3")};
+        U               {target("U")};
+        "(h|e)"         {target("h")};
+        w               {target("w")};
+        {turb_limits}{tl_res}
     }}
 }}
 
@@ -621,15 +657,15 @@ relaxationFactors
     fields
     {{
         rho             1.0;
-        p_rgh           0.5;
+        p_rgh           {factor("p_rgh", 0.5)};
     }}
     equations
     {{
-        U               {u_rel};
-        "(h|e)"         {h_rel};
-        k               0.5;
-        epsilon         0.5;
-        w               0.9;
+        U               {factor("U", 0.4 if relaxed else 0.7)};
+        "(h|e)"         {factor("h", 0.5 if relaxed else 0.9)};
+        k               {factor("k", 0.5)};
+        epsilon         {factor("epsilon", 0.5)};
+        w               {factor("w", 0.9)};
     }}
 }}"""
 
@@ -1271,6 +1307,24 @@ mergePatchPairs ();"""
     return bmd, topo, "interior"
 
 
+def _weather_backflow(field, initial):
+    """Use hourly inlet conditions whenever a pressure outlet reverses."""
+    return (
+        'type uniformInletOutlet;\nuniformInletValue tableFile;\n'
+        f'uniformInletValueCoeffs {{ file "$FOAM_CASE/0/air/{field}ambient"; }}\n'
+        f'value uniform {initial:.6g};'
+    )
+
+
+def _ambient_value(field, initial):
+    """Hourly far-field conditions from the district tutorial weather tables."""
+    return (
+        'type uniformFixedValue;\nuniformValue tableFile;\n'
+        f'uniformValueCoeffs {{ file "$FOAM_CASE/0/air/{field}ambient"; }}\n'
+        f'value uniform {initial:.6g};'
+    )
+
+
 def _write_canyon_case(model, root, wx):
     """Write all OpenFOAM 13 dictionaries for a structured street canyon UMCF case."""
     domain = model["mesh"]
@@ -1319,9 +1373,12 @@ patches
     # Air constant & system dictionaries
     dictionary(root / "constant/air/g", _gravity_dict(), kind="uniformDimensionedVectorField")
     dictionary(root / "constant/air/thermophysicalProperties", _air_thermophysical(1e5))
-    dictionary(root / "constant/air/momentumTransport", _air_momentum_transport())
-    dictionary(root / "system/air/fvSchemes", _air_fv_schemes(has_lad=has_veg))
-    dictionary(root / "system/air/fvSolution", _air_fv_solution(relaxed=not fine, has_veg=has_veg))
+    controls = model.get("air_solver", {})
+    dictionary(root / "constant/air/momentumTransport", _air_momentum_transport(controls))
+    dictionary(root / "system/air/fvSchemes", _air_fv_schemes(
+        has_lad=has_veg, upwind=controls.get("upwind", False)))
+    dictionary(root / "system/air/fvSolution", _air_fv_solution(
+        relaxed=not fine, has_veg=has_veg, controls=controls))
     dictionary(root / "system/air/fvConstraints", _air_fv_constraints())
 
     # Grass properties if any solid specifies grass_lai > 0
@@ -1416,7 +1473,8 @@ patches
                 f"value uniform {w_init:.6g};"
             )
         elif p == "outlet":
-            w_bc[p] = f"type inletOutlet;\ninletValue uniform {w_init:.6g};\nvalue uniform {w_init:.6g};"
+            w_bc[p] = (_weather_backflow("w", w_init) if model.get("humidity_reference_patch")
+                       else f"type inletOutlet;\ninletValue uniform {w_init:.6g};\nvalue uniform {w_init:.6g};")
         elif p in ("top", "side1", "side2"):
             w_bc[p] = "type slip;"
         elif p == "ground":
@@ -1967,8 +2025,11 @@ nSmoothScale 4;
 errorReduction 0.75;
 relaxed { maxNonOrtho 75; }""",
     )
-    dictionary(root / "system/fvSchemes", _air_fv_schemes(has_lad=has_veg))
-    dictionary(root / "system/fvSolution", _air_fv_solution(relaxed=True, has_veg=has_veg))
+    controls = model.get("air_solver", {})
+    schemes = _air_fv_schemes(has_lad=has_veg, upwind=controls.get("upwind", False))
+    solution = _air_fv_solution(relaxed=True, has_veg=has_veg, controls=controls)
+    dictionary(root / "system/fvSchemes", schemes)
+    dictionary(root / "system/fvSolution", solution)
 
     # Refinement box & safe locationInMesh
     b_bbox = domain.get("buildings_bbox") or domain["domain_bbox"]
@@ -2014,9 +2075,9 @@ relaxed { maxNonOrtho 75; }""",
 
     dictionary(root / "constant/air/g", _gravity_dict(), kind="uniformDimensionedVectorField")
     dictionary(root / "constant/air/thermophysicalProperties", _air_thermophysical(101325.0))
-    dictionary(root / "constant/air/momentumTransport", _air_momentum_transport())
-    dictionary(root / "system/air/fvSchemes", _air_fv_schemes(has_lad=has_veg))
-    dictionary(root / "system/air/fvSolution", _air_fv_solution(relaxed=True, has_veg=has_veg))
+    dictionary(root / "constant/air/momentumTransport", _air_momentum_transport(controls))
+    dictionary(root / "system/air/fvSchemes", schemes)
+    dictionary(root / "system/air/fvSolution", solution)
     dictionary(root / "system/air/fvConstraints", _air_fv_constraints())
 
     grass_patches, grass_lai = [], None
@@ -2054,15 +2115,13 @@ relaxed { maxNonOrtho 75; }""",
         encoding="utf-8",
     )
 
-    # Determine which lateral faces are windward inlets vs leeward outlets
-    # Outward normals: west (-1,0), east (+1,0), south (0,-1), north (0,+1)
-    side_normals = {"west": (-1.0, 0.0), "east": (1.0, 0.0), "south": (0.0, -1.0), "north": (0.0, 1.0)}
-    inlet_sides = {s for s, (nx_s, ny_s) in side_normals.items() if ux * nx_s + uy * ny_s < -1e-6}
-    if not inlet_sides:
-        inlet_sides = {"west"}
+    inlet_sides = _district_inlets(wx["wind_dir"])
 
     t_init = wx["Tambient"][0]
     w_init = wx["wambient"][0]
+    ambient_t = _ambient_value("T", t_init)
+    ambient_w = _ambient_value("w", w_init)
+    pressure_outlets = model.get("pressure_outlets", False)
     u_vec = f"({wx['wind_speed'] * ux:.6g} {wx['wind_speed'] * uy:.6g} 0)"
     solid_map = {name(r["name"]): r for r in solids}
 
@@ -2071,8 +2130,8 @@ relaxed { maxNonOrtho 75; }""",
     for p in all_patches:
         if p in inlet_sides:
             u_bc[p] = 'type atmBoundaryLayerInletVelocity;\n#include "include/ABLConditions"'
-            t_bc[p] = f'type uniformFixedValue;\nuniformValue tableFile;\nuniformValueCoeffs {{ file "$FOAM_CASE/0/air/Tambient"; }}\nvalue uniform {t_init:.6g};'
-            w_bc[p] = f'type uniformFixedValue;\nuniformValue tableFile;\nuniformValueCoeffs {{ file "$FOAM_CASE/0/air/wambient"; }}\nvalue uniform {w_init:.6g};'
+            t_bc[p] = ambient_t
+            w_bc[p] = ambient_w
             prgh_bc[p] = "type fixedFluxPressure;\ngradient uniform 0;\nvalue uniform 101325;"
             p_bc[p] = "type calculated;\nvalue uniform 101325;"
             k_bc[p] = 'type atmBoundaryLayerInletK;\n#include "include/ABLConditions"'
@@ -2080,10 +2139,16 @@ relaxed { maxNonOrtho 75; }""",
             nut_bc[p] = "type calculated;\nvalue uniform 0;"
             at_bc[p] = "type calculated;\nvalue uniform 0;"
             gcr_bc[p] = "type fixedValue;\nvalue uniform 0;"
-        elif p in side_normals:
-            u_bc[p] = f"type inletOutlet;\ninletValue uniform (0 0 0);\nvalue uniform {u_vec};"
-            t_bc[p] = f"type inletOutlet;\ninletValue uniform {t_init:.6g};\nvalue uniform {t_init:.6g};"
-            w_bc[p] = f"type inletOutlet;\ninletValue uniform {w_init:.6g};\nvalue uniform {w_init:.6g};"
+        elif p in ("west", "east", "north", "south"):
+            if pressure_outlets:
+                u_bc[p] = f"type pressureInletOutletVelocity;\nvalue uniform {u_vec};"
+                t_bc[p] = ambient_t
+                w_bc[p] = ambient_w
+            else:
+                u_bc[p] = f"type inletOutlet;\ninletValue uniform (0 0 0);\nvalue uniform {u_vec};"
+                t_bc[p] = f"type inletOutlet;\ninletValue uniform {t_init:.6g};\nvalue uniform {t_init:.6g};"
+                w_bc[p] = (_weather_backflow("w", w_init) if model.get("humidity_reference_patch")
+                           else f"type inletOutlet;\ninletValue uniform {w_init:.6g};\nvalue uniform {w_init:.6g};")
             prgh_bc[p] = "type fixedValue;\nvalue uniform 101325;"
             p_bc[p] = "type calculated;\nvalue uniform 101325;"
             k_bc[p] = "type zeroGradient;"
@@ -2093,6 +2158,8 @@ relaxed { maxNonOrtho 75; }""",
             gcr_bc[p] = "type fixedValue;\nvalue uniform 0;"
         elif p == "top":
             u_bc[p] = t_bc[p] = w_bc[p] = prgh_bc[p] = p_bc[p] = "type slip;"
+            if pressure_outlets:
+                t_bc[p] = ambient_t
             k_bc[p] = eps_bc[p] = nut_bc[p] = at_bc[p] = gcr_bc[p] = "type slip;"
         else:
             u_bc[p] = "type fixedValue;\nvalue uniform (0 0 0);"
@@ -3243,7 +3310,7 @@ def model_to_ham_request(model):
         max_solid_step = 30.0
         damping = None
 
-    return {
+    request = {
         "type": "HAMModel",
         "identifier": getattr(model, "identifier", "umcf_ham"),
         "mesh": mesh_dict,
@@ -3254,6 +3321,24 @@ def model_to_ham_request(model):
         "max_solid_step": max_solid_step,
         "damping": damping,
     }
+    if getattr(umcf, "humidity_reference_patch", None):
+        request["humidity_reference_patch"] = umcf.humidity_reference_patch
+    if getattr(ham_cfg, "pressure_outlets", False):
+        request["pressure_outlets"] = True
+    turb = getattr(ss, "turbulence_model", None)
+    # Older models may carry the generic SST default. The HAM writer
+    # supplies k and epsilon and cannot supply an omega equation.
+    if (getattr(ss, "solver", None) == SOLVER and
+            getattr(turb, "model_name", None) in ("kEpsilon", "RNGkEpsilon", "realizableKE")):
+        request["air_solver"] = {
+            "model": turb.model_name,
+            "nut_max_coeff": turb.nut_max_coeff,
+            "relaxation_factors": dict(ss.relaxation_factors),
+            "residual_controls": dict(ss.residual_controls),
+            "linear_tolerance": ss.linear_tolerance,
+            "upwind": ss.schemes_preset == "robust_first_order",
+        }
+    return request
 
 
 def _normalize_ham_request(model):
@@ -3284,7 +3369,7 @@ def write_ham_case(model, root, *, overwrite=False):
     has_ham = any(r["role"] in ("solid", "vegetation") for r in regions)
     wx = _resolve_weather(model["weather"])
 
-    dictionary(root / "system/controlDict", _control_dict(model, has_damping=is_district))
+    dictionary(root / "system/controlDict", _control_dict(model, is_district, wx["wind_dir"]))
     if is_district:
         _write_district_case(model, root, wx)
     else:
