@@ -434,12 +434,12 @@ def build_workflow_03():
         color_key="geo",
     )
     # 6 explicit surfaces matching both HB-Radiance and Butterfly patch identifiers
-    g_srf = b.planar_rect_surface("XY Plane", ("0", "0", "0"), "-16 To 16", "-16 To 16", 440, 120, nick="Ground Srf", preview=False)
-    r_srf = b.planar_rect_surface("XY Plane", ("0", "0", "3"), "-2 To 2", "-2 To 2", 440, 290, nick="Roof Srf", preview=False)
-    s_srf = b.planar_rect_surface("XZ Plane", ("0", "-2", "0"), "-2 To 2", "0 To 3", 440, 460, nick="South Srf", preview=False)
-    n_srf = b.planar_rect_surface("XZ Plane", ("0", "2", "0"), "-2 To 2", "0 To 3", 440, 630, nick="North Srf", preview=False)
-    w_srf = b.planar_rect_surface("YZ Plane", ("-2", "0", "0"), "-2 To 2", "0 To 3", 440, 800, nick="West Srf", preview=False)
-    e_srf = b.planar_rect_surface("YZ Plane", ("2", "0", "0"), "-2 To 2", "0 To 3", 440, 970, nick="East Srf", preview=False)
+    g_srf = b.planar_rect_surface("XY Plane", ("0", "0", "0"), "-16 To 16", "-16 To 16", 290, 120, nick="Ground Srf", preview=False)
+    r_srf = b.planar_rect_surface("XY Plane", ("0", "0", "3"), "-2 To 2", "-2 To 2", 290, 290, nick="Roof Srf", preview=False)
+    s_srf = b.planar_rect_surface("XZ Plane", ("0", "-2", "0"), "-2 To 2", "0 To 3", 290, 460, nick="South Srf", preview=False)
+    n_srf = b.planar_rect_surface("XZ Plane", ("0", "2", "0"), "-2 To 2", "0 To 3", 290, 630, nick="North Srf", preview=False)
+    w_srf = b.planar_rect_surface("YZ Plane", ("-2", "0", "0"), "-2 To 2", "0 To 3", 290, 800, nick="West Srf", preview=False)
+    e_srf = b.planar_rect_surface("YZ Plane", ("2", "0", "0"), "-2 To 2", "0 To 3", 290, 970, nick="East Srf", preview=False)
 
     # Honeybee Faces (exact identifiers match Butterfly patch names)
     hb_g = b.comp("HB Face", 740, 120, nick="HB ground", preview=False)
@@ -459,6 +459,12 @@ def build_workflow_03():
     ]
     hb_pavs = []
     for srf_c, pname, ftype, py in pav_specs:
+        # XZ and YZ construction planes face south and east. Offset the two
+        # opposing sensor grids into the exterior without moving the CFD faces.
+        if pname in ("pavilion_north", "pavilion_west"):
+            outward = b.comp("Flip", 395, py, nick="Flip " + pname[9:].title(), preview=False)
+            b.wire(srf_c, outward, "S", "S")
+            srf_c = outward
         hf = b.comp("HB Face", 740, py, nick="HB " + pname, preview=False)
         b.wire(srf_c, hf, "_geo", "S")
         b.attach_inputs(hf, [
@@ -616,11 +622,19 @@ def build_workflow_03():
     umcf_p = b.comp("BF UMCF Properties", 1900, 520, nick="UMCF Props")
     b.wire(mdl, umcf_p, "_model", "model")
     b.wire(m_feat, umcf_p, "features_", "R")
+    turbulence = b.comp("BF Turbulence Model", 1680, 1130)
+    b.attach_inputs(turbulence, [
+        ("_model_", b.panel("KEpsilon", 1440, 1060)),
+        ("_wall_treatment_", b.panel("atm_rough_wall", 1440, 1110, width=146)),
+        ("nut_max_coeff_", b.panel("1e6", 1440, 1160)),
+    ])
+    b.wire(turbulence, umcf_p, "turbulence_", "turbulence")
     b.attach_inputs(umcf_p, [
         ("_init_humidity_", b.panel("0.015", 1740, 480)),
         ("_ref_temp_c_", b.panel("30.0", 1740, 520)),
-        ("_end_time_", b.slider("EndTime", 150, 20, 500, 0, 1680, 565)),
+        ("_end_time_", b.slider("EndTime", 400, 20, 500, 0, 1680, 565)),
         ("_n_procs_", b.panel("1", 1740, 615)),
+        ("humidity_reference_", b.panel("inlet_xmin", 1740, 800)),
     ], gap_x=46.0)
 
     apply_rad = b.comp("BF Apply HB Radiance", 2260, 520, nick="Apply Radiance")

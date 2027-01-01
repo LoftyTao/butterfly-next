@@ -26,7 +26,7 @@ from butterfly.face import Face
 from butterfly.geometry import BoundingBox3D
 from butterfly.mesh import BlockMeshSettings, MeshSettings, SnappyHexMeshSettings
 from butterfly.model import Model
-from butterfly.solver import SolverSettings
+from butterfly.solver import KEpsilon, RealizableKE, SolverSettings
 from butterfly.zone import Zone
 from butterfly_umcf.properties import (
     HAMCouplingSettings,
@@ -87,6 +87,27 @@ def plan(name, hours=1, fine=False, iterations=None):
     return model.to_dict()
 
 
+def _air_settings(iterations, district=False):
+    """Use the tutorial air residuals independently of the hourly iteration cap."""
+    return SolverSettings(
+        solver="bfUrbanHAM",
+        dialect="foundation_v13",
+        steady=True,
+        end_time=float(iterations),
+        write_interval=min(iterations, max(10.0, iterations / 5.0)),
+        turbulence_model=(
+            RealizableKE("atm_rough_wall", nut_max_coeff=1e7) if district
+            else KEpsilon("atm_rough_wall", nut_max_coeff=1e6)
+        ),
+        residual_controls={"p_rgh": 1e-3, "U": 1e-4, "h": 1e-4, "w": 1e-4,
+                           "k": 1e-4, "epsilon": 1e-4},
+        relaxation_factors={"p_rgh": 0.5, "U": 0.4 if district else 0.7,
+                            "h": 0.5 if district else 0.72, "w": 0.45 if district else 0.9,
+                            "k": 0.5, "epsilon": 0.5},
+        schemes_preset="robust_first_order" if district else "standard_second_order",
+    )
+
+
 def build_model(name, hours=1, fine=False, iterations=None):
     """Build a unified Butterfly ``Model`` for one of the 6 official UMCF tutorials."""
     if name not in TUTORIALS:
@@ -105,17 +126,12 @@ def build_model(name, hours=1, fine=False, iterations=None):
                 cell_size=5.0,
             ),
         )
-        iters = iterations or (1000 if fine else 120)
+        iters = 1000 if iterations is None else iterations
         model = Model(
             identifier=name,
             surfaces=surfaces,
             mesh_settings=mesh_settings,
-            solver_settings=SolverSettings(
-                solver="bfUrbanHAM",
-                dialect="foundation_v13",
-                steady=True,
-                end_time=float(iters),
-            ),
+            solver_settings=_air_settings(iters),
             study_type="umcf",
         )
         umcf = model.properties.umcf
@@ -124,6 +140,7 @@ def build_model(name, hours=1, fine=False, iterations=None):
 
         ham_regions = []
         if "HAM" in name:
+            umcf.humidity_reference_patch = "auto"
             brick_wall = HAMMaterialLayer(
                 zone="brick", model="Hamstad5Brick", thickness=0.09, n_layers=10,
                 density=1600.0, capacity=1000.0, conductivity=0.682,
@@ -225,22 +242,18 @@ def build_model(name, hours=1, fine=False, iterations=None):
         ),
         snappy_hex_mesh=SnappyHexMeshSettings(location_in_mesh=Point3D(1.0, 1.0, 1.0)),
     )
-    iters = iterations or (60 if not name.endswith("_veg") else 30)
+    iters = 2000 if iterations is None else iterations
     model = Model(
         identifier=name,
         surfaces=[f_bldgs, f_ground],
         mesh_settings=mesh_settings,
-        solver_settings=SolverSettings(
-            solver="bfUrbanHAM",
-            dialect="foundation_v13",
-            steady=True,
-            end_time=float(iters),
-        ),
+        solver_settings=_air_settings(iters, district=True),
         study_type="umcf",
     )
     umcf = model.properties.umcf
     umcf.solver_module = "bfUrbanHAM"
     umcf.multi_region = True
+    umcf.humidity_reference_patch = "auto"
     umcf.weather = UMCFWeatherConfig(wind_speed=5.0, wind_dir=270.0)
 
     b_l1 = HAMMaterialLayer(
@@ -293,7 +306,7 @@ def build_model(name, hours=1, fine=False, iterations=None):
         hours=hours,
         iterations=iters,
         max_solid_step=100.0,
-        damping=60.0,
+        pressure_outlets=True,
         mesh_mode="snappy_hex_mesh",
         fine_grid=fine,
         roughness_z0=0.05,
@@ -307,8 +320,12 @@ if __name__ == "__main__":
     cli.add_argument("name", choices=TUTORIALS)
     cli.add_argument("output")
     cli.add_argument("--hours", type=int, default=1)
+    cli.add_argument("--iterations", type=int, help="Maximum air iterations per weather hour.")
     cli.add_argument("--fine", action="store_true")
     args = cli.parse_args()
+    if args.iterations is not None and args.iterations < 1:
+        cli.error("--iterations must be positive")
     Path(args.output).write_text(
-        json.dumps(plan(args.name, args.hours, args.fine), indent=2) + "\n", encoding="utf-8"
+        json.dumps(plan(args.name, args.hours, args.fine, args.iterations), indent=2) + "\n",
+        encoding="utf-8",
     )

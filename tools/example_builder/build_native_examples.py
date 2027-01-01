@@ -830,6 +830,25 @@ def _add_cfd_postprocess(
 # 1. UMCF Official Tutorial Replicas (01..06) — Unified UMCF + HAM Workflow
 # ---------------------------------------------------------------------------
 
+def _attach_ham_air(b, props, has_ham, district=False):
+    """Expose the tutorial air equation controls separately from the hour count."""
+    turb = b.comp("BF Turbulence Model", 190, 735)
+    b.attach_inputs(turb, [
+        ("_model_", b.panel("RealizableKE" if district else "KEpsilon", 10, 660)),
+        ("_wall_treatment_", b.panel("atm_rough_wall", 10, 710, width=146)),
+        ("nut_max_coeff_", b.panel("1e7" if district else "1e6", 10, 760)),
+    ])
+    b.wire(turb, props, "turbulence_", "turbulence")
+    if has_ham:
+        b.wire(b.panel("auto", 152, 850, nick="Humidity inlet", width=166, height=38),
+               props, "humidity_reference_")
+    scheme = "robust_first_order" if district else "standard_second_order"
+    b.wire(b.panel(scheme, 152, 908, nick="Air scheme", width=206, height=38),
+           props, "air_scheme_")
+    if district:
+        b.wire(b.toggle("Pressure outlets", True, 152, 970), props, "pressure_outlets_")
+
+
 def build_umcf_street_canyon(variant):
     """Build UMCF official tutorial replicas 01..04 using BF Room + BF HAM Set + BF UMCF."""
     titles = {
@@ -1003,12 +1022,13 @@ def build_umcf_street_canyon(variant):
             b.wire(fm, umcf_props, "features_", "R")
 
     b.attach_inputs(umcf_props, [
-        ("_end_time_", b.slider("Air Iterations", 120, 10, 1000, 0, 160, 260)),
+        ("_end_time_", b.slider("Air Iterations", 1000, 10, 2000, 0, 160, 260)),
         ("_solver_", b.panel("bfUrbanHAM", 220, 305)),
         ("_hours_", b.slider("Hours (1-24)", 1, 1, 24, 0, 160, 345)),
         ("_max_step_", b.slider("Solid Step (s)", 30, 5, 120, 0, 160, 390)),
         ("fine_grid_", b.toggle("Fine Grid", False, 240, 435)),
     ])
+    _attach_ham_air(b, umcf_props, has_ham)
 
     runner = b.comp("BF Run UMCF", 940, 240)
     b.wire(umcf_props, runner, "_model", "model")
@@ -1208,13 +1228,13 @@ def build_umcf_district(variant):
     if veg_comp is not None:
         b.wire(veg_comp, umcf_props, "features_", "feature", faint=True)
     b.attach_inputs(umcf_props, [
-        ("_end_time_", b.slider("Air Iterations", 30 if has_veg else 60, 5, 1000, 0, 160, 260)),
+        ("_end_time_", b.slider("Air Iterations", 2000, 5, 4000, 0, 160, 260)),
         ("_solver_", b.panel("bfUrbanHAM", 220, 305)),
         ("_hours_", b.slider("Hours (1-24)", 1, 1, 24, 0, 160, 345)),
         ("_max_step_", b.slider("Solid Step (s)", 100, 10, 300, 0, 160, 390)),
-        ("damping_", b.slider("Damping (m)", 60, 20, 100, 0, 160, 435)),
-        ("fine_grid_", b.toggle("Fine Grid", False, 240, 480)),
+        ("fine_grid_", b.toggle("Fine Grid", False, 240, 435)),
     ])
+    _attach_ham_air(b, umcf_props, True, district=True)
 
     runner = b.comp("BF Run UMCF", 960, 240)
     b.wire(umcf_props, runner, "_model", "model")
@@ -1664,7 +1684,7 @@ def build_benchmark_channel(variant):
         ("_end_time_", b.slider("Iterations", end_t, 50, 2000, 0, 80, 210)),
         ("_write_", b.toggle("Write Only", False, 160, 265)),
         ("run_", b.toggle("Run CFD", False, 160, 310)),
-    ])
+    ] + ([] if is_duct else [("linear_tolerance_", b.panel("1e-10", 160, 365))]))
     b.attach_report(rec, nick="Solver Report", width=250, height=110)
     b.end_stage()
 
@@ -1696,9 +1716,9 @@ def build_classic_case(variant):
             "通过 BF Auto Mesh + BF Indoor Airflow Recipe 分析弯道内外侧压差与二次流。",
         ),
         "04_heated_cavity": (
-            "经典流场 04 · 侧壁温差自然对流方腔（Heated Cavity）",
-            "全原生 GH Domain Box 方腔（1×0.1×1 m）+ 左右冷热壁面（30°C / 20°C），\n"
-            "开启热压浮力求解自然对流环流与温度分层。",
+            "封闭热方腔自然对流（Heated Cavity）",
+            "左右壁面分别保持 30°C 与 20°C，上下壁绝热。\n"
+            "单层结构化网格沿冷热壁和顶底面加密，采用 k-ω SST 稳态模型。",
         ),
         "05_tower_district": (
             "经典流场 05 · 高层塔楼与街区行人风环境（Tower District）",
@@ -1751,7 +1771,7 @@ def build_classic_case(variant):
         for idx, ss in enumerate((s_f1, s_f2, s_b1, s_b2)):
             b.wire(ss, sym_geo, idx, "S")
         bc_sym = b.comp("BF Boundary Condition", 820, 1160, nick="Symmetry BC")
-        b.attach_inputs(bc_sym, [("_bc_type_", b.panel("SymmetryBC", 680, 1160))])
+        b.attach_inputs(bc_sym, [("_bc_type_", b.panel("symmetry", 680, 1160))])
         f_sym = b.comp("BF Face", 1120, 920, nick="symmetry")
         b.wire(sym_geo, f_sym, "_geo", "R")
         b.wire(bc_sym, f_sym, "_bc_", "bc")
@@ -1814,7 +1834,7 @@ def build_classic_case(variant):
         b.wire(s_frt, sym_geo, 0, "S")
         b.wire(s_bck, sym_geo, 1, "S")
         bc_sym = b.comp("BF Boundary Condition", 820, 920, nick="Symmetry BC")
-        b.attach_inputs(bc_sym, [("_bc_type_", b.panel("SymmetryBC", 680, 920))])
+        b.attach_inputs(bc_sym, [("_bc_type_", b.panel("symmetry", 680, 920))])
         f_sym = b.comp("BF Face", 1120, 800, nick="symmetry")
         b.wire(sym_geo, f_sym, "_geo", "R")
         b.wire(bc_sym, f_sym, "_bc_", "bc")
@@ -1853,7 +1873,7 @@ def build_classic_case(variant):
         b.wire(f_out, faces_m, 3, "faces")
         domain_geo_for_mesh = room
         loc_in_mesh_str = "4.5,0.1,1.5"
-        cell_sz, buoyant, turb_name, end_iters = "0.12", False, "KOmegaSST", 1000
+        cell_sz, buoyant, turb_name, end_iters = "0.12", False, "KOmegaSST", 2000
         probe_spec = ("0", "0.1", "0", "9.0", "3.0", "90", "30", "XZ Plane")
         fields_txt = "U\np"
 
@@ -1959,20 +1979,20 @@ def build_classic_case(variant):
         b.wire(f_cold, s_cold, "_bf_objs", "matched")
         b.wire(bc_cold, s_cold, "_bc", "bc")
 
-        # Set Front (-Y) and Back (+Y) faces to Symmetry for true 2D natural convection
-        bc_sym = b.comp("BF Boundary Condition", 1120, 820, nick="Symmetry BC")
-        b.attach_inputs(bc_sym, [("_bc_type_", b.panel("SymmetryBC", 980, 820))])
+        # The transverse direction has exactly one cell.
+        bc_sym = b.comp("BF Boundary Condition", 1120, 820, nick="2D Empty")
+        b.attach_inputs(bc_sym, [("_bc_type_", b.panel("EmptyBC", 980, 820))])
         f_sym1 = b.comp("BF Filter Faces", 1080, 680, nick="Front (-Y)")
         b.wire(f_cold, f_sym1, "_bf_objs", "unmatched", faint=True)
         b.attach_inputs(f_sym1, [("normal_dir_", b.panel("-Y", 960, 710))])
-        s_sym1 = b.comp("BF Set Boundary Condition", 1420, 680, nick="Set Front Sym")
+        s_sym1 = b.comp("BF Set Boundary Condition", 1420, 680, nick="Set Front Empty")
         b.wire(f_sym1, s_sym1, "_bf_objs", "matched")
         b.wire(bc_sym, s_sym1, "_bc", "bc")
 
         f_sym2 = b.comp("BF Filter Faces", 1080, 960, nick="Back (+Y)")
         b.wire(f_sym1, f_sym2, "_bf_objs", "unmatched", faint=True)
         b.attach_inputs(f_sym2, [("normal_dir_", b.panel("+Y", 960, 990))])
-        s_sym2 = b.comp("BF Set Boundary Condition", 1420, 960, nick="Set Back Sym")
+        s_sym2 = b.comp("BF Set Boundary Condition", 1420, 960, nick="Set Back Empty")
         b.wire(f_sym2, s_sym2, "_bf_objs", "matched")
         b.wire(bc_sym, s_sym2, "_bc", "bc")
 
@@ -1982,9 +2002,7 @@ def build_classic_case(variant):
         b.wire(s_sym1, faces_m, 2, "bf_objs")
         b.wire(s_sym2, faces_m, 3, "bf_objs")
         b.wire(f_sym2, faces_m, 4, "unmatched")
-        domain_geo_for_mesh = room
-        loc_in_mesh_str = "0.5,0.05,0.5"
-        cell_sz, buoyant, turb_name, end_iters = "0.05", True, "Laminar", 800
+        buoyant, turb_name, end_iters = True, "KOmegaSST", 6000
         probe_spec = ("0", "0.05", "0", "1.0", "1.0", "40", "40", "XZ Plane")
         fields_txt = "U\nT\np_rgh"
 
@@ -2032,7 +2050,7 @@ def build_classic_case(variant):
 
         faces_m = wt
         domain_geo_for_mesh = wt
-        cell_sz, buoyant, turb_name, end_iters = "6.0", False, "RealizableKE", 400
+        cell_sz, buoyant, turb_name, end_iters = "6.0", False, "RealizableKE", 1000
         probe_spec = ("-44", "-39", "1.5", "104", "78", "80", "60", "XY Plane")
         fields_txt = "U\np"
 
@@ -2080,7 +2098,7 @@ def build_classic_case(variant):
         for idx, ss in enumerate(sym_srfs):
             b.wire(ss, sym_m, idx, "S")
         bc_sym = b.comp("BF Boundary Condition", 840, 1760, nick="Symmetry BC")
-        b.attach_inputs(bc_sym, [("_bc_type_", b.panel("SymmetryBC", 700, 1760))])
+        b.attach_inputs(bc_sym, [("_bc_type_", b.panel("symmetry", 700, 1760))])
         f_sym = b.comp("BF Face", 1140, 1560, nick="symmetry")
         b.wire(sym_m, f_sym, "_geo", "R")
         b.wire(bc_sym, f_sym, "_bc_", "bc")
@@ -2121,15 +2139,17 @@ def build_classic_case(variant):
         b.wire(f_out, faces_m, 4, "faces")
         domain_geo_for_mesh = room
         loc_in_mesh_str = "6.0,0.2,2.0"
-        cell_sz, buoyant, turb_name, end_iters = "0.25", True, "RealizableKE", 800
+        cell_sz, buoyant, turb_name, end_iters = "0.25", True, "RealizableKE", 3500
         probe_spec = ("0", "0.2", "0", "12.0", "6.5", "60", "32", "XZ Plane")
         fields_txt = "U\nT\np_rgh"
     b.end_stage()
 
     # Stage 2: Mesh & Model
+    cavity = variant == "04_heated_cavity"
     b.begin_stage(
         "2 :: 网格设置与 BF Model",
-        "自动配置背景块网格与 SnappyHexMesh 贴体参数，组装标准 BF Model。",
+        ("Box Corners 读取方腔角点。X 和 Z 各用两段对称分级，Y 方向为一层 empty。"
+         if cavity else "自动配置背景块网格与 SnappyHexMesh 贴体参数，组装标准 BF Model。"),
         color_key="mesh",
     )
     if is_outdoor:
@@ -2137,6 +2157,21 @@ def build_classic_case(variant):
         b.wire(domain_geo_for_mesh, snappy, "block_mesh_", "block_mesh", faint=True)
         b.wire(domain_geo_for_mesh, snappy, "loc_in_mesh_", "loc_in_mesh", faint=True)
         mesh_src, mesh_port = snappy, "mesh_settings"
+    elif cavity:
+        corners = b.comp("Box Corners", 100, 210)
+        b.wire(cav, corners, 0, "B", faint=True)
+        block = b.comp("BF BlockMesh Settings", 270, 210)
+        b.wire(corners, block, "_min_pt", "A")
+        b.wire(corners, block, "_max_pt", "G")
+        grading = b.comp("BF Mesh Grading", 560, 210)
+        b.wire(block, grading, "_block_mesh", "block_mesh")
+        ratio = b.panel("0.5 0.5 22\n0.5 0.5 0.045454545454545456", 140, 420,
+                        nick="X / Z grading", width=268, height=66)
+        b.wire(ratio, grading, "x_")
+        b.wire(ratio, grading, "z_")
+        b.wire(b.panel("56\n1\n56", 253, 510, nick="Cells X / Y / Z", width=155, height=80),
+               grading, "n_cells_")
+        mesh_src, mesh_port = grading, "block_mesh"
     else:
         am = b.comp("BF Auto Mesh", 460, 200)
         b.wire(domain_geo_for_mesh, am, "_domain", "room", faint=True)
@@ -2147,7 +2182,9 @@ def build_classic_case(variant):
             b.wire(loc_pt, am, "loc_in_mesh_")
         mesh_src, mesh_port = am, "mesh_settings"
 
-    mdl = b.comp("BF Model", 840, 220)
+    mdl = b.comp("BF Model", 1020 if cavity else 840, 220)
+    if cavity:
+        b.wire(room, mdl, "rooms_", "room", faint=True)
     b.wire(faces_m, mdl, "faces_", "faces" if is_outdoor else "R", faint=True)
     b.flatten(mdl, "faces_")
     b.wire(mesh_src, mdl, "mesh_settings_", mesh_port)
@@ -2164,7 +2201,10 @@ def build_classic_case(variant):
         color_key="solve",
     )
     turb = b.comp("BF Turbulence Model", 240, 140)
-    b.attach_inputs(turb, [("_model_", b.panel(turb_name, 100, 140))])
+    turb_inputs = [("_model_", b.panel(turb_name, 100, 140))]
+    if is_outdoor:
+        turb_inputs.append(("nut_max_coeff_", b.panel("1e7", 100, 190)))
+    b.attach_inputs(turb, turb_inputs)
 
     if is_outdoor:
         rec = b.comp("BF Outdoor Wind Recipe", 620, 240)
@@ -2176,15 +2216,22 @@ def build_classic_case(variant):
             ("run_", b.toggle("Run CFD", False, 420, 330)),
         ])
     else:
-        rec = b.comp("BF Indoor Airflow Recipe", 620, 240)
+        rec = b.comp("BF Indoor Airflow Recipe", 740 if cavity else 620, 240)
         b.wire(turb, rec, "turbulence_", "turbulence")
         b.wire(mdl, rec, "model_", "model", faint=True)
-        b.attach_inputs(rec, [
+        params = [
             ("_buoyant_", b.toggle("Buoyant", buoyant, 420, 170)),
-            ("_end_time_", b.slider("Iterations", end_iters, 50, 2000, 0, 340, 230)),
+            ("_end_time_", b.slider("Iterations", end_iters, 50, max(2000, end_iters), 0, 340, 230)),
             ("_write_", b.toggle("Write Only", False, 420, 285)),
             ("run_", b.toggle("Run CFD", False, 420, 330)),
-        ])
+        ]
+        if cavity:
+            params.extend([
+                ("_ref_temp_c_", b.panel("25", 420, 220, nick="Initial T (C)", width=127, height=38)),
+                ("_non_ortho_", b.panel("0", 420, 350, nick="Non-orthogonal", width=145, height=38)),
+                ("robust_buoyancy_", b.toggle("Robust buoyancy", True, 420, 430)),
+            ])
+        b.attach_inputs(rec, params)
     b.attach_report(rec, nick="Solver Report", width=250, height=110)
     b.end_stage()
 

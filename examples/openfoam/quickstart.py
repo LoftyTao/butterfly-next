@@ -61,7 +61,10 @@ def water_channel():
         "umcf_demo", surfaces=surfaces, mesh_settings=mesh, study_type="umcf",
         solver_settings=SolverSettings(
             solver="urbanMicroclimate", steady=True, turbulence_model=KEpsilon(),
-            end_time=20, write_interval=20,
+            end_time=300, write_interval=60,
+            relaxation_factors={
+                "p_rgh": 0.2, "U": 0.35, "h": 0.4, "w": 0.45, "k": 0.7, "epsilon": 0.5,
+            },
         ),
     )
     umcf = model.properties.umcf

@@ -157,6 +157,25 @@ def test_ham_replicas_generate_fresh_of13_inputs(tmp_path, monkeypatch):
             text = (root/'system/controlDict').read_text()
             assert 'application bfUrbanHAM;' in text and 'endTime 28800;' in text
             assert 'functions' not in text and 'runTimeModifiable true;' in text
+            district = name.startswith('wind')
+            assert 'maxFluidIteration {};'.format(2000 if district else 1000) in text
+            if 'HAM' in name:
+                inlet = 'west' if district else 'inlet'
+                assert 'humidityReferencePatch {};'.format(inlet) in text
+            else:
+                assert 'humidityReferencePatch' not in text
+            air = (root/'system/air/fvSolution').read_text()
+            controls = air.split('residualControl')[1].split('{')[1].split('}')[0]
+            targets = {k.strip('"'): float(v.rstrip(';')) for k, v in
+                       (line.split() for line in controls.splitlines() if line.strip())}
+            expected = {'p_rgh': 1e-3, 'U': 1e-4, '(h|e)': 1e-4, 'w': 1e-4,
+                        '(k|epsilon|omega)': 1e-4}
+            if name.endswith('_veg'):
+                expected['Tl'] = 1e-4
+            assert targets == expected
+            ras = (root/'constant/air/momentumTransport').read_text().split()
+            assert ras[ras.index('RASModel')+1] == ('realizableKE;' if district else 'kEpsilon;')
+            assert float(ras[ras.index('nutMaxCoeff')+1].rstrip(';')) == (1e7 if district else 1e6)
             assert steps[0][0] == 'blockMesh'
             assert any(s[0] == 'calcLAI' for s in steps) == name.endswith('_veg')
             assert any(s[0] == 'viewFactorsGen' for s in steps) == ('HAM' in name)
@@ -167,6 +186,10 @@ def test_ham_replicas_generate_fresh_of13_inputs(tmp_path, monkeypatch):
                 assert 'transform none;' in (root/'system/vegetation/changeDictionaryDict').read_text()
                 assert 'LAD 1);' in (root/'system/air/setFieldsDict').read_text()
             if name.startswith('wind'):
+                assert 'blending true;' not in text
+                assert (root/'0/air/U').read_text().count('pressureInletOutletVelocity') == 3
+                assert (root/'0/air/T').read_text().count('uniformFixedValue') == 5
+                assert (root/'0/air/w').read_text().count('uniformFixedValue') == 4
                 assert 'cellZone all;' in (root/'system/air/fvConstraints').read_text()
                 ext = (root/'system/ground/extrudeMeshDict_ground_layer1').read_text()
                 assert 'nLayers' in ext.split('linearNormalCoeffs')[1]
@@ -178,6 +201,26 @@ def test_ham_replicas_generate_fresh_of13_inputs(tmp_path, monkeypatch):
                 write_ham_case(model, root)
     with pytest.raises(ValueError):
         workflow._environment('foundation_v12')
+
+
+def test_ham_explicit_settings_override_only_requested_fields(tmp_path, monkeypatch):
+    from butterfly_umcf.ham import write_ham_case
+    monkeypatch.syspath_prepend(str(ROOT / 'examples/openfoam/umcf'))
+    plans = importlib.import_module('plans')
+    model = plans.build_model('windAroundBuildings_CFDHAM', iterations=17)
+    model.properties.umcf.weather.wind_dir = 90.0
+    ss = model.solver_settings
+    ss.residual_controls.update({'k': 3e-5, 'epsilon': 7e-5})
+    ss.linear_tolerance = 1e-11
+    write_ham_case(model.to_dict(), tmp_path)
+    control = (tmp_path/'system/controlDict').read_text()
+    assert 'maxFluidIteration 17;' in control
+    assert 'humidityReferencePatch east;' in control
+    air = (tmp_path/'system/air/fvSolution').read_text()
+    assert air.count('1e-11;') == 3
+    criteria = air.split('residualControl')[1].split('}')[0].split()
+    for k, v in {'k': 3e-5, 'epsilon': 7e-5, 'p_rgh': 1e-3, 'U': 1e-4}.items():
+        assert float(criteria[criteria.index(k)+1].rstrip(';')) == v
 
 
 def test_ham_inputs_drive_mesh_weather_and_physics(tmp_path, monkeypatch):
@@ -271,3 +314,45 @@ def test_coupled_ham_generated_case_live(tmp_path, monkeypatch):
     assert all(r['passed'] for r in result['mesh'].values())
     for field in ('air/U', 'air/T', 'air/w', 'street/Ts', 'street/pc', 'street/ws'):
         assert (tmp_path/'generated/3600'/(field+'.gz')).is_file()
+
+
+@pytest.mark.wsl_live
+def test_ham_uniform_humidity_requires_homogeneous_equation(tmp_path, monkeypatch):
+    """A wall and inlet agree only in hour two. Keep both nonuniform solutions."""
+    import gzip
+    import re
+    from butterfly_openfoam.wsl import WSLConfig, detect_environment, run_command
+    from butterfly_umcf import ham
+
+    cfg = WSLConfig()
+    env = detect_environment(cfg)
+    if not env.openfoam_available or env.openfoam_version != '13':
+        pytest.skip('Requires Foundation 13')
+    if run_command('test -x "{}/bin/bfUrbanHAM"'.format(ham.HAM_ROOT),
+                   config=cfg, check=False).returncode:
+        pytest.skip('Build the OF13 HAM solver first')
+
+    monkeypatch.syspath_prepend(str(ROOT / 'examples/openfoam/umcf'))
+    plans = importlib.import_module('plans')
+    model = plans.build_model('streetCanyon_CFD', hours=3, iterations=4)
+    model.properties.umcf.humidity_reference_patch = 'inlet'
+    # The fixed wall humidity in this air-only example is 0.008.
+    weather = list(ham.ZURICH_SUMMER_24H['wambient'])
+    weather[1:4] = [0.007, 0.008, 0.007]
+    monkeypatch.setitem(ham.ZURICH_SUMMER_24H, 'wambient', weather)
+    case = tmp_path/'humidity'
+    ham.run_ham(case, model, config=cfg)
+    log = (case/'log.bfUrbanHAM').read_text(errors='replace')
+    hours = log.split('air region solution ended in')[:-1]
+    assert len(hours) == 3
+    marker = 'uniform inlet solution satisfies the source-free steady equation exactly'
+    assert [marker in hour for hour in hours] == [False, True, False]
+    residuals = [float(x) for x in re.findall('Solving for w, Initial residual = ([^,]+)', hours[1])]
+    assert residuals[0] > 0 and residuals[-1] == 0
+    for step in (3600, 7200, 10800):
+        with gzip.open(case/str(step)/'air/w.gz', 'rt') as stream:
+            internal = stream.read().split('internalField')[1].split(';')[0].split()
+        if step == 7200:
+            assert internal == ['uniform', '0.008']
+        else:
+            assert internal[0] == 'nonuniform'
