@@ -33,6 +33,7 @@ def run_gh(monkeypatch, capsys):
     gh.document_counter = lambda name: 1
     gh.wrap_output = list
     geom = ModuleType('ladybug_rhino.togeometry')
+    geom.to_vector3d = lambda value: value
     geom.to_face3d = geom.to_mesh3d = geom.to_polyface3d = geom.to_point3d = (
         lambda obj: pytest.fail('Expected Ladybug geometry'))
     output = ModuleType('ladybug_rhino.fromgeometry')
@@ -60,6 +61,15 @@ def run_gh(monkeypatch, capsys):
         return result
 
     return run
+
+
+@pytest.mark.parametrize('label, planar', [
+    ('SymmetryBC', True), (5, True), ('symmetryPlane', True), ('symmetry', False),
+])
+def test_symmetry_choice_preserves_planar_default(run_gh, label, planar):
+    bc = run_gh('Boundary_Condition', _bc_type_=label)['bc']
+    assert bc.planar is planar
+    assert bc.to_dict() == {'type': 'SymmetryBC', 'planar': planar}
 
 
 def test_quick_ports_and_hints(tmp_path):

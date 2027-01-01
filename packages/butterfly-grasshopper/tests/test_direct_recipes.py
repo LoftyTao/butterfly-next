@@ -12,14 +12,16 @@ from butterfly.model import Model
 from butterfly.probe import ProbeCloud
 from butterfly.result import ProbeResult
 from butterfly.room import Room
-from butterfly.solver import RegionSpec, SolidMaterial
+from butterfly.solver import (
+    IndoorBuoyancyRecipe, OutdoorWindRecipe, RegionSpec, SolidMaterial, SolverSettings,
+)
 from butterfly_grasshopper import bridge
 from butterfly_grasshopper.manifest import parse_component_file
 from butterfly_grasshopper.solution import ButterflySolution
 from butterfly_grasshopper.windstudy import WindStudySolution, wind_settings
 from butterfly_openfoam.cli import openfoam
 from butterfly_openfoam.dialect import get_dialect
-from butterfly_schema import turbulence as turbulence_schema
+from butterfly_schema import solver as solver_schema, turbulence as turbulence_schema
 from butterfly_umcf.cli import umcf
 from test_multiregion_components import _exec_gh
 
@@ -85,7 +87,7 @@ def _real_write(args, **kwargs):
     return _response(json.loads(result.output))
 
 
-@pytest.mark.parametrize('kind', ['KEpsilon', 'RNGKEpsilon', 'RealizableKE'])
+@pytest.mark.parametrize('kind', ['KEpsilon', 'RNGKEpsilon', 'RealizableKE', 'KOmegaSST'])
 def test_abl_viscosity_limit_is_opt_in_and_survives_direct_recipe(monkeypatch, tmp_path, kind):
     monkeypatch.setattr(bridge, 'run_butterfly_cli', _real_write)
     defaults = _gh(monkeypatch, 'Turbulence_Model', _model_=kind)['turbulence']
@@ -118,13 +120,130 @@ def test_bad_viscosity_limit(monkeypatch, bad):
         turbulence_schema.KEpsilon(nut_max_coeff=bad)
 
 
-def test_only_epsilon_models_offer_the_limit(monkeypatch):
+def test_viscosity_limit_requires_supported_two_equation_model(monkeypatch):
     with pytest.raises(ValueError, match='nut_max_coeff'):
         _gh(monkeypatch, 'Turbulence_Model', _model_='Laminar', nut_max_coeff_=1e7)
     with pytest.raises(ValueError):
-        turbulence_schema.KOmegaSST(nut_max_coeff=1e7)
+        turbulence_schema.SpalartAllmaras(nut_max_coeff=1e7)
+    with pytest.raises(ValueError, match='nutMaxCoeff'):
+        get_dialect('foundation_v13').build_turbulence_dict('RAS', 'SpalartAllmaras', nut_max_coeff=1e7)
     _, default = get_dialect('foundation_v13').build_turbulence_dict('RAS', 'kEpsilon')
     assert 'nutMaxCoeff' not in default.to_string()
+
+
+def test_wind_momentum_relaxation_does_not_change_residual_targets(monkeypatch):
+    default = OutdoorWindRecipe()
+    assert 'momentum_relaxation' not in default.to_dict()
+    assert default.to_solver_settings().relaxation_factors['U'] == 0.7
+    out = _gh(monkeypatch, OUTDOOR, momentum_relaxation_='0.45')
+    data = out['recipe'].to_dict()
+    assert solver_schema.OutdoorWindRecipe.model_validate(data).momentum_relaxation == 0.45
+    ss = OutdoorWindRecipe.from_dict(data).to_solver_settings()
+    assert ss.relaxation_factors['U'] == 0.45
+    assert ss.residual_controls == default.to_solver_settings().residual_controls
+    with pytest.raises(ValueError):
+        OutdoorWindRecipe(momentum_relaxation=0)
+
+
+def test_poiseuille_tightens_matrices_only(monkeypatch, tmp_path):
+    from butterfly_openfoam.writer import write_openfoam_case
+    out = _gh(monkeypatch, 'Incompressible_Recipe', _nu_=0.001, linear_tolerance_='1e-10')
+    model = _inputs(INDOOR)['model_']
+    ss = out['solver_settings']
+    assert ss.residual_controls == {'p': 1e-6, 'U': 1e-7}
+    assert 'linear_tolerance' not in SolverSettings().to_dict()
+    assert solver_schema.SolverSettings.model_validate(ss.to_dict()).linear_tolerance == 1e-10
+    model.solver_settings = SolverSettings.from_dict(ss.to_dict())
+    write_openfoam_case(model, tmp_path)
+    text = (tmp_path / 'system' / 'fvSolution').read_text().split()
+    values = [float(text[i+1].rstrip(';')) for i, k in enumerate(text) if k == 'tolerance']
+    assert len(values) >= 2 and set(values) == {1e-10}
+    control = text[text.index('residualControl'):]
+    assert float(control[control.index('U') + 1].rstrip(';')) == 1e-7
+
+
+def test_cavity_recipe_preserves_thermal_targets(monkeypatch):
+    standard = IndoorBuoyancyRecipe()
+    assert 'robust_numerics' not in standard.to_dict()
+    assert standard.to_solver_settings().schemes_preset == 'standard_second_order'
+    turb = _gh(monkeypatch, 'Turbulence_Model', _model_='KOmegaSST')['turbulence']
+    out = _gh(monkeypatch, INDOOR, _buoyant_=True, robust_buoyancy_=True,
+              _ref_temp_c_=25, _non_ortho_=0, turbulence_=turb)
+    data = out['recipe'].to_dict()
+    assert solver_schema.IndoorBuoyancyRecipe.model_validate(data).robust_numerics
+    settings = IndoorBuoyancyRecipe.from_dict(data).to_solver_settings()
+    assert settings.schemes_preset == 'robust_first_order'
+    assert settings.relaxation_factors['U'] == 0.15
+    assert settings.linear_tolerance == 1e-9
+    assert settings.n_non_orthogonal_correctors == 0
+    assert settings.fluid_properties.reference_temperature_k == 298.15
+    assert settings.residual_controls == {
+        'p_rgh': 1e-4, 'U': 1e-4, 'h': 1e-4, 'k': 1e-4, 'omega': 1e-4}
+    with pytest.raises(ValueError, match='buoyant flow'):
+        _gh(monkeypatch, INDOOR, robust_buoyancy_=True)
+
+
+def test_multiregion_residuals_and_matrix_tolerance_are_independent(monkeypatch, tmp_path):
+    monkeypatch.setattr(bridge, 'run_butterfly_cli', _real_write)
+    inputs = _inputs(MULTI)
+    out = _gh(monkeypatch, MULTI, _folder_=str(tmp_path), _write_=True,
+              linear_tolerance_='1e-10', residual_='1e-4', turbulence_residual_='5e-3', **inputs)
+    assert not out['_warnings'], out['_report']
+    assert inputs['_solid_regions'][0].residual_controls == {}
+    settings = Model.from_bfjson(str(tmp_path / 'case.bfjson')).solver_settings
+    solver_schema.SolverSettings.model_validate(settings.to_dict())
+    assert settings.linear_tolerance == 1e-10
+    for name, expected in (
+        ('air', {'U': 1e-4, 'h': 1e-4, 'k': 5e-3, 'omega': 5e-3}),
+        ('slab', {'e': 1e-4}),
+    ):
+        region = settings.multi_region.get_region(name)
+        assert region.residual_controls == expected
+        region.residual_controls.clear()
+        assert region.residual_controls == expected
+        fv = (tmp_path / 'system' / name / 'fvSolution').read_text()
+        assert 'tolerance' in fv and '1e-10;' in fv
+        entries = fv.split('residualControl')[1].split('{')[1].split('}')[0].split(';')
+        assert {v.split()[0]: float(v.split()[1]) for v in entries if v.strip()} == expected
+    with pytest.raises(ValueError, match='steady'):
+        _gh(monkeypatch, MULTI, _steady_=False, residual_=1e-4, **inputs)
+    with pytest.raises(ValueError, match='residual_'):
+        _gh(monkeypatch, MULTI, turbulence_residual_=1e-4, **inputs)
+
+
+@pytest.mark.parametrize('bad', [True, 0, -1, float('inf'), float('nan')])
+def test_reject_bad_steady_tolerances(bad):
+    for cls in (SolverSettings, solver_schema.SolverSettings):
+        with pytest.raises((ValueError, TypeError)):
+            cls(linear_tolerance=bad)
+    for cls in (RegionSpec, solver_schema.RegionSpec):
+        with pytest.raises((ValueError, TypeError)):
+            cls(name='air', solver='fluid', residual_controls={'U': bad})
+
+
+def test_umcf_gh_air_controls_are_opt_in(monkeypatch):
+    from butterfly_umcf.writer import build_umcf_control_dict
+    base = _inputs(INDOOR)['model_']
+    turb = _gh(monkeypatch, 'Turbulence_Model', _model_='KEpsilon',
+               nut_max_coeff_=1e6)['turbulence']
+    single = _gh(monkeypatch, 'UMCF_Properties', _model=base,
+                 humidity_reference_='inlet', turbulence_=turb)['model']
+    assert single.solver_settings.turbulence_model.nut_max_coeff == 1e6
+    assert single.solver_settings.residual_controls['p_rgh'] == 1e-4
+    assert single.properties.umcf.humidity_reference_patch == 'inlet'
+    assert 'humidityReferencePatch' in str(build_umcf_control_dict(single))
+    single.solver_settings.steady = False
+    with pytest.raises(ValueError, match='steady'):
+        build_umcf_control_dict(single)
+    coupled = _gh(monkeypatch, 'UMCF_Properties', _model=base,
+                  _solver_='bfUrbanHAM', air_scheme_='standard_second_order',
+                  humidity_reference_='auto', turbulence_=turb)['model']
+    assert coupled.solver_settings.residual_controls['p_rgh'] == 1e-3
+    assert coupled.solver_settings.relaxation_factors['U'] == 0.7
+    assert coupled.solver_settings.relaxation_factors['h'] == 0.72
+    assert base.properties.umcf.humidity_reference_patch is None
+    with pytest.raises(ValueError, match='bfUrbanHAM'):
+        _gh(monkeypatch, 'UMCF_Properties', _model=base, pressure_outlets_=True)
 
 
 def test_building_faces_ready_for_auto_tunnel_do_not_warn_about_inlet(monkeypatch, forbid_io):

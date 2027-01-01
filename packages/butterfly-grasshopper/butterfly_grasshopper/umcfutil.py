@@ -207,12 +207,19 @@ def set_umcf_model_properties(
     initial_humidity_ratio=0.008,
     epw_file=None,
     solver_module=None,
+    humidity_reference_patch=None,
 ):
     """Set model-level UMCF solver properties in both CPython 3 and IronPython 2.7."""
+    if humidity_reference_patch is not None:
+        from butterfly.typing import valid_identifier
+        humidity_reference_patch = valid_identifier(
+            str(humidity_reference_patch).strip(), 'humidity_reference_patch')
     if hasattr(model.properties, 'umcf'):
         umcf_props = model.properties.umcf
         umcf_props.multi_region = bool(multi_region)
         umcf_props.initial_humidity_ratio = float(initial_humidity_ratio)
+        if humidity_reference_patch is not None:
+            umcf_props.humidity_reference_patch = humidity_reference_patch
         if solver_module:
             umcf_props.solver_module = str(solver_module)
         if epw_file:
@@ -221,6 +228,8 @@ def set_umcf_model_properties(
         raw = _ensure_raw_model_umcf(model)
         raw['multi_region'] = bool(multi_region)
         raw['initial_humidity_ratio'] = float(initial_humidity_ratio)
+        if humidity_reference_patch is not None:
+            raw['humidity_reference_patch'] = humidity_reference_patch
         if solver_module:
             raw['solver_module'] = str(solver_module)
         if epw_file:
@@ -257,6 +266,7 @@ def set_umcf_ham_coupling(
     mesh_mode='auto',
     fine_grid=False,
     roughness_z0=None,
+    pressure_outlets=False,
 ):
     """Attach ``HAMCouplingSettings`` (solid HAM regions + bfUrbanHAM controls) to a Model."""
     reg_dicts = []
@@ -283,6 +293,8 @@ def set_umcf_ham_coupling(
         'roughness_z0': None if roughness_z0 is None else float(roughness_z0),
         'regions': reg_dicts,
     }
+    if pressure_outlets:
+        ham_payload['pressure_outlets'] = True
     if hasattr(model.properties, 'umcf'):
         from butterfly_umcf.properties import HAMCouplingSettings
         model.properties.umcf.ham = HAMCouplingSettings.from_dict(ham_payload)

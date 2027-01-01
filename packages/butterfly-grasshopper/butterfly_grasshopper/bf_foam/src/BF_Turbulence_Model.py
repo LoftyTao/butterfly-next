@@ -36,9 +36,9 @@ realizableKE, kOmegaSST), one-equation RANS (SpalartAllmaras), and LES (WALE).
             * none
         _les_delta_: Optional text for the LES filter delta model used by WALE.
             (Default: "cubeRootVol").
-        nut_max_coeff_: Optional positive number capping the turbulent-to-
-            molecular viscosity ratio on Foundation v13 k-epsilon models.
-            (Default: 100000).
+        nut_max_coeff_: Optional positive Foundation v13 RAS limiter used in
+            the lower bound on epsilon or omega. Changing it can alter the
+            turbulence field. Leave blank for the OpenFOAM default (100000).
 
     Returns:
         report: Reports, errors, warnings, etc.
@@ -119,7 +119,7 @@ else:
 coefficient = globals().get('nut_max_coeff_')
 if coefficient is not None:
     if not hasattr(turbulence, 'nut_max_coeff'):
-        raise ValueError('nut_max_coeff_ requires KEpsilon, RNGKEpsilon or RealizableKE.')
+        raise ValueError('nut_max_coeff_ requires KEpsilon, RNGKEpsilon, RealizableKE or KOmegaSST.')
     turbulence.nut_max_coeff = coefficient
     print('RAS nutMaxCoeff = {}'.format(turbulence.nut_max_coeff))
 print(turbulence)

@@ -117,7 +117,7 @@ def test_ports_preserved_and_wind_appended_at_end_with_clear_help():
     assert [i['name'] for i in recipe_meta['Inputs']] == [
         '_wind_speed_', '_wind_dir_', '_ref_height_', '_z0_',
         'turbulence_', '_end_time_', '_potential_init_', '_dialect_', '_n_procs_',
-        'model_', '_folder_', '_write_', 'run_',
+        'model_', '_folder_', '_write_', 'run_', 'momentum_relaxation_',
     ]
     assert [o['name'] for o in recipe_meta['Outputs']] == [
         'report', 'solver_settings', 'recipe', 'model', 'case_dir', 'solution',

@@ -23,7 +23,8 @@ or ESI patch dictionaries according to the selected solver and turbulence model.
             * 2 - ABLInletBC (atmospheric boundary layer log wind profile)
             * 3 - PressureOutletBC (gauge pressure outlet with backflow control)
             * 4 - OpeningBC (bidirectional natural ventilation pressure opening)
-            * 5 - SymmetryBC (symmetry plane boundary)
+            * 5 - SymmetryBC (single flat symmetryPlane patch)
+            * symmetry - Local face symmetry for snapped or non-planar patches
             * 6 - CoupledThermalBC (multi-region or convective thermal interface)
             * 7 - EmptyBC (2D empty boundary)
             * 8 - HumanRespirationBC (occupant CO2 breathing jet per Persily &
@@ -176,8 +177,8 @@ elif bc_type == 'OpeningBC':
         ambient_temperature_k=temp_k if temp_k is not None else 293.15,
         co2_ppm=co2_val,
     )
-elif bc_type == 'SymmetryBC':
-    bc = SymmetryBC(planar=True)
+elif bc_type in ('SymmetryBC', 'symmetryPlane', 'symmetry'):
+    bc = SymmetryBC(planar=bc_type != 'symmetry')
 elif bc_type == 'EmptyBC':
     bc = EmptyBC()
 elif bc_type == 'CoupledThermalBC':
@@ -206,7 +207,7 @@ elif bc_type == 'RecirculationBC':
 else:
     raise ValueError(
         'Unsupported _bc_type_ {!r}. Choose from: WallBC, VelocityInletBC, '
-        'ABLInletBC, PressureOutletBC, OpeningBC, SymmetryBC, CoupledThermalBC, '
+        'ABLInletBC, PressureOutletBC, OpeningBC, SymmetryBC, symmetry, CoupledThermalBC, '
         'EmptyBC, HumanRespirationBC, RecirculationBC.'.format(bc_type)
     )
 

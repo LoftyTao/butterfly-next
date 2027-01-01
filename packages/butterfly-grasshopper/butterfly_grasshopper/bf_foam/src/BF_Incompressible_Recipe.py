@@ -41,6 +41,8 @@ time steps; turbulent transient flows adapt time step size by Courant number.
         run_: Set to True (or 1) to run with an interactive progress monitor
             console, or 2 to run silently in the background. Leave False (or 0)
             to remain idle.
+        linear_tolerance_: Optional positive absolute tolerance for the linear
+            equation solvers. Leave empty to keep the individual tolerances.
 
     Returns:
         report: Check here to see a report of the incompressible OpenFOAM run.
@@ -85,6 +87,7 @@ try:
     solver_settings = incompressible_settings(
         1.5e-5 if _nu_ is None else _nu_, 1000 if _end_time_ is None else _end_time_,
         time_step_, interval_, 0 if keep_ is None else keep_, forces_, turbulence_)
+    solver_settings.linear_tolerance = globals().get('linear_tolerance_')
     source = single_region_model(model_, solver_settings, getattr(model_, 'study_type', 'indoor'))
     if source is not None:
         data = run_workflow(ghenv.Component, 'solve-model', source.to_dict(), _folder_, run_, _write_)

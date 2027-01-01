@@ -66,6 +66,18 @@ Acts as the single cooperative assembly hub for all UMCF workflows:
             urban district bfUrbanHAM domains.
         fine_grid_: Optional boolean to use fine reference tutorial grid
             density in bfUrbanHAM mode. (Default: False).
+        turbulence_: Optional closure from BF Turbulence Model. The coupled
+            bfUrbanHAM solver uses a k-epsilon model for the air region.
+        humidity_reference_: Optional name of a uniform fixed humidity inlet.
+            Solve steady humidity differences from this inlet to reduce
+            round-off in nearly uniform fields. Use auto to follow the wind
+            in bfUrbanHAM. Outputs remain absolute.
+        air_scheme_: Optional bfUrbanHAM air scheme. Use standard_second_order
+            for limited linear enthalpy advection (U relaxation 0.7, h 0.72),
+            or robust_first_order for bounded upwind (U 0.4, h 0.5).
+        pressure_outlets_: Optional boolean for bfUrbanHAM districts. Use
+            pressure-driven outlet velocity, hourly temperature and humidity
+            on all lateral boundaries, and hourly temperature at the top.
 
     Returns:
         report: Reports, errors, warnings, etc.
@@ -82,7 +94,10 @@ ghenv.Component.AdditionalHelpFromDocStrings = '1'
 
 try:
     from butterfly.boundarycondition import ABLInletBC, VelocityInletBC
-    from butterfly.solver import FluidProperties, KEpsilon, KOmegaSST, Laminar, SolverSettings
+    from butterfly.solver import (
+        FluidProperties, KEpsilon, KOmegaSST, Laminar, RealizableKE, RNGKEpsilon,
+        SolverSettings,
+    )
     from butterfly.typing import is_text
 except ImportError as e:
     raise ImportError('\nFailed to import butterfly:\n\t{}'.format(e))
@@ -216,7 +231,15 @@ if all_required_inputs(ghenv.Component):
             and existing_ss.to_dict() == SolverSettings().to_dict()
         )
     )
-    if (not is_untouched_default) and isinstance(existing_turb, (KEpsilon, KOmegaSST, Laminar)):
+    requested = globals().get('turbulence_')
+    if requested is not None:
+        allowed = (KEpsilon, RealizableKE, RNGKEpsilon)
+        if solver_choice != 'bfUrbanHAM':
+            allowed += (KOmegaSST, Laminar)
+        if not isinstance(requested, allowed):
+            raise ValueError('Unsupported turbulence_ for {}.'.format(solver_choice))
+        turb_model = requested.duplicate()
+    elif (not is_untouched_default) and isinstance(existing_turb, (KEpsilon, KOmegaSST, Laminar)):
         turb_model = existing_turb.duplicate()
     else:
         turb_model = KEpsilon(wall_treatment='atm_rough_wall')
@@ -230,6 +253,23 @@ if all_required_inputs(ghenv.Component):
     else:
         res_ctrl = {'p_rgh': 1e-4, 'U': 1e-4, 'h': 1e-4, 'w': 1e-4, 'k': 1e-4, 'epsilon': 1e-4}
         rel_fac = {'p_rgh': 0.3, 'U': 0.5, 'h': 0.5, 'w': 0.5, 'k': 0.5, 'epsilon': 0.5}
+
+    scheme = globals().get('air_scheme_')
+    pressure_outlets = bool(globals().get('pressure_outlets_'))
+    if solver_choice != 'bfUrbanHAM' and (scheme or pressure_outlets):
+        raise ValueError('air_scheme_ and pressure_outlets_ require bfUrbanHAM.')
+    if solver_choice == 'bfUrbanHAM':
+        res_ctrl['p_rgh'] = 1e-3
+        if scheme and scheme not in ('standard_second_order', 'robust_first_order'):
+            raise ValueError('Choose standard_second_order or robust_first_order for air_scheme_.')
+        robust = scheme == 'robust_first_order'
+        second_order = scheme == 'standard_second_order' or (
+            not scheme and bool(globals().get('fine_grid_')))
+        h_factor = 0.9 if second_order else 0.5
+        if scheme == 'standard_second_order':
+            h_factor = 0.72
+        rel_fac.update({'p_rgh': 0.5, 'U': 0.7 if second_order else 0.4,
+                        'h': h_factor, 'w': 0.45 if robust else 0.9})
 
     model.solver_settings = SolverSettings(
         solver=solver_choice,
@@ -245,6 +285,7 @@ if all_required_inputs(ghenv.Component):
         ),
         residual_controls=res_ctrl,
         relaxation_factors=rel_fac,
+        schemes_preset=scheme or 'standard_second_order',
         n_processors=n_procs,
     )
 
@@ -254,6 +295,7 @@ if all_required_inputs(ghenv.Component):
         initial_humidity_ratio=init_w,
         epw_file=epw_file_,
         solver_module=solver_choice,
+        humidity_reference_patch=globals().get('humidity_reference_'),
     )
 
     if weather_in is not None:
@@ -279,6 +321,7 @@ if all_required_inputs(ghenv.Component):
             mesh_mode='auto',
             fine_grid=fine_flag,
             roughness_z0=z0_val,
+            pressure_outlets=pressure_outlets,
         )
         reg_parts = ['air'] + [str(n) for n in ham_names if n]
         if (ham_set_in is not None) or (has_any_ham and not ham_names):

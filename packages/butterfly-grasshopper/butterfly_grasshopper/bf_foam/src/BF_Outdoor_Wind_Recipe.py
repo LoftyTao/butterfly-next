@@ -56,6 +56,8 @@ rectangular domain.
         run_: Set to True (or 1) to run with the interactive TUI monitor, or 2
             to run silently in the background. Leave False (or 0) to remain
             idle. Solving includes writing and meshing.
+        momentum_relaxation_: Optional velocity equation under-relaxation
+            from 0.01 to 1.0. (Default: 0.7).
 
     Returns:
         report: Check here to see a report of the outdoor wind run.
@@ -117,6 +119,8 @@ try:
         turbulence_model=turbulence_.duplicate() if turbulence_ is not None else None,
         end_time=float(_end_time_) if _end_time_ is not None else 1000.0,
         init_with_potential_foam=True if _potential_init_ is None else bool(_potential_init_),
+        momentum_relaxation=(0.7 if globals().get('momentum_relaxation_') is None
+                             else momentum_relaxation_),
         dialect=str(_dialect_) if _dialect_ else folders.openfoam_dialect,
         n_processors=int(_n_procs_) if _n_procs_ is not None else 1,
     )

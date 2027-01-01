@@ -51,6 +51,12 @@ configures SolverSettings for steady or transient multi-region coupling.
         run_: Set to True (or 1) to run with the interactive TUI monitor, or 2
             to run silently in the background. Leave False (or 0) to remain
             idle. Solving includes writing and meshing.
+        linear_tolerance_: Optional positive absolute matrix tolerance in both
+            the air and solid regions.
+        residual_: Optional steady stopping target for velocity and energy.
+            Leave empty for a fixed run length.
+        turbulence_residual_: Optional steady target for the turbulence fields.
+            Defaults to residual_ when steady stopping is enabled.
 
     Returns:
         report: Check here to see a report of the foamMultiRun CHT run.
@@ -271,6 +277,27 @@ else:
     ss.delta_t = delta_t
     ss.write_interval = write_interval
     ss.multi_region = mr_settings
+    if globals().get('linear_tolerance_') is not None:
+        ss.linear_tolerance = linear_tolerance_
+    target = globals().get('residual_')
+    turb_target = globals().get('turbulence_residual_')
+    if turb_target is not None and target is None:
+        raise ValueError('Connect residual_ before setting turbulence_residual_.')
+    if target is not None:
+        if not steady:
+            raise ValueError('residual_ is for steady runs only.')
+        controls = {'U': target, 'h': target}
+        if ss.turbulence_model.regime == 'RAS':
+            turb_target = target if turb_target is None else turb_target
+            if ss.turbulence_model.model_name == 'SpalartAllmaras':
+                controls['nuTilda'] = turb_target
+            else:
+                controls['k'] = turb_target
+                field = 'omega' if ss.turbulence_model.model_name == 'kOmegaSST' else 'epsilon'
+                controls[field] = turb_target
+        fluid_reg.residual_controls = controls
+        for solid_reg in solid_regs:
+            solid_reg.residual_controls = {'e': target}
 
     if fluid_solver == 'urbanMicroclimate':
         model.study_type = 'umcf'

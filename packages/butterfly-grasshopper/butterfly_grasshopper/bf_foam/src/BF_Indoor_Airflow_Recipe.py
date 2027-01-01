@@ -60,6 +60,9 @@ buoyantBoussinesqSimpleFoam), and Carbonfly passive CO2 dispersion
         run_: Set to True (or 1) to run with the interactive TUI monitor, or 2
             to run silently in the background. Leave False (or 0) to remain
             idle. Solving includes writing and meshing.
+        robust_buoyancy_: Optional boolean for steady thermal flow without CO2.
+            Use bounded upwind convection, stronger relaxation and tighter
+            linear solvers for natural convection. Retains the residual targets.
 
     Returns:
         report: Check here to see a report of the indoor OpenFOAM run.
@@ -104,6 +107,9 @@ buoyant = bool(_buoyant_) if _buoyant_ is not None else False
 _co2_flag = globals().get('_co2_transport_')
 _amb_co2_in = globals().get('_ambient_co2_')
 co2_transport = bool(_co2_flag) if _co2_flag is not None else False
+robust = bool(globals().get('robust_buoyancy_'))
+if robust and (not buoyant or co2_transport):
+    raise ValueError('robust_buoyancy_ requires buoyant flow without CO2 transport.')
 turb = turbulence_.duplicate() if turbulence_ is not None else None
 non_ortho = int(_non_ortho_) if _non_ortho_ is not None else 1
 dialect = str(_dialect_) if _dialect_ else folders.openfoam_dialect
@@ -131,6 +137,7 @@ elif buoyant:
     buoy_model = str(_buoyancy_model_) if _buoyancy_model_ else 'incompressiblePerfectGas'
     end_time = float(_end_time_) if _end_time_ is not None else 1500.0
     recipe = IndoorBuoyancyRecipe(
+        robust_numerics=robust,
         reference_temperature_k=ref_temp_k,
         buoyancy_model=buoy_model,
         turbulence_model=turb,
