@@ -14,35 +14,45 @@
 
 来流设定为西风，对应气象风向角 $270^\circ$，沿 $+X$ 方向吹拂。参考高度取 $Z _ {\text{ref}} = 10.0\text{ m}$，参考风速为 $U _ {\text{ref}} = 6.0\text{ m/s}$。地面气动粗糙度长度取 $z_0 = 0.1\text{ m}$，对应郊区低矮建筑与开阔绿地地表。
 
-依据 COST 732 与 AIJ 室外风工程指南，计算域四周留出充足缓冲距离以避免人工边界干扰绕流。迎风段取 $5H = 40\text{ m}$，背风尾流段取 $15H = 120\text{ m}$，两侧横风向各留 $5H = 40\text{ m}$。顶部在屋面以上留出 $5H = 40\text{ m}$，计算域总高为 $6H = 48\text{ m}$。
+依据 COST 732 与 AIJ 室外风工程指南，`WindTunnelBuilder` 在计算域四周预留充足缓冲距离以避免人工边界干扰建筑绕流。默认迎风段取 $5H = 40\text{ m}$，背风尾流段取 $15H = 120\text{ m}$，两侧横风向各留 $5H = 40\text{ m}$，顶部在屋面以上留出 $5H = 40\text{ m}$，计算域总高为 $6H = 48\text{ m}$。
 
-轴对齐矩形风洞覆盖 $x \in [-43, 123]\text{ m}$、 $y \in [-43, 43]\text{ m}$ 与 $z \in [0, 48]\text{ m}$，总尺度为 $166\text{ m} \times 86\text{ m} \times 48\text{ m}$。
+轴对齐矩形风洞覆盖 $x \in [-43, 123]\text{ m}$、$y \in [-43, 43]\text{ m}$ 与 $z \in [0, 48]\text{ m}$，总尺度为 $166\text{ m} \times 86\text{ m} \times 48\text{ m}$。
 
-建筑迎风投影面积为 $6 \times 8 = 48\text{ m}^2$，风洞横截面积为 $86 \times 48 = 4128\text{ m}^2$，阻塞率为 `1.16%`，低于 COST 732 给出的 `3%` 上限。
+建筑迎风投影面积为 $A_{\text{proj}} = 6 \times 8 = 48\text{ m}^2$，风洞横截面积为 $A_{\text{dom}} = 86 \times 48 = 4{,}128\text{ m}^2$，阻塞率 $B = A_{\text{proj}} / A_{\text{dom}} = 1.16\%$，低于 COST 732 规定的 `3%` 上限。在常规多栋或宽体建筑场景中，若默认 `5H` 侧向留白仍导致阻塞率超过 `3%`，`WindTunnelBuilder` 会按 $W_{\text{req}} = A_{\text{proj}} / (0.03 H_{\text{dom}})$ 自动加宽横风向缓冲距离以满足阻塞率约束。
 
 ### 控制方程与边界条件
 
-空气视为等温、不可压缩定常湍流流体，运动黏度 $\nu = 1.5 \times 10^{-5}\text{ m}^2/\text{s}$。动量与连续性方程采用 Menter $k\text{-}\omega$ SST 双方程湍流模型封闭，其中 $p$ 为除以空气密度后的运动学压力，单位为 $\text{m}^2/\text{s}^2$。
+空气视为等温、不可压缩定常湍流流体，运动黏度 $\nu = 1.5 \times 10^{-5}\text{ m}^2/\text{s}$。连续性与动量方程采用 Menter $k\text{-}\omega$ SST 双方程湍流模型封闭，其中 $p$ 为除以空气密度后的运动学压力，量纲为 $\text{m}^2/\text{s}^2$，湍流运动黏度 $\nu_t$ 量纲为 $\text{m}^2/\text{s}$。
 
 $$\nabla \cdot \mathbf{u} = 0$$
 
 $$(\mathbf{u} \cdot \nabla)\mathbf{u} = -\nabla p + \nabla \cdot \left[(\nu + \nu_t)\left(\nabla\mathbf{u} + (\nabla\mathbf{u})^T\right)\right]$$
 
-入口截面 $x = -43\text{ m}$ 施加对数律中性大气边界层速度剖面。冯卡门常数取 $\kappa = 0.41$，摩擦速度 $u _ \ast$ 由参考风速与参考高度确定。
+入口截面 $x = -43\text{ m}$ 施加 Richards 与 Hoxey 提出的中性大气边界层对数律入口剖面。取冯卡门常数 $\kappa = 0.41$、湍流模型常数 $C_\mu = 0.09$，摩阻风速 $u_*$ 由参考高度 $Z_{\text{ref}}$ 处的参考风速 $U_{\text{ref}}$ 与地表粗糙度长度 $z_0$ 唯一确定，平衡大气边界层的平均风速、湍动能 $k$、湍流耗散率 $\varepsilon$ 及比耗散率 $\omega$ 满足以下关系。
 
-$$u_\ast = \frac{\kappa U_{\text{ref}}}{\ln\left((Z_{\text{ref}} + z_0)/z_0\right)}, \qquad U(z) = \frac{u_\ast}{\kappa}\ln\left(\frac{z + z_0}{z_0}\right)$$
+$$u_* = \frac{\kappa U_{\text{ref}}}{\ln\left((Z_{\text{ref}} + z_0)/z_0\right)}, \qquad U(z) = \frac{u_*}{\kappa}\ln\left(\frac{z + z_0}{z_0}\right)$$
 
-代入 $U _ {\text{ref}} = 6.0\text{ m/s}$、 $Z _ {\text{ref}} = 10.0\text{ m}$ 与 $z_0 = 0.1\text{ m}$，入口在行人高度 $z = 1.5\text{ m}$ 处的理论对数律风速为 `3.605 m/s`。
+$$k = \frac{u_*^2}{\sqrt{C_\mu}}, \qquad \varepsilon(z) = \frac{u_*^3}{\kappa (z + z_0)}, \qquad \omega(z) = \frac{u_*}{\sqrt{C_\mu}\,\kappa (z + z_0)}$$
 
-入口湍动能 $k$ 与比耗散率 $\omega$ 按平衡大气边界层关系给定。出口截面 $x = 123\text{ m}$ 施加零参考静压与防回流条件。风洞顶部与南北两侧壁面施加对称滑移边界。地面施加粗糙度 $z_0 = 0.1\text{ m}$ 的无滑移粗糙壁面条件，建筑外表面施加无滑移壁面条件。
+代入 $U_{\text{ref}} = 6.0\text{ m/s}$、$Z_{\text{ref}} = 10.0\text{ m}$ 与 $z_0 = 0.1\text{ m}$，算得摩阻风速 $u_* = 0.5330\text{ m/s}$，入口在行人高度 $z = 1.5\text{ m}$ 处的理论对数律风速为 `3.605 m/s`，平衡湍动能 $k = 0.947\text{ m}^2/\text{s}^2$。在 OpenFOAM Foundation v13 与 `KOmegaSST` 配置下，入口速度与湍动能分别由 `atmBoundaryLayerInletVelocity` 和 `atmBoundaryLayerInletK` 施加；因 Foundation v13 未内置 `atmBoundaryLayerInletOmega`，比耗散率 $\omega$ 在入口处施加对应参考高度 $Z_{\text{ref}}$ 的平衡常值 `fixedValue`，取 $\omega(Z_{\text{ref}}) = 0.429\text{ s}^{-1}$。若切换至 $k\text{-}\varepsilon$ 系列模型，则由 `atmBoundaryLayerInletEpsilon` 施加随高度变化的 $\varepsilon(z)$ 剖面。
 
-### 风速放大系数与舒适度判据
+出口截面 $x = 123\text{ m}$ 施加零参考静压与防回流 `inletOutlet` 条件。风洞顶部与南北两侧壁面施加对称滑移边界 `symmetryPlane`。地面施加粗糙度长度 $z_0 = 0.1\text{ m}$ 的大气粗糙无滑移壁面函数 `atmNutkWallFunction`，建筑外表面施加光滑无滑移壁面条件。
 
-`BF Lawson Wind Comfort` 读取探针的三维速度幅值，除以风洞参考速度，得到各点的风速放大系数 $\gamma_i=\lVert\mathbf u_i\rVert/U_{\mathrm{ref}}$。画布将它记为 `VAF`。本例只输入一个方向，因此每个小时的局部风速均由 $U_i(t)=\gamma_i U_{\mathrm{met}}(t)$ 得到。
+### 风速放大比与年度超限概率判据
 
-以固定测点为例，若 $\gamma_i=0.8$，只有气象风速超过 `5 m/s` 时，该点才会超过 `4 m/s`。将满足条件的小时数除以参与统计的全年小时数，就得到该点对应阈值的年超越概率。
+在高雷诺数钝体绕流假设下，空间任意采样点 $\mathbf{x}$ 在第 $j$ 个模拟来流扇区下的无量纲局部风速放大比（Speed-up Ratio，画布记为 `VAF`）定义为该点三维速度矢量幅值与风洞入口参考风速 $U_{\text{ref,in}}$ 之比。
 
-最终依据 Lawson LDDC 2001 准则的 `5%` 年超越概率阈值与 `15 m/s` 强风安全阈值完成舒适度等级划分。本案单风向框架的多方位扩展形式见 [多风向风玫瑰行人风舒适度](Case-Workflow-04-Wind-Rose-Pedestrian-Comfort.md)，高层街区对标验证算例见 [高层街区行人风 AIJ Case D](Case-Classic-05-Tower-District.md)。
+$$\gamma_j(\mathbf{x}) = \frac{|\mathbf{u}_j(\mathbf{x})|}{U_{\text{ref,in}}}$$
+
+在完整的多风向年度评估框架中，`BF Lawson Wind Comfort` 需将气象站 EPW 全年 8,760 小时风速风向序列与各扇区放大比耦合。程序首先剔除风速超出 $[0, 999)\text{ m/s}$ 或风向超出 $[0^\circ, 360^\circ]$ 的缺失记录，随后利用 60 m 混合高度对数律将开阔气象站 10 m 观测风速 $U_{\text{met}}(t)$ 按粗糙度变换至场地上游参考高度风速 $U_{\text{site}}(t)$，再按最小圆周夹角将每小时风向归并至最邻近模拟扇区 $j(t)$，重构逐时局部风速 $U(\mathbf{x}, t) = \gamma_{j(t)}(\mathbf{x})\,U_{\text{site}}(t)$。需要特别区分的是，当本例直接传入单风向 `270°` 的独立 `ProbeResult` 而未绑定多风向研究元数据时，组件假定气象站观测风速即作为参考来流输入且全时段沿用同一放大比场，直接计算 $U(\mathbf{x}, t) = \gamma_{270^\circ}(\mathbf{x})\,U_{\text{met}}(t)$。
+
+设点 $\mathbf{x}$ 参与统计的全年有效气象小时集合为 $\mathcal{T}_{\text{valid}}$，总数为 $N_{\text{valid}}$，则该点风速严格超过给定阈值 $U_{\text{thr}}$ 的年超越概率定义为下式。
+
+$$P\bigl(U(\mathbf{x}) > U_{\text{thr}}\bigr) = \frac{1}{N_{\text{valid}}} \sum_{t \in \mathcal{T}_{\text{valid}}} \mathbf{1}\!\left\{U(\mathbf{x}, t) > U_{\text{thr}}\right\}$$
+
+以固定测点为例，若 $\gamma_{270^\circ}(\mathbf{x}) = 0.8$，只有气象风速严格超过 `5 m/s` 时，该点局部风速才会超过 `4 m/s`。将满足严格大于条件的小时数除以 $N_{\text{valid}}$，即得该点在该阈值下的年超越概率。
+
+`BF Lawson Wind Comfort` 默认执行 Lawson LDDC 2001 舒适度与安全双判据。舒适度以 `5%` 年超越概率为统一门槛，按风速阈值由低至高依次归类。满足 $P(U > 4\text{ m/s}) < 5\%$ 划为 `Sitting` 久坐等级；否则若满足 $P(U > 6\text{ m/s}) < 5\%$ 划为 `Standing` 站立等级；否则若满足 $P(U > 8\text{ m/s}) < 5\%$ 划为 `Strolling` 漫步等级；否则若满足 $P(U > 10\text{ m/s}) < 5\%$ 划为 `BusinessWalking` 快速通行等级；当 $P(U > 10\text{ m/s}) \ge 5\%$ 时划为 `Uncomfortable` 不舒适等级。强风安全风险则独立按 $P(U > 15\text{ m/s}) > 0.025\%$ 判定，对应全年强风超限约 `2.19` 小时，超限时将 `safety_exceeded` 置为真。本案单风向框架的多方位扩展及混合层粗糙度变换细节见 [多风向风玫瑰行人风舒适度](Case-Workflow-04-Wind-Rose-Pedestrian-Comfort.md)，高层街区对标算例见 [高层街区行人风 AIJ Case D](Case-Classic-05-Tower-District.md)。
 
 ## 2. 建筑几何与局部加密盒搭建
 
@@ -89,7 +99,7 @@ $$u_\ast = \frac{\kappa U_{\text{ref}}}{\ln\left((Z_{\text{ref}} + z_0)/z_0\righ
 
 组件依据建筑最大高度 $H = 8.0\text{ m}$ 自动计算 `5H / 15H / 5H / 6H` 矩形风洞外包络并核算阻塞率。它将建筑面与六张风洞外边界合并输出至 `faces`，并输出 `83` 乘 `43` 乘 `24` 共 `85,656` 个单元的背景 `block_mesh` 设定，同时给出位于建筑上方自由流体中的内部选域点 `loc_in_mesh`，坐标为 `(0, 0, 28.0)`。
 
-右侧的 `BF SnappyHexMesh Settings` 接收 `block_mesh` 与 `loc_in_mesh`。组件保持默认三阶段贴体网格参数，开启 `castellated` 切割与 `snap` 表面吸附，关闭附面层挤出，特征边识别角取 `150°`，加密级间缓冲层数取 `3`。其中特征角 `150°` 为 `resolveFeatureAngle` 阈值，用于在贴体吸附时识别并保留建筑锐利棱角，防止直角边缘被磨圆；缓冲层数 `3` 对应 `nCellsBetweenLevels`，确保相邻加密级别之间至少保留 `3` 层同尺度过渡单元，以平缓控制单元尺寸变化并维持较低非正交角。打包后的 `mesh_settings` 对象送往模型组装阶段。
+右侧的 `BF SnappyHexMesh Settings` 接收 `block_mesh` 与 `loc_in_mesh`。组件保持默认三阶段贴体网格参数，开启 `castellated` 切割与 `snap` 表面吸附，关闭附面层挤出，其中特征边提取夹角 `includedAngle` 取 `150°`、`snappyHexMesh` 特征识别角 `resolveFeatureAngle` 取 `30°`，加密级间缓冲层数 `nCellsBetweenLevels` 取 `3`。`includedAngle = 150°` 控制 `surfaceFeatures` 对建筑棱线特征边的显式提取，`resolveFeatureAngle = 30°` 用于在切割与吸附阶段识别锐角表面并保留建筑直角边缘，`nCellsBetweenLevels = 3` 确保相邻加密级别之间至少保留 `3` 层同尺度过渡单元以控制非正交角。打包后的 `mesh_settings` 对象送往模型组装阶段。
 
 ## 4. 模型组装、网格质量与稳态求解
 
@@ -187,7 +197,7 @@ $$u_\ast = \frac{\kappa U_{\text{ref}}}{\ln\left((Z_{\text{ref}} + z_0)/z_0\righ
 这里的 `6.0` 应与生成入口剖面时采用的 `10 m` 高度参考风速一致。接入单个方向时，组件会提示全年使用同一 CFD 场。若要增加风向，每个方向都应有与之对应的流场，探针坐标与列表顺序也须一致。
 
 > [!NOTE]
-> 向 `_epw_file` 接入目标场地的 `.epw` 全年气象文件后，`BF Lawson Wind Comfort` 按默认 `lawson_lddc` 准则计算 `4`、`6`、`8`、`10` 与 `15 m/s` 阈值下的年超越概率，输出 `categories`、`safety_exceeded` 与 `vis_set`。
+> 向 `_epw_file` 接入目标场地的 `.epw` 全年气象文件后，`BF Lawson Wind Comfort` 按默认 `lawson_lddc` 准则统计 `4`、`6`、`8`、`10` 与 `15 m/s` 阈值下的年超越概率，以 `5%` 划分舒适度五级并以 `0.025%` 判定 `15 m/s` 强风安全风险，输出 `categories`、`safety_exceeded` 与 `vis_set`。
 
 ## 6. 转角加速与年度超限时数
 
@@ -226,20 +236,20 @@ $$u_\ast = \frac{\kappa U_{\text{ref}}}{\ln\left((Z_{\text{ref}} + z_0)/z_0\righ
 
 | Lawson LDDC 等级 | 舒适度阈值条件 | 有效单元数 | 有效面积占比 |
 | :--- | :---: | :---: | :---: |
-| `Sitting` 久坐 | $P(U > 4\text{ m/s}) < 5$% | `280` | `43.48%` |
-| `Standing` 站立 | $P(U > 6\text{ m/s}) < 5$% | `288` | `44.72%` |
-| `Strolling` 漫步 | $P(U > 8\text{ m/s}) < 5$% | `76` | `11.80%` |
-| `BusinessWalking` 快速通行 | $P(U > 10\text{ m/s}) < 5$% | `0` | `0.00%` |
-| `Uncomfortable` 不舒适 | $P(U > 10\text{ m/s}) \ge 5$% | `0` | `0.00%` |
+| `Sitting` 久坐 | $P(U > 4\text{ m/s}) < 5\%$ | `280` | `43.48%` |
+| `Standing` 站立 | $P(U > 6\text{ m/s}) < 5\%$ | `288` | `44.72%` |
+| `Strolling` 漫步 | $P(U > 8\text{ m/s}) < 5\%$ | `76` | `11.80%` |
+| `BusinessWalking` 快速通行 | $P(U > 10\text{ m/s}) < 5\%$ | `0` | `0.00%` |
+| `Uncomfortable` 不舒适 | $P(U > 10\text{ m/s}) \ge 5\%$ | `0` | `0.00%` |
 
-迎风减速口袋与背风回流尾迹带的风速放大系数较低。共有 `280` 个网格单元达到 `Sitting` 等级，占有效区域的 `43.48%`。开阔来流区与远尾迹恢复区共 `288` 个单元落入 `Standing` 等级，占比 `44.72%`。
+迎风减速口袋与背风回流尾迹带的风速放大比偏低。共有 `280` 个网格单元达到 `Sitting` 等级，占有效区域的 `43.48%`。开阔来流区与远尾迹恢复区共 `288` 个单元落入 `Standing` 等级，占比 `44.72%`。
 
-这里的 `43.48%` 表示 `280 / 644` 个有效采样点被划为 `Sitting`。第 1 节的 `5%` 则是在每一个点上单独统计的超限时间比例。前者的分母是点数，后者的分母是小时数。
+这里的 `43.48%` 表示 `280 / 644` 个有效采样点被划为 `Sitting`。第 1 节的 `5%` 则是在每一个点上单独统计的年超限时间比例。前者的分母是点数，后者的分母是有效气象小时数。
 
-建筑南北两侧角部加速翼内共 `76` 个单元处于 `Strolling` 等级，占比 `11.80%`。全部 `644` 个有效采样点中，`BusinessWalking` 与 `Uncomfortable` 单元数均为 `0`，超过 `15 m/s` 强风安全阈值的点位数为 `0`。
+建筑南北两侧角部加速翼内共 `76` 个单元处于 `Strolling` 等级，占比 `11.80%`。全部 `644` 个有效采样点中，`BusinessWalking` 与 `Uncomfortable` 单元数均为 `0`，满足 $P(U > 15\text{ m/s}) > 0.025\%$ 强风安全风险判据的点位数亦为 `0`。
 
 > [!NOTE]
-> 原配置在第 200 步时，`omega` 与 `p` 残差分别为 `2.82e-3` 和 `9.45e-4`。当前配置满足残差判据后，仍需考虑三项限制。网格未挤出近壁附面层，全年 8760 小时风速仅映射至 `270°` 西风的放大系数场，且未开展多套网格的独立性对比。
+> 原配置归档至第 200 步时，`omega` 与 `p` 残差分别为 `2.82e-3` 和 `9.45e-4`。当前配置在第 277 步满足残差判据后，仍须留意三项物理与数值边界。近壁未挤出附面层网格，全年 8,760 小时风速直接沿用气象站观测值并单向映射至 `270°` 西风放大比场，且尚未开展多套网格独立性对比。
 
 ## 参考文献
 

@@ -22,29 +22,47 @@
 
 ### 流动与热湿输运方程
 
-单区域求解器 `urbanMicroclimate` 采用 `heRhoThermo` 与 `incompressiblePerfectGas` 浮力理想气体热物性，湍流模型采用带大气粗糙壁面函数的标准 $k\text{-}\varepsilon$ 模型。稳态工况下联立求解连续性、动量、显焓 $h$ 与空气水汽比湿 $w$ 输运方程。
+单区域求解器 `urbanMicroclimate` 继承自 OpenFOAM Foundation v13 `fluid` 模块，采用 `heRhoThermo` 显焓热力学模型与 `incompressiblePerfectGas` 浮力理想气体状态方程，湍流闭合采用带大气粗糙壁面函数 `nutkAtmRoughWallFunction` 的标准 $k\text{-}\varepsilon$ 模型。稳态工况下联立求解连续性、动量、显焓 $h$、空气水汽比湿 $w$ 以及湍动能 $k$ 与耗散率 $\varepsilon$ 输运方程。
 
 $$\nabla \cdot (\rho \mathbf{u}) = 0$$
 
 $$\nabla \cdot (\rho \mathbf{u}\mathbf{u}) = -\nabla p_{\text{rgh}} - (\mathbf{g} \cdot \mathbf{x})\nabla \rho + \nabla \cdot \left[\mu_{\text{eff}}\left(\nabla \mathbf{u} + (\nabla \mathbf{u})^T - \frac{2}{3}(\nabla \cdot \mathbf{u})\mathbf{I}\right)\right] + \mathbf{S}_U$$
 
-$$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h) + S_{h,\text{solar}} + S_{h,\text{veg}}, \qquad \nabla \cdot (\rho \mathbf{u} w) = \nabla \cdot \left[\left(\rho D_m + \frac{\rho \nu_t}{\text{Sc}_t}\right) \nabla w\right] + S_{w,\text{veg}}$$
+$$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h) + S_{h,\text{solar}} + S_{h,\text{veg}}, \qquad \nabla \cdot (\rho \mathbf{u} w) = \nabla \cdot (D_{\text{eff}} \nabla w) + S_{w,\text{veg}}$$
 
-式中水汽分子扩散系数 $D_m = 2.5 \times 10^{-5}\text{ m}^2/\text{s}$，湍流施密特数 $\text{Sc} _ t = 0.7$。
+$$\nabla \cdot (\rho \mathbf{u} k) = \nabla \cdot \left[\left(\mu + \frac{\mu_t}{\sigma_k}\right)\nabla k\right] + P_k - \rho \varepsilon, \qquad \nabla \cdot (\rho \mathbf{u} \varepsilon) = \nabla \cdot \left[\left(\mu + \frac{\mu_t}{\sigma_\varepsilon}\right)\nabla \varepsilon\right] + C_{\varepsilon 1}\frac{\varepsilon}{k}P_k - C_{\varepsilon 2}\rho\frac{\varepsilon^2}{k}$$
+
+上述输运方程严格采用质量基动态扩散率量纲体系。动量方程中的有效动力黏度为 $\mu_{\text{eff}} = \mu + \mu_t$，其中 $\mu_t = \rho \nu_t = \rho C_\mu k^2 / \varepsilon$，单位均为 $\text{kg/(m}\cdot\text{s)}$。显焓方程中的 $\alpha_{\text{eff}}$ 为质量基动态有效热扩散率，比湿方程中的 $D_{\text{eff}}$ 为质量基动态有效质量扩散率，二者表达式与量纲完全对应。
+
+$$\alpha_{\text{eff}} = \frac{\mu}{\text{Pr}} + \frac{\mu_t}{\text{Pr}_t} = \frac{\kappa}{c_p} + \frac{\rho \nu_t}{\text{Pr}_t}, \qquad D_{\text{eff}} = \rho D_m + \frac{\mu_t}{\text{Sc}_t} = \rho D_m + \frac{\rho \nu_t}{\text{Sc}_t} \qquad \left[\text{kg/(m}\cdot\text{s)}\right]$$
+
+式中水汽分子扩散系数 $D_m = 2.5 \times 10^{-5}\text{ m}^2/\text{s}$，湍流施密特数 $\text{Sc}_t = 0.7$。在该约定下，显焓方程各项量纲统一为 $\text{W/m}^3$，比湿方程各项量纲统一为 $\text{kg}/(\text{m}^3\cdot\text{s})$。
+
+在湍流闭合方面，需要依据 `urbanMicroclimate` 模块的源码实现明确其物理边界。`simplifiedVegetation` 模型仅在动量方程中向贴邻冠层补丁的控制体注入拖曳阻力源项 $\mathbf{S}_U$，未在 $k$ 与 $\varepsilon$ 输运方程中引入多孔体冠层文献常见的尾涡生成与短路耗散附加项（即未包含由经验系数 $\beta_p$、$\beta_d$、$C_{\varepsilon 4}$、$C_{\varepsilon 5}$ 参数化的 $S_k$ 与 $S_\varepsilon$ 源汇项）。因此，冠层阻力对湍流场的影响在本模型中通过改变局部速度剪切 $\nabla\mathbf{u}$ 进而间接作用于标准剪切生成项 $P_k$ 体现。
 
 ### 冠层拖曳阻力与蒸散源项
 
-在贴邻 `tree_canopy` 补丁的近壁流体单元中，`simplifiedVegetation` 模型通过半隐式动量源项施加冠层空气动力学拖曳阻力。
+在贴邻 `tree_canopy` 补丁的近壁流体单元 $c$ 中，`simplifiedVegetation` 模型采用多孔冠层二次拖曳阻力关联式，按单元邻接的冠层边界面集合 $\mathcal{F}_{\text{veg}}(c)$ 累加体阻力系数，并通过 OpenFOAM 的半隐式算子 `fvm::SuSp` 写入动量方程左端对角元以增强迭代稳定性，对应微分动量方程右端的体积阻力汇项（对单面邻接单元）为
 
-$$\mathbf{S}_U = -C_d \thinspace\text{LAD}\thinspace \rho |\mathbf{u}| \mathbf{u}, \qquad \text{LAD} = \frac{\text{LAI}}{H_{\text{canopy}}} = \frac{3.6}{4.5} = 0.8\text{ m}^2/\text{m}^3$$
+$$\mathbf{S}_U = -\rho C_d \thinspace\text{LAD}\thinspace |\mathbf{u}| \mathbf{u} \quad [\text{N/m}^3], \qquad \text{LAD} = \frac{\text{LAI}}{\max(H_{\text{canopy}},\thinspace 0.1)} = \frac{3.6}{4.5} = 0.8\text{ m}^2/\text{m}^3$$
 
-式中默认拖曳系数 $C_d = 0.2$ 源自城市落叶乔木与行道树多孔冠层风洞及数值研究的常用经验取值（Gromke 等 2008）。当 `tree_canopy` 施加正值短波辐射通量 $I _ {\text{canopy}} = 700.0\text{ W/m}^2$ 时，求解器按局地风速 $|\mathbf{u}|$ 计算空气动力学阻力 $r_a$ 与传质系数 $h _ {cm}$。蒸散质量流率 $\dot{m} _ v$ 由水汽压差驱动，显热与潜热能量源项按比尔-朗伯短波吸收分数 $f _ {\text{abs}} = 1 - e^{-0.6\thinspace\text{LAI}} \approx 0.8847$ 分配，其中消光系数 `0.6` 为较密乔木冠层的 Beer-Lambert 经验衰减值，高于球形叶角均匀分布假设常用的 `0.5`。
+式中默认拖曳系数 $C_d = 0.2$ 源自城市落叶乔木与行道树多孔冠层风洞及数值研究的常用经验取值（Gromke 等 2008）。当单元与多个冠层面元相邻时，源码按邻接面数逐面累加体阻力系数 $C_{\text{drag},c} = \sum_{f \in \mathcal{F}_{\text{veg}}(c)} C_d\thinspace\text{LAD}\thinspace\rho_c\max(|\mathbf{u}_c|,\thinspace\epsilon_{\text{small}})$（单位 $\text{kg}/(\text{m}^3\cdot\text{s})$），使 $\mathbf{S}_{U,c} = -C_{\text{drag},c}\mathbf{u}_c$ 保持严格的体积力密度量纲。
 
-$$r_a = 131.035\sqrt{\frac{H_{\text{canopy}}}{|\mathbf{u}|}}, \qquad h_{cm} = \frac{\rho_a R_a}{p R_v (r_a + r_s)}, \qquad \dot{m}_v = 0.5\thinspace\theta_m\thinspace h_{cm} \max(p_{v,\text{sat}}(T) - p_v,\thinspace 0)\thinspace\text{LAI}\thinspace A_f$$
+当 `tree_canopy` 施加正值短波辐射通量 $I_{\text{canopy}} = 700.0\text{ W/m}^2$ 时，求解器按邻接单元局地风速幅值 $|\mathbf{u}_c|$ 计算空气动力学阻力 $r_a$ 与传质系数 $h_{cm}$。
 
-$$Q_{\text{veg}} = (1 - \theta_m)\left(1 - e^{-0.6\thinspace\text{LAI}}\right) I_{\text{canopy}} A_f - \lambda \dot{m}_v$$
+$$r_a = 131.035\sqrt{\frac{\max(H_{\text{canopy}},\thinspace 0.1)}{\max(|\mathbf{u}_c|,\thinspace\epsilon_{\text{small}})}} \quad [\text{s/m}], \qquad h_{cm} = \frac{\rho_a R_a}{p R_v (r_a + r_s)} \quad \left[\text{kg/(m}^2\cdot\text{s}\cdot\text{Pa)}\right]$$
 
-上式中经验常数 `131.035` 具有量纲 $\text{s}^{1/2}/\text{m}$，源自叶片与冠层层流边界层传质关联式。需要指出的是，本算例 `simplifiedVegetation` 模型在 $r_a$ 表达式中直接取冠层厚度 $H _ {\text{canopy}} = 4.5\text{ m}$ 作为特征长度，属于宏尺度冠层简化，区别于以单个叶片宽度 `0.1 m` 计算的精细冠层公式（参见 [街谷 Room 级 HAM 与树冠](Case-UMCF-Tutorial-04-StreetCanyon-CFDHAM-Veg.md)），该简化会相应抬高 $r_a$ 量级。蒸散式前沿系数 `0.5` 为有效蒸发面积与单面气孔经验折减因子，气孔阻力 $r_s = 200\text{ s/m}$ 为夏季典型绿地与冠层参考取值，水分可用率 $\theta_m = 0.8$，水汽化潜热 $\lambda = 2.5 \times 10^6\text{ J/kg}$， $A_f$ 为补丁面元面积。由于悬空树冠顶面直接受光截获，本案为其设定 `700.0 W/m²` 较高短波负荷；两栋建筑外墙因包含竖向立面入射角折减与相邻建筑遮挡，各施加 `500.0 W/m²` 短波太阳热负荷，通过 `solarLoadModel` 注入近壁能量源项 $S _ {h,\text{solar}}$。
+饱和水汽压 $p_{v,\text{sat}}(T_c)$（单位 $\text{Pa}$）由 Hyland-Wexler 液态水关联式按近壁单元温度 $T_c$（单位 $\text{K}$）计算，当地水汽分压由 $p_v(w_c) = p w_c / (R_a / R_v + w_c)$ 确定。蒸散单面元质量流率 $\dot{m}_{v,f}$ 由水汽压差驱动，显热与潜热能量功率按 Beer-Lambert 短波吸收分数 $f_{\text{abs}} = 1 - e^{-0.6\thinspace\text{LAI}} \approx 0.8847$ 分配，其中源码固定消光系数 `0.6` 对应较密乔木冠层的经验衰减率，高于球形叶角均匀分布假设常用的 `0.5`。
+
+$$\dot{m}_{v,f} = 0.5\thinspace\theta_m\thinspace\text{LAI}\thinspace h_{cm} \max\left(p_{v,\text{sat}}(T_c) - p_v(w_c),\thinspace 0\right) A_f \quad [\text{kg/s}]$$
+
+$$Q_{\text{veg},f} = (1 - \theta_m)\left(1 - e^{-0.6\thinspace\text{LAI}}\right) I_{\text{canopy}} A_f - \lambda \dot{m}_{v,f} \quad [\text{W}]$$
+
+在有限体积离散方程装配中，单面元水汽流率 $\dot{m}_{v,f}$、冠层净热功率 $Q_{\text{veg},f}$ 以及受照补丁短波功率 $Q_{\text{sol},f} = I_{\text{solar},f} A_f$（单位 $\text{W}$）分别累加至邻接近壁控制体 $c$ 的方程右端。除以控制体体积 $V_c$（单位 $\text{m}^3$）后，对应微分控制方程中的体积源项为
+
+$$S_{w,\text{veg},c} = \frac{1}{V_c}\sum_{f \in \mathcal{F}_{\text{veg}}(c)} \dot{m}_{v,f} \quad \left[\text{kg/(m}^3\cdot\text{s)}\right], \qquad S_{h,\text{veg},c} = \frac{1}{V_c}\sum_{f \in \mathcal{F}_{\text{veg}}(c)} Q_{\text{veg},f} \quad [\text{W/m}^3], \qquad S_{h,\text{solar},c} = \frac{1}{V_c}\sum_{f \in \mathcal{F}_{\text{sol}}(c)} I_{\text{solar},f} A_f \quad [\text{W/m}^3]$$
+
+上式中经验常数 `131.035` 具有量纲 $\text{s}^{1/2}/\text{m}$，源自叶片与冠层层流边界层传质关联式。需要指出的是，`simplifiedVegetation` 在 $r_a$ 表达式中直接取冠层厚度 $H_{\text{canopy}} = 4.5\text{ m}$ 作为特征长度，属于宏尺度冠层简化，区别于以单个叶片宽度 `0.1 m` 计算的精细冠层公式（参见 [街谷 Room 级 HAM 与树冠](Case-UMCF-Tutorial-04-StreetCanyon-CFDHAM-Veg.md)），该简化会相应抬高 $r_a$ 量级。蒸散式前沿系数 `0.5` 为有效蒸发面积与单面气孔经验折减因子，气孔阻力 $r_s = 200\text{ s/m}$，水分可用率 $\theta_m = 0.8$，水汽化潜热 $\lambda = 2.5 \times 10^6\text{ J/kg}$，参考热物性取 $p = 101{,}325\text{ Pa}$、$\rho_a = 1.225\text{ kg/m}^3$、$R_a = 287.042\text{ J/(kg}\cdot\text{K)}$ 与 $R_v = 461.524\text{ J/(kg}\cdot\text{K)}$。由于悬空树冠顶面直接截获日照，本案为其设定 `700.0 W/m²` 较高短波负荷；两栋建筑外墙因竖向立面入射角折减与相邻建筑遮挡各施加 `500.0 W/m²`。求解器在能量方程中并行累加 `solarLoadMapModel` 与 `vegetationSourceModel` 源项，因此日志中 `solarLoadModel` 汇总的短波功率包含三块受照补丁，而 `vegetationModel` 独立输出冠层净显潜热源项。
 
 ### 行人层 UTCI 计算模型
 
@@ -113,9 +131,7 @@ $$e = \frac{p\thinspace w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}
 
 左下方 `BF UMCF Surface Props` 将 `bldg_upwind` 与 `bldg_downwind` 接入 `_patches`，`_land_cover_` 设为 `solar_load`，`_solar_flux_` 设为 `500.0 W/m²`。该设置表征建筑外墙吸收短波辐射后向近壁空气释放的热负荷。
 
-两条支路经 `Merge` 合并后接入 `BF UMCF Properties.features_`。组件同时接收基础模型、初始比湿 `0.0085 kg/kg` 和参考气温 `30.0 °C`，`_end_time_` 的当前上限为 `600`。
-
-将 `BF Turbulence Model` 的 `nut_max_coeff_` 设为 `1e6`，把输出接入 `turbulence_`。这一上限影响湍流黏度和耗散率的约束，可能改变局部速度与热湿输运。计算时仍要求修正压力、各速度分量、焓、比湿和湍流量的初始残差分别低于 `1e-4`。
+两条支路经 `Merge` 合并后接入 `BF UMCF Properties` 的 `features_` 端口。组件同时接收基础模型、初始比湿 `0.0085 kg/kg` 与参考气温 `30.0 °C`，当前画布将最大迭代步数 `_end_time_` 设为 `600`。同时由 `BF Turbulence Model` 将 `nut_max_coeff_` 设为 `1e6` 后连入 `turbulence_` 端口，以适配室外大气边界层的湍流黏度上限 $\nu_t \le \text{nutMaxCoeff}\cdot\nu$，避免过低截断值人为抑制街谷内的湍流动量与热湿扩散。稳态停机判据要求修正压力、各速度分量、显焓、比湿与湍流量的初始残差全部低于 `1e-4`。
 
 输出模型配置为 `urbanMicroclimate` 单区域稳态求解器与粗糙壁面 $k\text{-}\varepsilon$ 湍流模型，欠松弛因子取 `p_rgh = 0.3`，`U`、`h`、`w`、`k` 与 `epsilon` 均取 `0.5`，以在冠层动量阻力、短波热源与浮力耦合迭代中抑制震荡并保证数值稳定。
 
@@ -127,11 +143,11 @@ $$e = \frac{p\thinspace w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}
 
 ![模型可视化检核、UMCF 求解启动与网格纵剖审计 Grasshopper 局部画布](assets/umcf-02-streetcanyon-vegetation/gh_snippet_04_validate_and_run_umcf.png)
 
-`UMCF Model` 分流至左侧三枚组件。`BF Visualize by BC` 按边界类型着色核对滑移树冠、无滑移建筑与风洞外框。`BF Validate Model` 在 `Validate = True` 下检查补丁闭合性、模型名称与 UMCF 特征映射。`BF Run UMCF` 由默认关闭的 `Run study` 开关统一控制 `_write` 与 `run_` 端口，其中 `run_` 取 `0` 或 `False` 仅写出算例而不求解，取 `1` 或 `True` 启动带实时残差监控与按键控制的交互式终端窗口，取 `2` 则在后台静默运行。
+`UMCF Model` 分流至左侧三枚组件。`BF Visualize by BC` 按边界类型着色核对滑移树冠、无滑移建筑与风洞外框。`BF Validate Model` 在 `Validate = True` 下检查补丁闭合性、模型名称与 UMCF 特征映射。`BF Run UMCF` 由默认关闭的 `Run study` 开关统一控制 `_write` 与 `run_` 端口，其中 `run_` 取 `0` 或 `False` 仅写出算例文件，取 `1` 或 `True` 启动带实时残差监控与按键控制的交互式终端窗口，取 `2` 则在后台静默运行。
 
 右侧 `BF Check Mesh` 对 `case_dir` 执行拓扑与正交性检查。`BF Load Mesh` 接收过点 `(15.0, 15.0, 5.0)`、法向 `(0, 1, 0)` 的 `Slice XZ` 平面以显示内部加密单元。
 
-将 `Run study` 置为 `True` 后，流水线依次运行 `blockMesh`、`surfaceFeatures`、`snappyHexMesh -overwrite` 与 `urbanMicroclimate` 的 `60` 步稳态求解，总耗时约 `23.66 s`，其中求解器核心 CPU 时间 `14.39 s`。下方两图为 ParaView 无头渲染 `Surface With Edges` 平行投影模式导出的 $y = 15.0\text{ m}$ 纵剖网格。
+将 `Run study` 置为 `True` 后，流水线依次执行 `blockMesh`、`surfaceFeatures`、`snappyHexMesh -overwrite` 与 `foamRun -solver urbanMicroclimate` 定常求解。下方两图为 ParaView 无头渲染 `Surface With Edges` 平行投影模式导出的 $y = 15.0\text{ m}$ 纵剖网格。
 
 ![过街谷中心 Y = 15.0 m 全风洞 XZ 纵剖计算网格 ParaView 无头渲染图](assets/umcf-02-streetcanyon-vegetation/mesh_full.png)
 
@@ -169,13 +185,15 @@ $$e = \frac{p\thinspace w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}
 | `bldg_downwind` | `wall` | `1,022` |
 | `tree_canopy` | `wall` | `350` |
 
-当前配置在第 275 步满足全部停机判据。下文保留原配置 60 步的残差、通量和切片，供比较早期迭代的流场。调整湍流黏度上限后，评价行人高度风速和热舒适时需使用重新计算的场。
+### 收敛条件界定与物理子模型核验
 
-### 物理子模型与收敛特征
+本案例画布存在当前收敛配置与归档早期基线两组控制条件。当前画布设定 `_end_time_ = 600`、`nut_max_coeff_ = 1e6` 以及全变量残差阈值 `1e-4`，在该配置下求解器于第 `275` 步满足全部停机判据。由于调整湍流黏度上限会直接改变冠层周边剪切层的涡黏度与热湿扩散速率，工程定量评估行人高度风速与热舒适时应直接基于当前画布收敛至第 `275` 步后的结果重算。
+
+下文所列残差演进表、边界质量通量、热湿源项功率以及第 `6` 节的全部水平与纵剖切片图件和分区统计，均对应早期未放宽湍流黏度上限的 `60` 步归档基线（全流程耗时 `23.66 s`，求解器核心 CPU 时间 `14.39 s`），用以完整对照早期迭代阶段的冠下回流与垂向传质特征。
 
 求解日志显示 `solarLoadModel` 挂接三个补丁，其中 `bldg_upwind` 与 `bldg_downwind` 各 `500 W/m²`，`tree_canopy` 为 `700 W/m²`，总短波辐射输入功率为 `1.32869 MW`。
 
-`tree_canopy` 的离散包络面积为 `327.0 m²`。记录中的水汽释放率为 `0.03049 kg/s`，约合 `109.8 kg/h`。若只看蒸腾，所需汽化潜热为 $0.03049\times2.5\times10^6\approx76.23\ \mathrm{kW}$。模型还将约 `40.50 kW` 的吸收热量分配给显热项。按向空气供热为正，两项相加约为 $40.50-76.23=-35.73\ \mathrm{kW}$，与日志中的 `−35,727.4 W` 一致。
+`tree_canopy` 的离散包络面积为 `327.0 m²`。记录中的水汽释放率为 `0.03049 kg/s`，约合 `109.8 kg/h`。由蒸腾消耗的汽化潜热功率为 $0.03049 \times 2.5 \times 10^6 \approx 76.23\text{ kW}$，模型同时将约 `40.50 kW` 的吸收短波能量分配至显热项，按向空气供热为正计，两项代数和为 $40.50 - 76.23 = -35.73\text{ kW}$，与日志报告的 `-35,727.4 W` 一致。
 
 | 求解变量 | 第 1 步残差 | 第 30 步残差 | 第 60 步残差 |
 | :--- | :---: | :---: | :---: |
@@ -206,7 +224,7 @@ $$e = \frac{p\thinspace w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}
 
 ### 共享色标与热舒适切换
 
-下排链路中，值列表 `Colors` 选中索引 `1` 对应的 `Nuanced` 连续色带（区别于索引 `0` 的 `Original` 色带），经 `LB Color Range` 与 `LB Legend Parameters` 生成统一色标。`BF Spatial UTCI` 接收采样结果 `ProbeResult` 与人为设定的遮阴辐射背景值 `_mrt_c_ = 43.0 °C`，逐点计算相对湿度与空间 UTCI。该辐射温度较无树荫遮蔽的 [街谷草地微气候](Case-UMCF-01-StreetCanyon-Grass.md) 算例调低 `2 K` 以近似反映树冠遮阴效应。
+下排链路中，值列表 `Colors` 选中索引 `1` 对应的 `Nuanced` 连续色带，经 `LB Color Range` 与 `LB Legend Parameters` 生成统一色标。`BF Spatial UTCI` 接收采样结果 `ProbeResult` 与人为设定的遮阴辐射背景值 `_mrt_c_ = 43.0 °C`，逐点计算相对湿度与空间 UTCI。该辐射温度较无树荫遮蔽的 [街谷草地微气候](Case-UMCF-01-StreetCanyon-Grass.md) 算例调低 `2 K` 以近似反映树冠遮阴效应。
 
 原生 `Stream Filter` 标签为 `Layer`，在 `0` 号通道接入物理场可视化集，在 `1` 号通道接入热舒适可视化集。值列表 `Show` 切换 `Sampled field` 与 `UTCI / RH` 图层，再与建筑上下文几何、`LB Legend 2D Parameters` 及 `Metric` 列表一并汇入 `LB Preview VisualizationSet`。
 
@@ -279,7 +297,7 @@ $$e = \frac{p\thinspace w}{0.621945 + w}, \qquad \text{RH} = 100 \times \frac{e}
 全部 `910` 个有效行人点中，有 `128` 点处于 `26 °C` 至 `32 °C` 的 `Moderate Heat Stress` 区间，`782` 点处于 `32 °C` 至 `38 °C` 的 `Strong Heat Stress` 区间，无点位超过 `38 °C`。
 
 > [!NOTE]
-> 对照组的稳态迭代上限为 `60` 步。第 `60` 步时 $U_z$ 与 $p _ {\text{rgh}}$ 的初始残差仍位于 `1.22e-02` 至 `2.92e-02` 量级，实际工程分析应调大步数至残差收敛至 `1e-4` 量级。模型使用悬空实体包络补丁结合滑移壁面与 `simplifiedVegetation` 近似表征树冠阻力与蒸散效应，未解析穿透多孔冠层的内部流场、逐面太阳阴影遮挡以及建筑材料昼夜蓄放热。与水体草坪协同的蓝绿组合见 [蓝绿庭院空间 UTCI](Case-UMCF-03-UrbanCourtyard-BlueGreen-UTCI.md)，多区域热湿耦合算例见 [街谷 Room 级 HAM 与树冠](Case-UMCF-Tutorial-04-StreetCanyon-CFDHAM-Veg.md)。
+> 上述归档切片与分区统计对应早期 `60` 步稳态基线，该步次下 $U_z$ 与 $p_{\text{rgh}}$ 初始残差仍位于 `1.22e-02` 至 `2.92e-02` 量级；当前画布已配置 `_end_time_ = 600`、`nut_max_coeff_ = 1e6` 与全变量 `1e-4` 停机阈值，于第 `275` 步达到全部收敛判据。物理建模上，本例采用悬空实体包络补丁、滑移壁面与 `simplifiedVegetation` 在贴壁控制体施加动量阻滞与蒸散热湿源项，未在 $k$ 与 $\varepsilon$ 方程中引入冠层尾涡源汇，也未解析穿透多孔冠层的内部流场、逐面太阳阴影遮挡与建筑材料昼夜蓄放热。与水体草坪协同的蓝绿组合见 [蓝绿庭院空间 UTCI](Case-UMCF-03-UrbanCourtyard-BlueGreen-UTCI.md)，三维多孔冠层与多区域热湿耦合算例见 [街谷 Room 级 HAM 与树冠](Case-UMCF-Tutorial-04-StreetCanyon-CFDHAM-Veg.md)。
 
 ## 参考文献
 

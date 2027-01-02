@@ -10,7 +10,7 @@
 
 ### 上游算例与点插值机制
 
-`Solved Case Dir` 应指向已完成的[自然通风动态开窗](Case-Carbonfly-03a-Nat-Vent-Human-Transient.md)算例目录 `03a_simple_nat_vent_human_lod0_transient`。本页记录取自一次早期计算，使用零参考总压开口和 `15 bpm` 正弦呼吸。当前 `03a` 画布默认采用静水压开口和恒定呼气。用新结果采样时，下面的坐标和读图方法仍然适用，具体时刻与浓度会随边界条件变化。
+`Solved Case Dir` 应指向已完成的[自然通风动态开窗](Case-Carbonfly-03a-Nat-Vent-Human-Transient.md)算例目录 `03a_simple_nat_vent_human_lod0_transient`。本页记录取自早期归档计算，当时窗洞采用零参考总压开口且人体设为 `15 bpm` 正弦呼吸，而当前 `03a` 画布默认采用静水压开口与恒定呼气。基于新算例重新采样时，下文测点坐标与解耦读图流程保持不变，具体跨越时刻与浓度幅值将随上游边界条件同步更新。
 
 房间尺寸为 $3.5 \times 3.5 \times 3.0\text{ m}$。南墙 $y = 0$ 开设宽 $1.4\text{ m}$、高 $1.2\text{ m}$ 的双向开口窗，占据 $x \in [1.2, 2.6]\text{ m}$ 与 $z \in [1.1, 2.3]\text{ m}$，室外空气为 $12.0\text{ °C}$ 与 $400\text{ ppm}$。
 
@@ -18,11 +18,19 @@
 
 房间初始静止气温 $26.85\text{ °C}$，初始 $\text{CO} _ 2$ 浓度 $1,000\text{ ppm}$，围护壁面恒温 $22.0\text{ °C}$。求解器在 $0$ 至 $300\text{ s}$ 间约每 $5\text{ s}$ 写出 `60` 个正时刻目录，计入初始场 `0 s` 共 `61` 帧。
 
-后处理管线在求解完成后对落盘时间目录执行按需点插值。采样器默认采用 `cellPoint` 插值格式。定位查询点 $\mathbf{x} _ p$ 所属单元 $c$ 后，利用单元中心值与反距离加权重构的顶点值执行四面体线性插值，避免单元中心取值 `cell` 的阶梯跳变。
+后处理管线在求解完成后独立运行，绝不向求解期 `system/controlDict` 写入采样点表，而是生成 `system/bfPostProbes` 函数对象字典并调用 `foamPostProcess -func bfPostProbes`，以 `sets` 模块的 `points` 点云类型与 `raw` 格式对已落盘时间目录执行按需插值。采样器默认采用 `cellPoint` 插值格式，亦支持 `cell`、`cellPointFace` 与 `pointMVC`。定位查询点 $\mathbf{x}_p$ 所属宿主单元 $c$ 后，`cellPoint` 利用单元中心值与反距离加权重构的网格顶点值，在包含 $\mathbf{x}_p$ 的局部子四面体上执行线性重心插值，避免单元中心常值取值 `cell` 引起的空间阶梯跳变。
 
-$$\phi(\mathbf{x}_p) = \sum_{k=1}^{4} \lambda_k(\mathbf{x}_p) \thinspace \phi_k, \qquad \sum_{k=1}^{4} \lambda_k(\mathbf{x}_p) = 1$$
+$$\phi(\mathbf{x}_p) = \sum_{k=1}^{4} \lambda_k(\mathbf{x}_p)\, \phi_k, \qquad \sum_{k=1}^{4} \lambda_k(\mathbf{x}_p) = 1, \qquad \lambda_k(\mathbf{x}_p) \ge 0$$
 
-式中 $\lambda_k(\mathbf{x} _ p)$ 为查询点在局部四面体内的重心坐标权重。若查询点落入计算域外或人体实体内部，解析器保留原始输入索引并在该位置返回空值，确保下游时序对照与三维标签顺序不发生错位。
+式中 $\lambda_k(\mathbf{x}_p)$ 为查询点在局部子四面体内的重心坐标权重。当查询点落入计算域外或人体实体内部时，OpenFOAM `sets` 会在输出文件中省略该点。解析器据此构建容差 $\epsilon = 10^{-3}\text{ m}$ 的空间网格哈希索引，并采用唯一最近归属匹配，防止紧贴固壁内侧的查询点误借邻近流体点的读数。所有域外、固体内部或非有限采样点均严格保持原始输入序号 $i \in \{0, \dots, N - 1\}$ 并在结果数组中置空为 `NaN` 或 `None`，确保下游时序对照与三维标签顺序不发生错位。
+
+求解器落盘的 `CO2` 场为质量分数 $Y_{\text{CO}_2}$。后处理组件按干空气摩尔质量 $M_{\text{air}} = 28.9647\text{ g/mol}$ 与二氧化碳摩尔质量 $M_{\text{CO}_2} = 44.01\text{ g/mol}$ 换算为体积分数浓度 $C_{\text{ppm}}$，并对超出 $[0, 1]$ 质量分数范围或非有限的异常值置空为 `None` 且发出显式告警，不做静默截断。
+
+$$C_{\text{ppm}} = \frac{Y_{\text{CO}_2} / M_{\text{CO}_2}}{Y_{\text{CO}_2} / M_{\text{CO}_2} + (1 - Y_{\text{CO}_2}) / M_{\text{air}}} \times 10^6$$
+
+记有效流体点索引集合为 $\mathcal{V}_{\text{valid}} = \{i \in \{0, \dots, N - 1\} \mid C_i \in [0, 10^6]\text{ 且有限}\}$，有效点数 $N_{\text{valid}} = \lvert \mathcal{V}_{\text{valid}} \rvert$。在任意室内空气品质标准 $S$ 下，各等级占比均严格在有效流体点集 $\mathcal{V}_{\text{valid}}$ 上归一化，均值、线性插值 `95` 分位数与最大值亦仅统计有效流体点。
+
+$$f_k = \frac{100\%}{N_{\text{valid}}} \sum_{i \in \mathcal{V}_{\text{valid}}} \mathbf{1}\!\left[\text{cat}_S(C_i, C_{\text{out}}) = k\right]$$
 
 ### 三点空间布局与几何对照
 
@@ -58,7 +66,7 @@ $$\phi(\mathbf{x}_p) = \sum_{k=1}^{4} \lambda_k(\mathbf{x}_p) \thinspace \phi_k,
 
 ## 2. 参考房间线框与三点探针云
 
-在米制单位 Rhino 8 文档中打开 [`07_postprocessing_points.gh`](../examples/grasshopper/carbonfly/07_postprocessing_points.gh)。画布不含网格生成与 CFD 求解组件，按四段水平泳道组织，所有运行开关默认关闭。
+在米制单位 Rhino 8 文档中打开 [`07_postprocessing_points.gh`](../examples/grasshopper/carbonfly/07_postprocessing_points.gh)。画布专注于解耦后处理与指标评估流程，按四段水平泳道组织，所有运行开关默认关闭。
 
 ![参考房间线框与三个三维监测点探针云构建 Grasshopper 局部画布](assets/carbonfly-07-postprocessing-points/gh_snippet_01_ref_room_and_points.png)
 
@@ -86,7 +94,7 @@ $$\phi(\mathbf{x}_p) = \sum_{k=1}^{4} \lambda_k(\mathbf{x}_p) \thinspace \phi_k,
 
 ## 4. 物理量读取与舒适度并行评估
 
-![多点物理量读取与IAQ 及 Gagge 双节点热舒适评估 Grasshopper 局部画布](assets/carbonfly-07-postprocessing-points/gh_snippet_03_fields_and_iaq_comfort.png)
+![多点物理量读取与 IAQ 及 Gagge 双节点热舒适评估 Grasshopper 局部画布](assets/carbonfly-07-postprocessing-points/gh_snippet_03_fields_and_iaq_comfort.png)
 
 第三段将 `Select Time` 输出的当前帧并行送入两条支路。上方支路使用 `BF Load Probe Result`，`_probe_result` 承接单帧结果，下拉列表 `Field` 接入 `_field_`，可在 `"CO2"`、`"T_C"` 与 `"U"` 三项间切换。`values` 输出接入 `Point Values` 面板，按 `P1`、`P2`、`P3` 顺序列出数值，同时向第四段输出 `vis_set`。
 
@@ -173,19 +181,23 @@ $$t_* \approx t_i+(t_{i+1}-t_i)\frac{C_*-C_i}{C_{i+1}-C_i}.$$
 
 `P3` 约在 `144.5 s` 首次进入一类，对应的下一保存帧为 `145.0 s`，比 `P2` 持续保持一类的起点晚约 `70 s`。到末帧，`P3` 浓度仍为 `912.2 ppm`，气温为 `22.18 °C`。只在坐姿高度布点，会漏掉上部空间先升高、再缓慢回落的过程。
 
-### 末帧IAQ 分级与 Gagge 热舒适
+### 末帧 IAQ 分级与 Gagge 热舒适
 
-末帧 $t = 300.01\text{ s}$ 下，以室外基准 `400 ppm` 对三点核验七套国际标准，结果如下表。
+`BF Carbonfly IAQ Comfort` 内置的七套国际二氧化碳空气品质标准按判定依据分为两类。第一类以相对室外基准浓度增量 $\Delta C = C - C_{\text{out}}$ 划分，包含欧盟 `EN 16798-1:2019`、新加坡 `SS 554:2016` 与巴西 `ABNT NBR 16401-3:2008 / NBR 17037:2023`，其等效绝对浓度上限随室外背景值 $C_{\text{out}}$ 线性平移。第二类以室内绝对体积浓度 $C$ 划分，包含日本 `LEHB`、中国香港 `HK EPD`、德国 `UBA 2008` 与马来西亚 `DOSH ICOP 2010`，其分档界线固定不变。
 
-| IAQ 标准体系 | 核心分级阈值 $\text{ppm}$ | `P1`, `784.7 ppm` | `P2`, `765.8 ppm` | `P3`, `912.2 ppm` |
+各标准在临界点上的不等式开闭区间必须严格区分。`EN` 四档依次为 $\Delta C \le 550$、$550 < \Delta C \le 800$、$800 < \Delta C \le 1350$ 与 $\Delta C > 1350\text{ ppm}$；`SS` 与 `NBR` 均以 $\Delta C \le 700\text{ ppm}$ 为 `Acceptable`、$\Delta C > 700\text{ ppm}$ 为 `Unacceptable`。绝对浓度标准中，`LEHB` 与 `DOSH` 均采用闭区间上限 $C \le 1000\text{ ppm}$ 为 `Acceptable`、$C > 1000\text{ ppm}$ 为 `Unacceptable`；`HK EPD` 以 $C \le 800\text{ ppm}$ 为 `Excellent Class`、$800 < C \le 1000\text{ ppm}$ 为 `Good Class`、$C > 1000\text{ ppm}$ 为 `Unacceptable`；德国 `UBA` 则对首档采用严格开区间 $C < 1000\text{ ppm}$ 为 `Hygienically safe`、闭区间 $1000 \le C \le 2000\text{ ppm}$ 为 `Hygienically conspicuous`、$C > 2000\text{ ppm}$ 为 `Hygienically unacceptable`。因此，本例初始背景浓度恰好为 $1000.0\text{ ppm}$ 时，在 `LEHB` 与 `DOSH` 下属于 `Acceptable`，在 `HK EPD` 下属于 `Good Class`，而在 `UBA` 下已落入 `Hygienically conspicuous`。
+
+末帧 $t = 300.01\text{ s}$ 下，以室外基准 `400 ppm` 对全部 `3` 个有效流体点核验七套国际标准，结果如下表。
+
+| IAQ 标准体系 | 判定依据与开闭区间 ppm | `P1`, `784.7 ppm` | `P2`, `765.8 ppm` | `P3`, `912.2 ppm` |
 | :--- | :---: | :---: | :---: | :---: |
-| `EN 16798-1` EU | $\Delta C \le 550 / 800 / 1350$ | `Category I` | `Category I` | `Category I` |
-| `LEHB` 日本建筑卫生法 | $C \le 1000$ | `Acceptable` | `Acceptable` | `Acceptable` |
-| `SS 554` SG | $\Delta C \le 700$ | `Acceptable` | `Acceptable` | `Acceptable` |
-| `HK EPD` | $C \le 800 / 1000$ | `Excellent Class` | `Excellent Class` | `Good Class` |
-| `UBA` DE | $C < 1000 / \le 2000$ | `Hygienically safe` | `Hygienically safe` | `Hygienically safe` |
-| `DOSH` MY | $C \le 1000$ | `Acceptable` | `Acceptable` | `Acceptable` |
-| `NBR` BR | $\Delta C \le 700$ | `Acceptable` | `Acceptable` | `Acceptable` |
+| `EN 16798-1` EU | $\Delta C \le 550$, $(550, 800]$, $(800, 1350]$, $> 1350$ | `Category I` | `Category I` | `Category I` |
+| `LEHB` 日本建筑卫生法 | $C \le 1000$, $> 1000$ | `Acceptable` | `Acceptable` | `Acceptable` |
+| `SS 554` SG | $\Delta C \le 700$, $> 700$ | `Acceptable` | `Acceptable` | `Acceptable` |
+| `HK EPD` | $C \le 800$, $(800, 1000]$, $> 1000$ | `Excellent Class` | `Excellent Class` | `Good Class` |
+| `UBA` DE | $C < 1000$, $[1000, 2000]$, $> 2000$ | `Hygienically safe` | `Hygienically safe` | `Hygienically safe` |
+| `DOSH` MY | $C \le 1000$, $> 1000$ | `Acceptable` | `Acceptable` | `Acceptable` |
+| `NBR` BR | $\Delta C \le 700$, $> 700$ | `Acceptable` | `Acceptable` | `Acceptable` |
 
 三点在 `EN 16798-1`、`LEHB`、`SS 554`、`UBA`、`DOSH` 与 `NBR` 六套标准中均为最高等级。香港 `HK EPD` 卓越级上限为 $800\text{ ppm}$，`P1` 与 `P2` 达到 `Excellent Class`，占比 `66.67%`；`P3` 处于 `Good Class`，占比 `33.33%`。
 
@@ -199,13 +211,10 @@ $$t_* \approx t_i+(t_{i+1}-t_i)\frac{C_*-C_i}{C_{i+1}-C_i}.$$
 
 初始时刻三点均为 `SET = 26.13 °C`、`PMV = +0.75`、`T_skin = 34.19 °C` 与 `T_core = 36.88 °C`。
 
-末帧三点 `SET` 降至 `20.68` 至 `21.49 °C`，`PMV` 为 `-0.35` 至 `-0.28`，皮肤温度回落 `1.2` 至 `1.7 K`，核心温度保持 `36.85` 至 `36.86 °C`。三点末帧风速均低于最小对流风速下限 `0.10 m/s`，避开了南窗下坠气流核心最高约 `0.32 m/s` 的流速区。该 `0.10 m/s` 下限源自 Gagge 双节点模型在自然对流与强迫对流切换处的低风速下界保护（令有效风速 $v _ {\text{eff}} = \max(|\mathbf{u}|, 0.10)\text{ m/s}$），用以防止静风区域内强迫对流换热系数趋零并保持皮肤最大润湿度经验式处于有效定义域内。
+末帧三点 `SET` 降至 `20.68` 至 `21.49 °C`，`PMV` 为 `-0.35` 至 `-0.28`，皮肤温度回落 `1.2` 至 `1.7 K`，核心温度保持 `36.85` 至 `36.86 °C`。三点末帧风速均低于最小对流风速下限 `0.10 m/s`，避开了南窗下坠气流核心最高约 `0.32 m/s` 的流速区。该 `0.10 m/s` 下限源自 Gagge 双节点模型在自然对流与强迫对流切换处的低风速保护，程序令有效风速 $v_{\text{eff}} = \max(\lvert \mathbf{u} \rvert, 0.10)\text{ m/s}$，用以防止静风区域内强迫对流换热系数趋零并保持皮肤最大润湿度经验式处于有效定义域内。
 
 > [!NOTE]
-> `BF Carbonfly IAQ Comfort` 默认未接入 `_mrt_c_` 端口时，以局部采样空气温度近似平均辐射温度。
-
-> [!NOTE]
-> 这组曲线来自 `22,911` 个单元、未设置近壁棱柱层的早期网格。求解时约每 `5 s` 写盘一次，间隔超过 `15 bpm` 呼吸的 `4 s` 周期。增加后处理测点只能提高空间采样密度。若要分析每次呼吸的峰值和相位，需在求解前缩短写盘间隔。
+> `BF Carbonfly IAQ Comfort` 在默认未接入 `_mrt_c_` 端口时以局部采样空气温度近似平均辐射温度。此外，本页时序曲线来自 `22,911` 个单元、未设置近壁棱柱层的早期归档网格，求解写盘间隔约 `5 s`，大于 `15 bpm` 正弦呼吸的 `4 s` 周期。解耦后处理可随时增加空间测点密度，但若需分辨单次呼吸周期的峰值与相位，必须在求解前缩短写盘间隔并重新求解。
 
 ## 参考文献
 

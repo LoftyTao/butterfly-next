@@ -20,19 +20,27 @@ $$U_m = \frac{\dot{V}_E}{60000\thinspace A_m} = \frac{7.2}{60000 \times 9.6 \tim
 
 上游 Honeybee Energy 按北京 TMYx 气象文件与 ASHRAE `2019::MediumOffice::ClosedOffice` 办公作息，在 IdealAir 空调维持室内空气 `24.0 °C` 制冷设定点的条件下，模拟 7 月 15 日至 7 月 21 日夏季设计周，并提取 7 月 21 日 15 时即 `HOY = 4839` 的逐面内表面温度写入 CFD 壁面边界。按平年日历核算，1 月至 6 月及 7 月前 20 日合计 `201` 个整天共 $201 \times 24 = 4{,}824$ 小时，叠加 7 月 21 日第 `15` 时恰好等于 `4839`。
 
-流体求解采用 OpenFOAM Foundation v13 原生多组分可压缩浮力求解器 `foamRun -solver multicomponentFluid`，联立求解空气与二氧化碳两组分质量分数 $Y _ {\text{CO} _ 2}$、动量、显焓 $h$、`RNGkEpsilon` 湍流模型以及 P1 热辐射输运方程。其中 $\rho$ 为由理想气体状态方程决定的混合气体密度， $\mathbf{g}$ 为重力加速度， $G$ 为入射辐射通量， $a$ 为吸收系数。
+上述单向准稳态热耦合建立在明确的时间尺度分离假设之上。建筑围护结构具有较大蓄热能力，其内表面温度受太阳辐射、室外气温与墙体导热共同支配，响应特征时间尺度 $\tau_{\text{wall}}$ 为小时量级。相比之下，本案办公间空气容积为 $48.0\text{ m}^3$，送风量 $Q_{\text{sup}} = 0.056\text{ m}^3/\text{s}$，室内空气名义换气时间尺度 $\tau_{\text{air}} = V / Q_{\text{sup}} \approx 857\text{ s}$（约 `14.3 min`），浮力对流循环与呼吸羽流发展尺度更短，为数十秒至数分钟。由于 $\tau_{\text{wall}} \gg \tau_{\text{air}}$，在单一设计小时内可将 EnergyPlus 逐时求出的围护内表面温度冻结为 CFD 的第一类恒温（Dirichlet）壁面边界，对室内空气流动、温度分层与二氧化碳扩散实施单向稳态求解，而忽略该小时内局部对流换热系数变化反作用于围护结构瞬态导热的双向反馈。
+
+流体求解采用 OpenFOAM Foundation v13 原生多组分可压缩浮力求解器 `foamRun -solver multicomponentFluid`，使用 `heRhoThermo` 与 `multicomponentMixture` 热物性框架（包含 `air` 与 `CO2` 两组分，摩尔质量分别为 $M_{\text{air}} = 28.9647\text{ g/mol}$ 与 $M_{\text{CO}_2} = 44.01\text{ g/mol}$，常定压比热分别为 $1{,}005$ 与 $844\text{ J/(kg}\cdot\text{K)}$，动力黏度由 Sutherland 定律计算），在理想气体状态方程与 `RNGkEpsilon` 湍流模型下联立求解连续性、动量、二氧化碳质量分数 $Y_{\text{CO}_2}$、显焓 $h$ 以及 P1 热辐射输运方程。
 
 $$\nabla \cdot (\rho \mathbf{u}) = 0, \qquad \nabla \cdot (\rho \mathbf{u}\mathbf{u}) = -\nabla p_{\text{rgh}} - (\mathbf{g} \cdot \mathbf{x})\nabla \rho + \nabla \cdot \boldsymbol{\tau}_{\text{eff}}$$
 
-$$\nabla \cdot (\rho \mathbf{u} Y_{\text{CO}_2}) = \nabla \cdot \left(\rho D_{\text{eff}} \nabla Y_{\text{CO}_2}\right)$$
+$$\nabla \cdot (\rho \mathbf{u} Y_{\text{CO}_2}) = \nabla \cdot \left(D_{\text{eff}} \nabla Y_{\text{CO}_2}\right)$$
 
 $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h) + a(G - 4\sigma T^4), \qquad -\nabla \cdot \left(\frac{1}{3a}\nabla G\right) = a(4\sigma T^4 - G)$$
 
+各方程的物理量与量纲严格一致。连续性方程各项量纲为 $\text{kg/(m}^3\cdot\text{s)}$。动量方程中修正压力定义为 $p_{\text{rgh}} = p - \rho(\mathbf{g}\cdot\mathbf{x})$，量纲为 $\text{Pa}$；有效黏性应力张量为 $\boldsymbol{\tau}_{\text{eff}} = (\mu + \mu_t)\bigl[\nabla\mathbf{u} + (\nabla\mathbf{u})^T - \tfrac{2}{3}(\nabla\cdot\mathbf{u})\mathbf{I}\bigr]$，动量方程各项量纲统一为 $\text{N/m}^3 = \text{kg/(m}^2\cdot\text{s}^2)$。在 `nonUnityLewisEddyDiffusivity` 输运模型下，质量基有效组分扩散率 $D_{\text{eff}} = \rho D_m + \mu_t / Sc_t$ 与质量基有效热扩散率 $\alpha_{\text{eff}} = \mu / Pr + \mu_t / Pr_t$ 均具有量纲 $\text{kg/(m}\cdot\text{s)}$，默认湍流施密特数 $Sc_t = 0.7$、湍流普朗特数 $Pr_t = 0.85$；空气组分质量分数由 $Y_{\text{air}} = 1 - Y_{\text{CO}_2}$ 封闭，组分输运方程各项量纲统一为 $\text{kg/(m}^3\cdot\text{s)}$。显焓 $h$ 量纲为 $\text{J/kg}$，入射辐射通量 $G$ 量纲为 $\text{W/m}^2$，常吸收系数 $a = 0.98\text{ m}^{-1}$，斯特藩玻尔兹曼常数 $\sigma = 5.670374 \times 10^{-8}\text{ W/(m}^2\cdot\text{K}^4)$，显焓方程与 P1 辐射方程各项量纲统一为 $\text{W/m}^3 = \text{kg/(m}\cdot\text{s}^3)$，壁面采用默认发射率 `0.98` 的 `MarshakRadiation` 边界条件。
+
 ### 空气品质与 Gagge 双节点热舒适评价
 
-后处理通过 `BF Carbonfly IAQ Comfort` 将多组分质量分数 $Y _ {\text{CO} _ 2}$ 按空气与二氧化碳摩尔质量比换算为体积分数浓度 $\text{ppm} _ v$，并依据 EN 16798-1 标准以室内外浓度差 $\Delta C = C - C _ {\text{out}}$ 划分四级室内空气品质，室外基准浓度取 $C _ {\text{out}} = 400\text{ ppm}$。 $\Delta C \le 550\text{ ppm}$ 对应 `Category I`， $550 < \Delta C \le 800\text{ ppm}$ 对应 `Category II`， $800 < \Delta C \le 1350\text{ ppm}$ 对应 `Category III`， $\Delta C > 1350\text{ ppm}$ 对应 `Category IV`。
+后处理通过 `BF Carbonfly IAQ Comfort` 将多组分质量分数 $Y_{\text{CO}_2}$ 按空气与二氧化碳摩尔质量比精确换算为体积分数浓度 $C$（单位 $\text{ppm}_v$）。
 
-热舒适方面，组件同步执行 Gagge 双节点人体热调节模型，在静坐代谢率 `1.2 met`、夏季办公服装热阻 `0.5 clo` 与相对湿度 `50%` 条件下，结合 CFD 逐点风速与气温求解核心体温 $T _ {\text{core}}$、皮肤温度 $T _ {\text{skin}}$、标准有效温度 $\text{SET}$ 与 Gagge 预测平均投票数 $\text{PMV} _ {\text{Gagge}}$。其他室内多组分与瞬态呼吸案例参见 [机械通风与 LOD0 人体稳态求解](Case-Carbonfly-02b-Mech-Vent-Human-Steady.md) 与 [12 bpm 正弦周期动态呼吸](Case-Carbonfly-05-Dynamic-Respiration.md)。
+$$C = 10^6 \times \frac{Y_{\text{CO}_2} / M_{\text{CO}_2}}{Y_{\text{CO}_2} / M_{\text{CO}_2} + (1 - Y_{\text{CO}_2}) / M_{\text{air}}}$$
+
+随后依据 EN 16798-1 标准以室内外浓度差 $\Delta C = C - C_{\text{out}}$ 划分四级室内空气品质，室外基准浓度取 $C_{\text{out}} = 400\text{ ppm}$。$\Delta C \le 550\text{ ppm}$ 对应 `Category I`，$550 < \Delta C \le 800\text{ ppm}$ 对应 `Category II`，$800 < \Delta C \le 1350\text{ ppm}$ 对应 `Category III`，$\Delta C > 1350\text{ ppm}$ 对应 `Category IV`。
+
+热舒适方面，组件同步执行 Gagge 双节点人体热调节模型，在静坐代谢率 `1.2 met`、夏季办公服装热阻 `0.5 clo` 与相对湿度 `50%` 条件下，结合 CFD 逐点风速与气温求解核心体温 $T_{\text{core}}$、皮肤温度 $T_{\text{skin}}$、标准有效温度 $\text{SET}$ 与 Gagge 预测平均投票数 $\text{PMV}_{\text{Gagge}}$。其他室内多组分与瞬态呼吸案例参见 [机械通风与 LOD0 人体稳态求解](Case-Carbonfly-02b-Mech-Vent-Human-Steady.md) 与 [12 bpm 正弦周期动态呼吸](Case-Carbonfly-05-Dynamic-Respiration.md)。
 
 ## 2. Honeybee Energy 建筑热模型与能耗模拟
 
@@ -52,9 +60,9 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 ![Honeybee 转 Butterfly 围护、吊顶送回风口与 LOD0 人体局部画布](assets/workflow-02-indoor-carbonfly-hb-energy/gh_snippet_02_ceiling_hvac_manikin.png)
 
-上方支路将阶段 1 的 `HB Model` 接入 `BF From HB Model` 的 `_hb_model` 端口，`_mode_` 设为 `indoor`，`_operable_open_` 设为 `False`。组件按穿孔宿主面规则拆解出六面围护结构与南窗 `south_window`，保留全部 Honeybee 原始标识符。经 `BF Deconstruct Model` 提取面列表后，`BF Filter Faces` 沿 `normal_dir_ = +Z` 将顶棚面分离至 `matched`，其余六面含穿孔南墙、南窗、地面与三面侧墙直接进入 `unmatched`。
+上方支路将阶段 1 的 `HB Model` 接入 `BF From HB Model` 的 `_hb_model` 端口，`_mode_` 设为 `indoor`，`_operable_open_` 设为 `False`。底层转换函数 `Model.from_honeybee` 与 `hb_model_to_butterfly` 严格遵循三项拓扑与标识规则。第一，宿主围护面经 `face.punched_geometry` 输出带孔平面多边形，窗体 `Aperture` 与门体 `Door` 作为独立的平面子面 `BoundarySurface` 分离导出，彻底消除共面重叠区域；在后续写出 STL 时，带孔多边形与常规平面均通过 `Face3D.triangulated_mesh3d` 剖分为定向三角形面片，并按单位换算系数统一归一化至国际单位制米制。第二，`indoor` 模式下自动移除内部 `AirBoundary` 隔断以贯通空气腔体，同时当 `_operable_open_ = False` 时，窗体 `south_window` 映射为无滑移 `WallBC`（语义类型为 `Window`）而非双向开口 `OpeningBC`。第三，各面与房间的原始 Honeybee 标识符经合法化与去重后保留为补丁名，并在 `user_data` 及 `properties.honeybee` 中完整记录 `hb_identifier`、`hb_parent_face`、`hb_parent_room` 与构造室内侧发射率及太阳吸收率。本案由此拆解出穿孔南墙、南窗 `south_window`、顶棚、地面与三面侧墙共七张围护面。经 `BF Deconstruct Model` 提取面列表后，`BF Filter Faces` 沿 `normal_dir_ = +Z` 将顶棚面分离至 `matched`，其余六面直接进入 `unmatched`。
 
-为在不破坏 EnergyPlus 标识符映射的前提下在顶棚开设风口，画布将 `matched` 送入 `BF Label Faces` 且 `_attribute_ = identifier`，把动态读取出的顶棚标识符 `label_text` 直接连入穿孔顶棚 `BF Face` 的 `_name_` 端口。如此一来，由原生 `Rectangle` 与 `Boundary Surfaces` 挖除两处 `0.4 × 0.4 m` 孔洞后的新顶棚面仍保持与 EnergyPlus 内部一致的表面标识。
+为在不破坏 EnergyPlus 标识符映射的前提下在顶棚开设风口，画布将 `matched` 送入 `BF Label Faces` 且 `_attribute_ = identifier`，把动态读取出的顶棚标识符 `label_text` 直接连入穿孔顶棚 `BF Face` 的 `_name_` 端口。如此一来，由原生 `Rectangle` 与 `Boundary Surfaces` 挖除两处 `0.4 × 0.4 m` 孔洞后的新顶棚面仍保持与 EnergyPlus 内部一致的表面标识 `office_room_Top`。
 
 中下方两条独立支路分别装配空调末端与人体呼吸源。送风口支路使用 `BF HVAC Inlet` 设定 `_role_ = supply`、竖向向下送风速度 `(0, 0, -0.35) m/s`、送风温度 `19.0 °C` 与新风二氧化碳 `400 ppm`，经 `BF Face` 赋予 `hvac_supply` 补丁名与 `(2, 3)` 表面加密级。回风口支路对称设置 `_role_ = return` 并赋予 `hvac_return` 与 `(2, 3)` 加密级。右侧 `BF Carbonfly Manikin` 在 `(2.0, 2.0, 0.0) m` 处生成朝向 `-Y`（`180.0°`）的坐姿人体 `occupant_1`，体表 `34.0 °C`、呼气量 `7.2 L/min`、口部缩放 `8.0`、呼气 `36.0 °C` 与 `38,000 ppm` 二氧化碳，直接输出九面躯干与一张口部补丁，与围护面、穿孔顶棚及送回风口汇入原生 `Merge` 组成完整面集 `All Faces`。
 
@@ -74,7 +82,7 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 左侧由 `BF BlockMesh Settings` 构建覆盖 $[-0.25, 4.25] \times [-0.25, 4.25] \times [-0.25, 3.25]\text{ m}$、背景单元尺寸 `0.25 m` 的外扩背景盒，连入 `BF SnappyHexMesh Settings` 并以房间内部点 `(0.5, 2.0, 1.5) m` 作为保留域定位点，启用 4 核并行建网。加密尺度分工上，表面加密面向吊顶送回风口与人体躯干外包络，将贴壁尺度控制在约 `0.1 m` 量级（`(2, 3)` 级对应约 `0.0625` 至 `0.125 m`）以分辨风口射流剪切层与人体热羽流外形；针对人体呼吸带与口部紧邻区的体加密及高阶局部细化进一步压缩至 `0.05 m` 及以下尺度（口部 `(4, 5)` 级），从而在控制总单元规模的同时准确捕捉剧烈的二氧化碳浓度梯度。`BF Model` 汇总 `All Faces` 与贴体网格设置，输出研究类型为 `indoor` 的 `indoor_carbonfly_hb_energy` 模型。
 
-将 `HB Model to OSM` 的 `sql` 输出接入 `BF Apply HB Energy SQL` 的 `_sql_file`。`_hoy_ = 4839` 指向 7 月 21 日 15 时，`_side_ = inside` 选择室内侧表面温度。保持 `_apply_airflow_ = False`，让 `BF HVAC Inlet` 继续控制吊顶散流器的速度。
+将 `HB Model to OSM` 的 `sql` 输出接入 `BF Apply HB Energy SQL` 的 `_sql_file`。`_hoy_ = 4839` 指向平年 7 月 21 日 15 时，`_side_ = inside` 指定提取 EnergyPlus 输出变量 `Surface Inside Face Temperature` 与 `Zone Mean Air Temperature`。组件经 CPython 3 桥接调用 `apply_energy_sql`，按大小写无关的精确键及规范化标识符两级查找顺序（依次核对 `properties.honeybee.hb_identifier`、`user_data['hb_identifier']`、`surface.identifier` 与 `display_name`），将匹配表面的摄氏内表面温度换算为开尔文温度（$T[\text{K}] = T[^\circ\text{C}] + 273.15$）并覆写为 `WallBC.temperature_k` 恒温壁面边界，同时将热区平均空气温度同步至流体参考温度。保持 `_apply_airflow_ = False`，避免 EnergyPlus 热区通风或渗透流率改写吊顶风口，使 `BF HVAC Inlet` 继续独立控制送回风口的速度与送风参数。
 
 `Apply SQL` 关闭时，模型直接通过组件，适合检查几何。打开后，先从 `report` 核对时刻、表面侧别和匹配数量，再按名称检查下表中的七个围护面。若缺少南窗，优先检查能耗模型是否输出内表面温度，以及转换后是否保留了 `south_window` 标识。
 
@@ -137,11 +145,11 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 | `occupant_1_mouth` | `HumanRespirationBC` 38000 ppm | `patch` | `2` |
 | `occupant_1_body_*` | `WallBC` 34.00 °C 合计九面 | `wall` | `1,618` |
 
-### 多组分求解残差演变
+### 多组分求解残差演变与收敛前提界定
 
-采用 [`steady-staged` 分阶段方案](Guide-Methodology.md)时，先检查 `BF Apply HB Energy SQL` 的输出，确认目标时刻的内表面温度已传给围护面。将 `BF Carbonfly Properties` 的 `_end_time_` 调至 5,000，`_delta_t_` 设为 1，再把 `steady-staged` 接入 `BF Run Carbonfly` 的 `_numerics_`。预热和第二阶段共用这个迭代上限。未应用 SQL 的预览模型具有不同的热边界。
+采用 [`steady-staged` 分阶段方案](Guide-Methodology.md)时，先检查 `BF Apply HB Energy SQL` 的输出，确认目标时刻七个围护面的内表面温度已完整传递。将 `BF Carbonfly Properties` 的 `_end_time_` 调至 `5,000`、`_delta_t_` 设为 `1`，再把 `steady-staged` 接入 `BF Run Carbonfly` 的 `_numerics_`。该方案分两阶段共用迭代上限。第一阶段预热采用全一阶迎风格式建立初始流场，直至 `Ux`、`Uy`、`Uz`、`p_rgh`、`h`、`CO2`、`k`、`epsilon` 与 `G` 全部九个变量的首次初始残差均低于 `1e-4` 并写出重启场；第二阶段从该重启步续算，将 `CO2` 与 `h` 切换至 `Gauss multivariateIndependent` 下的二阶 `linearUpwind` 对流格式，要求全部九个受检变量的首次初始残差均降至 `1e-5` 以下且由求解器触发正常收敛停机。未应用 SQL 的预览模型具有完全不同的热边界，不可与耦合后结果混比。
 
-下表及后续切片来自早期 800 步计算。第 800 步的 `p_rgh` 初始残差为 `1.37e-02`，高于当前 `1e-5` 的目标。这组结果用于说明热边界传递与后处理，评估稳态浓度前需另行确认收敛。
+下表及第 6 节全部切片与统计数据均来自早期常规方案 `800` 步归档计算，而非达到 `1e-5` 判据的 `steady-staged` 终态解。该归档步中 `p_rgh` 初始残差为 `1.37e-02`、显焓 $h$ 为 `6.78e-03`、二氧化碳质量分数 $Y_{\text{CO}_2}$ 为 `1.45e-03`，均显著高于当前 `1e-5` 收敛目标。本组归档数据仅用于演示 EnergyPlus 逐面壁温传递、冷射流与呼气羽流定性结构及后处理流程；若需获得可用于工程评估的稳态浓度与热舒适定量结果，须启用 `steady-staged` 方案并确认九项初始残差全部满足 `1e-5` 停机判据后再行采样。
 
 | 求解变量 | 第 10 步残差 | 第 200 步残差 | 第 400 步残差 | 第 800 步残差 |
 | :--- | :---: | :---: | :---: | :---: |

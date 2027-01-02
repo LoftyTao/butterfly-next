@@ -24,29 +24,39 @@
 
 早期计算中，`multicomponentFluid` 求解器启用 RNG $k\text{-}\varepsilon$ 与 P1 辐射模型，在 $\text{Co} _ {\max} = 1.0$ 约束下推进 $0$ 至 $300\text{ s}$，约每 $5\text{ s}$ 写出一次三维流场。
 
-### 解耦切片插值与摩尔换算
+### 解耦切片插值、索引不变量与七套国际 IAQ 判据
 
-空间切片采样在求解完成后由 OpenFOAM `foamPostProcess` 独立执行，采用 `cellPoint` 插值将 `CO2`、`T` 与 `U` 场映射至自定义探针网格。落入计算域外或中央发热体内部的探针单元保留原数组序号并填入空值 `NaN` 或 `None`，使面片顺序与数值列表保持逐点对齐，可视化阶段剔除空值单元形成固体掩膜。
+空间切片采样在求解完成后独立执行，不向求解期 `system/controlDict` 注入探针列表。`BF Post Probe Grid` 默认按 `_use_centroids_ = True` 提取自定义采样网格的全体面心坐标，写出 `system/bfPostProbes` 函数对象字典并调用 OpenFOAM `foamPostProcess -func bfPostProbes`，以 `sets` 模块的 `points` 点云类型与 `raw` 格式批量提取 `CO2`、`T` 与 `U` 场。默认插值格式为 `cellPoint`，即在查询点 $\mathbf{x}_p$ 所属宿主单元 $c$ 内，结合单元中心值与反距离加权重构的顶点值执行局部子四面体线性重心插值。
 
-求解器直接输出二氧化碳质量分数 $Y _ {\text{CO} _ 2}$。后处理组件按空气摩尔质量 $M _ {\text{air}} = 28.9647\text{ g/mol}$ 与二氧化碳摩尔质量 $M _ {\text{CO} _ 2} = 44.01\text{ g/mol}$ 换算为体积分数浓度 $\text{ppmv}$。
+$$\phi(\mathbf{x}_p) = \sum_{k=1}^{4} \lambda_k(\mathbf{x}_p)\, \phi_k, \qquad \sum_{k=1}^{4} \lambda_k(\mathbf{x}_p) = 1, \qquad \lambda_k(\mathbf{x}_p) \ge 0$$
+
+对落入计算域外或中央发热体 $[1.05, 1.95]^3\text{ m}$ 内部的采样面心，OpenFOAM 采样输出会直接跳过该点。解析器据此执行容差 $\epsilon = 10^{-3}\text{ m}$ 的空间网格哈希对齐与唯一最近归属匹配，防止紧贴固壁内侧的无效面心借用邻近流体点读数，并在原输入数组序号 $i \in \{0, \dots, N - 1\}$ 处严格保留 `NaN` 或 `None` 空值。这一索引不变量保证了 `900` 个网格面片与物理场列表始终逐项对应，可视化阶段自动剔除空值面片形成精确固体掩膜。
+
+求解器直接输出二氧化碳质量分数 $Y_{\text{CO}_2}$。后处理组件按干空气摩尔质量 $M_{\text{air}} = 28.9647\text{ g/mol}$ 与二氧化碳摩尔质量 $M_{\text{CO}_2} = 44.01\text{ g/mol}$ 换算为体积分数浓度 $C_{\text{ppm}}$，并将非有限值或超出 $[0, 1]$ 质量分数范围的异常值显式置空为 `None` 且发出告警，不做静默截断。
 
 $$C_{\text{ppm}} = \frac{Y_{\text{CO}_2} / M_{\text{CO}_2}}{Y_{\text{CO}_2} / M_{\text{CO}_2} + (1 - Y_{\text{CO}_2}) / M_{\text{air}}} \times 10^6$$
 
-随后按 CEN/EN 16798-1:2019 与其余六套国际规范逐点分级。相对室外基准 $C _ {\text{out}} = 400\text{ ppm}$ 的浓度增量记为 $\Delta C = C _ {\text{ppm}} - C _ {\text{out}}$，七套标准判据汇总如下。
+记切片上的有效流体点索引集合为 $\mathcal{V}_{\text{valid}} = \{i \in \{0, \dots, N - 1\} \mid C_i \in [0, 10^6]\text{ 且有限}\}$，有效点数为 $N_{\text{valid}} = \lvert \mathcal{V}_{\text{valid}} \rvert$。在任意国际标准 $S$ 下，分级占比 `iaq_fractions` 均严格以有效流体点数 $N_{\text{valid}}$ 为分母计算，剔除固体与域外空值。
 
-| 标准代号 | 标准简称 | 判定依据 | 达标与分级阈值 ppm |
+$$f_k = \frac{100\%}{N_{\text{valid}}} \sum_{i \in \mathcal{V}_{\text{valid}}} \mathbf{1}\!\left[\text{cat}_S(C_i, C_{\text{out}}) = k\right]$$
+
+当采样切片为等面积规则网格，如本例 `0.10 m × 0.10 m` 单元时，$f_k$ 直接近似该剖面空气区域的面积达标比例；均值、线性插值 `95` 分位数与峰值亦仅在有效流体点集 $\mathcal{V}_{\text{valid}}$ 上统计。
+
+七套国际标准按判定基准分为两类。欧盟 `EN`、新加坡 `SS` 与巴西 `NBR` 采用相对室外背景的浓度增量 $\Delta C = C - C_{\text{out}}$，其等效室内绝对浓度门槛随室外基准 $C_{\text{out}}$ 线性移动；日本 `LEHB`、中国香港 `HK`、德国 `UBA` 与马来西亚 `DOSH` 则直接采用室内绝对体积浓度 $C$。需要特别注意 `1000 ppm` 处的区间开闭差异。`LEHB`、`DOSH` 与 `HK EPD` 均取闭区间上限 $C \le 1000\text{ ppm}$，而德国 `UBA` 首档 `Hygienically safe` 取严格开区间 $C < 1000\text{ ppm}$，次档 `Hygienically conspicuous` 取闭区间 $1000 \le C \le 2000\text{ ppm}$，因此恰好等于 `1000.0 ppm` 的读数在 `UBA` 下已属于需关注等级。七套标准的精确判据汇总如下。
+
+| 标准代号 | 标准简称 | 判定依据 | 分档开闭区间判据 ppm |
 | :---: | :--- | :---: | :--- |
-| `EN` | CEN/EN 16798-1:2019 | $\Delta C$ | I $\le 550$, II $\le 800$, III $\le 1350$, IV $> 1350$ |
-| `LEHB` | 日本建筑卫生法 LEHB | $C _ {\text{ppm}}$ | Acceptable $\le 1000$, Unacceptable $> 1000$ |
+| `EN` | CEN/EN 16798-1:2019 | $\Delta C$ | I $\le 550$, II $(550, 800]$, III $(800, 1350]$, IV $> 1350$ |
+| `LEHB` | 日本建筑卫生法 LEHB | $C$ | Acceptable $\le 1000$, Unacceptable $> 1000$ |
 | `SS` | 新加坡 SS 554:2016 | $\Delta C$ | Acceptable $\le 700$, Unacceptable $> 700$ |
-| `HK` | 香港环保署 HK EPD | $C _ {\text{ppm}}$ | Excellent $\le 800$, Good $\le 1000$, Unacceptable $> 1000$ |
-| `UBA` | 德国联邦环境局 UBA | $C _ {\text{ppm}}$ | Safe $< 1000$, Conspicuous $\le 2000$, Unacceptable $> 2000$ |
-| `DOSH` | 马来西亚 DOSH ICOP | $C _ {\text{ppm}}$ | Acceptable $\le 1000$, Unacceptable $> 1000$ |
-| `NBR` | 巴西 ABNT NBR 16401 | $\Delta C$ | Acceptable $\le 700$, Unacceptable $> 700$ |
+| `HK` | 香港环保署 HK EPD | $C$ | Excellent $\le 800$, Good $(800, 1000]$, Unacc $> 1000$ |
+| `UBA` | 德国联邦环境局 UBA 2008 | $C$ | Safe $< 1000$, Consp $[1000, 2000]$, Unacc $> 2000$ |
+| `DOSH` | 马来西亚 DOSH ICOP 2010 | $C$ | Acceptable $\le 1000$, Unacceptable $> 1000$ |
+| `NBR` | 巴西 NBR 16401-3 / 17037 | $\Delta C$ | Acceptable $\le 700$, Unacceptable $> 700$ |
 
 右侧热力图把 `400` 至 `1600 ppm` 映射到固定色带，以便跨时刻比较。以 `960 ppm` 为例，它尚未达到图例上的 `1000 ppm` 刻度，却已经超过本例 `EN` 一类上限 `950 ppm`。要逐格显示一至四类，可使用 `BF Carbonfly IAQ Comfort` 输出的 `iaq_codes`。改变室外背景时，相对增量对应的浓度界线也随之移动。
 
-同时，局部气温 $T$ 与三维风速幅值 $|\mathbf{u}|$ 传入纯 Python 实现的 Gagge 双节点人体热调节模型，参见 Gagge 等人 (1986)。在相对湿度 `50.0%`、代谢率 `1.2 met` 与服装热阻 `0.5 clo` 条件下迭代求解核心与皮肤节点热平衡，输出 `SET`、`PMV`、`T_skin` 与 `T_core`。
+同时，局部气温 $T$ 与三维风速幅值 $\lvert \mathbf{u} \rvert$ 传入纯 Python 实现的 Gagge 双节点人体热调节模型，参见 Gagge 等人 (1986)。在相对湿度 `50.0%`、代谢率 `1.2 met` 与服装热阻 `0.5 clo` 条件下迭代求解核心与皮肤节点热平衡，输出 `SET`、`PMV`、`T_skin` 与 `T_core`。
 
 ## 2. 参考房间与参数化垂直切片网格
 
@@ -94,9 +104,9 @@ $$C_{\text{ppm}} = \frac{Y_{\text{CO}_2} / M_{\text{CO}_2}}{Y_{\text{CO}_2} / M_
 
 第三阶段将选定的单帧结果分发至三条并行分析支路，分别处理原始物理场、空气品质与热舒适评估，以及固定标尺四段二氧化碳热力图。
 
-### 原始物理场与IAQ 及 Gagge 支路
+### 原始物理场与 IAQ 及 Gagge 支路
 
-![原始物理场与IAQ 及 Gagge 双节点热舒适并行支路 Grasshopper 局部画布](assets/carbonfly-08-postprocessing-heatmap/gh_snippet_03_cfd_and_iaq_branches.png)
+![原始物理场与 IAQ 及 Gagge 双节点热舒适并行支路 Grasshopper 局部画布](assets/carbonfly-08-postprocessing-heatmap/gh_snippet_03_cfd_and_iaq_branches.png)
 
 左侧 `LB Color Range` 索引设为 `0`，连接 `LB Legend Parameters` 构成共享配色源，分别连入上下两条支路的 `legend_par_` 端口。
 
@@ -147,7 +157,7 @@ $$C_{\text{ppm}} = \frac{Y_{\text{CO}_2} / M_{\text{CO}_2}}{Y_{\text{CO}_2} / M_
 
 ### 固定标尺热力图与风速及舒适度切片
 
-以下四张 `X = 1.50 m` 主切面图由 Ladybug Tools 无头导出，采用 `LB Color Range` 索引 `0` 与 `color_mode_ = 1`。前两张锁定 `400` 至 `1600 ppm` 等距四段固定色标（跨帧参考尺度，非 `EN 16798-1` 精确阈值分界），后两张展示末帧风速矢量箭头与标准有效温度 `SET`。
+以下四张 `X = 1.50 m` 主切面图由 Ladybug Tools 无头导出，采用 `LB Color Range` 索引 `0` 与 `color_mode_ = 1`。前两张锁定 `400` 至 `1600 ppm` 等距四段固定色标作为跨帧视觉参考尺度，精确分档统计以 `BF Carbonfly IAQ Comfort` 输出的 `iaq_fractions` 为准；后两张展示末帧风速矢量箭头与标准有效温度 `SET`。
 
 ![60 秒过渡时刻 X 等于 1.50 米 EN 16798-1 固定色标 CO2 热力图](assets/carbonfly-08-postprocessing-heatmap/field_CO2_iaq_t60.svg)
 
@@ -207,13 +217,10 @@ $$C_{\text{ppm}} = \frac{Y_{\text{CO}_2} / M_{\text{CO}_2}}{Y_{\text{CO}_2} / M_
 
 香港 `HK EPD` 的 Excellent Class 绝对上限为 `800 ppm`，在 `30.01 s` 与 `60.01 s` 分别给出 `21.53%` 与 `78.95%`。欧盟 `EN 16798-1` 在 `400 ppm` 室外基准下对应 `950 ppm` 的一类门槛，在 `15.01 s` 与 `30.01 s` 分别给出 `33.85%` 与 `82.89%`。
 
-日本 `LEHB`、马来西亚 `DOSH` 与德国 `UBA` 以 `1000 ppm` 为临界线，在 `15.01 s` 识别出 `7.18%` 未达标或需关注区域，至 `30.01 s` 全部达标。新加坡 `SS 554` 与巴西 `NBR` 采用相对室外增量不超过 `700 ppm` 即等效 `1100 ppm` 的判据，全程保持 `100.00%` 可接受率。
+日本 `LEHB` 与马来西亚 `DOSH` 以闭区间 $C \le 1000\text{ ppm}$ 为达标上限，德国 `UBA` 以严格开区间 $C < 1000\text{ ppm}$ 为安全上限，三者在 `15.01 s` 均识别出 `7.18%` 超限或需关注区域，至 `30.01 s` 全部达标。新加坡 `SS 554` 与巴西 `NBR` 采用相对室外增量 $\Delta C \le 700\text{ ppm}$ 即等效室内浓度 `1100 ppm` 的判据，全程保持 `100.00%` 可接受率。
 
 > [!NOTE]
-> 上游 [机械通风混合室瞬态求解](Case-Carbonfly-01a-Mech-Vent-Transient.md) 采用 `19,760` 单元网格且无壁面棱柱层，紧贴 `31.85 °C` 发热体与 `22 °C` 墙面首个半格内的热边界层梯度受网格尺度限制。`BF Carbonfly IAQ Comfort` 默认未接入 `_mrt_c_` 时以局部空气温度近似平均辐射温度。
-
-> [!NOTE]
-> 上游算例不含 `BF Carbonfly Manikin` 呼吸源，因此末帧 `100%` 达标率对应空室通风清洗工况。
+> 上游 [机械通风混合室瞬态求解](Case-Carbonfly-01a-Mech-Vent-Transient.md) 采用 `19,760` 单元网格且未设置近壁棱柱层，紧贴 `31.85 °C` 发热体与 `22 °C` 墙面首个半格内的热边界层梯度受网格尺度限制，`BF Carbonfly IAQ Comfort` 在默认未接入 `_mrt_c_` 时以局部空气温度近似平均辐射温度。同时，上游算例为空室机械通风工况，室内未配置人员呼吸排放源，末帧 `100%` 达标率对应纯新风稀释清洗结果。
 
 ## 参考文献
 

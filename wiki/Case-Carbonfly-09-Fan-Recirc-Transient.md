@@ -2,7 +2,7 @@
 
 风扇吹散了人体面前的呼气，房间里的 CO₂ 到了哪里？在这个模型中，送风继承吸入口的温度和组分。风扇给空气提供动量，射流把呼出的气体带向别处，房间仍在接收人体排放。要判断变化发生在局部还是全室，需同时观察呼气峰值的位置和全室平均浓度。
 
-打开 Grasshopper 案例 [`09_fan_recirc_transient.gh`](../examples/grasshopper/carbonfly/09_fan_recirc_transient.gh)，先检查风扇两面的方向与面积，再将送回风温度、浓度和质量流率逐项配对。最后沿穿过人体的剖面，观察气团被水平射流带离口部后怎样上移。
+打开 Grasshopper 案例 [`09_fan_recirc_transient.gh`](../examples/grasshopper/carbonfly/09_fan_recirc_transient.gh)，先核对风扇前后盘面的法向方向、离散面积与双场回流映射方程，再对照送回风温度、二氧化碳浓度和质量流率。后半篇结合早期 `180 s` 归档计算的流场切片，定量分析水平强迫射流如何破坏人体热羽流包裹层、驱动呼出气团迁移并经强迫对流降低局部 `SET`。当前画布默认设置与早期归档算例的步长差异在对应章节分别说明。
 
 该算例对齐德国亚琛工业大学能源效率与可持续建筑研究所开源项目 [`RWTH-E3D/carbonfly`](https://github.com/RWTH-E3D/carbonfly) 的落地电风扇回流配置，机构英文全称为 RWTH Aachen University, Institute of Energy Efficiency and Sustainable Building (E3D)。
 
@@ -50,25 +50,33 @@ $$\frac{\partial (\rho Y_{\text{CO}_2})}{\partial t} + \nabla \cdot (\rho \mathb
 
 初始环境 $800\text{ ppm}$ 对应 $Y _ {\text{CO} _ 2,0} = 1.21504 \times 10^{-3}$，呼气 $46{,}667\text{ ppm}$ 对应 $Y _ {\text{CO} _ 2,\text{exh}} = 6.92294 \times 10^{-2}$。
 
-与 [分体空调回流映射](Case-Carbonfly-06-Split-AC-Recirc-Transient.md) 不同，电风扇无盘管温差，设 $\Delta T = 0\text{ K}$。`fan_supply` 在 `CO2`、`air` 与 `T` 上均写出 `outletMappedUniformInlet`，实时映射 `fan_return` 的通量加权平均温度与浓度。
+与 [分体空调回流映射](Case-Carbonfly-06-Split-AC-Recirc-Transient.md) 不同，电风扇不具备制冷或加热盘管，亦无化学过滤介质，设定 $\Delta T = 0\text{ K}$ 与过滤效率 $\eta_{\text{filt}} = 0$。在默认原生映射模式下，吸风面 `fan_return` 即 $\Gamma_{\text{ret}}$ 对 `T`、`CO2` 与 `air` 均施加 `inletOutlet` 边界，正常吸风出流 $\phi_f \ge 0$ 时表现为齐次 Neumann 零梯度条件。送风面 `fan_supply` 即 $\Gamma_{\text{sup}}$ 对 `T`、`CO2` 与 `air` 三场全部写出 OpenFOAM v13 原生 `outletMappedUniformInlet`，将吸风面的实时质量通量加权平均温度与组分质量分数直接传递给送风面。
 
-$$T_{\text{sup}}(t) = \frac{\sum_{f \in \Gamma_{\text{ret}}} \phi_f \thinspace T_f(t)}{\sum_{f \in \Gamma_{\text{ret}}} \phi_f}, \qquad Y_{\text{CO}_2,\text{sup}}(t) = \frac{\sum_{f \in \Gamma_{\text{ret}}} \phi_f \thinspace Y_{\text{CO}_2,f}(t)}{\sum_{f \in \Gamma_{\text{ret}}} \phi_f}$$
+$$T_{\text{sup}}(t) = \frac{\sum_{f \in \Gamma_{\text{ret}}} \phi_f\, T_f(t)}{\sum_{f \in \Gamma_{\text{ret}}} \phi_f}, \qquad Y_{\text{CO}_2,\text{sup}}(t) = \frac{\sum_{f \in \Gamma_{\text{ret}}} \phi_f\, Y_{\text{CO}_2,f}(t)}{\sum_{f \in \Gamma_{\text{ret}}} \phi_f}, \qquad Y_{\text{air},\text{sup}}(t) = \frac{\sum_{f \in \Gamma_{\text{ret}}} \phi_f\, Y_{\text{air},f}(t)}{\sum_{f \in \Gamma_{\text{ret}}} \phi_f}$$
 
-嘴部 `occupant_1_mouth` 使用原生 `flowRateInletVelocity` 与正弦波形函数，振幅 $\dot{V} _ {\text{peak}} = \pi \dot{V} _ E = 3.770 \times 10^{-4}\text{ m}^3/\text{s}$。每个 5 秒周期先呼出 0.60 L，再吸入等体积空气。吸气时温度和组分通过 `inletOutlet` 切换到零梯度。
+由于送风面同时继承了吸风面的温度与组分质量分数，在忽略微小机械压缩功与电机发热的理想化模型下，气流穿越风扇前后保持比焓 $h(T, Y)$ 与组分浓度不变，仅获得轴向动量增量。落地扇由此等效为一台**等焓、等组分浓度的纯动量推进器**。在速度边界上，`standard` 与 `transient-v13` 方案因存在独立压力出口 `door_bottom_gap`，对 `fan_supply` 与 `fan_return` 施加相等法向速度 `(0, +1.5, 0) m/s` 与 `fixedFluxPressure`；而 `transient-robust` 方案对垂直于法向的配对盘面自动改写为 `flowRateInletVelocity`，按实际离散面积施加 $+0.216\text{ m}^3/\text{s}$ 与 $-0.216\text{ m}^3/\text{s}$ 体积流量，从而消除窄边框离散面积偏差带来的流量失配。
+
+嘴部 `occupant_1_mouth` 使用原生 `flowRateInletVelocity` 与正弦波形函数，周期 $T_{\text{resp}} = 5.0\text{ s}$，振幅 $\dot{V}_{\text{peak}} = \pi \dot{V}_E = 3.770 \times 10^{-4}\text{ m}^3/\text{s}$，单次呼吸潮气量 $V_T = \dot{V}_E / f = 0.60\text{ L}$。温度与组分场通过 `inletOutlet` 按流向切换，呼气半周期 $\phi_f < 0$ 给定 $36.9\ ^\circ\text{C}$ 与 $46{,}667\text{ ppm}$，吸气半周期 $\phi_f \ge 0$ 自动切换为零梯度出流。
 
 $$\dot{V}_{\text{mouth}}(t) = \pi \dot{V}_E \sin(2\pi f t) = 3.770 \times 10^{-4} \sin(0.4\pi t)\ \text{m}^3/\text{s}$$
 
-### 零新风基准与对流降温估算
+### 零新风基准、羽流剥离与强迫对流降温
 
-在无新风的理想密闭充分混合箱式模型下，纯内循环不改变二氧化碳总量，浓度由人员净排放率 $\dot{V} _ E (C _ {\text{exh}} - C(t))$ 驱动。
+在无新风补给的理想密闭充分混合箱式模型下，纯动量内循环既不引入室外低浓度空气，也不改变全室总新风换气量，全室平均二氧化碳浓度仍完全由人员净排放率 $\dot{V}_E (C_{\text{exh}} - C(t))$ 驱动。
 
 $$\frac{\mathrm{d}C}{\mathrm{d}t} = \frac{\dot{V}_E \left(C_{\text{exh}} - C(t)\right)}{V_{\text{fluid}}}, \qquad \left.\frac{\mathrm{d}C}{\mathrm{d}t}\right|_{C_0 = 800\text{ ppm}} = \frac{1.2 \times 10^{-4} \times (46{,}667 - 800)}{47.8676} = 0.1150\text{ ppm/s}$$
 
 据此在 $30\text{ s}$、 $60\text{ s}$、 $120\text{ s}$、 $150\text{ s}$ 与 $180\text{ s}$ 处的基准浓度分别为 $803.45\text{ ppm}$、 $806.90\text{ ppm}$、 $813.80\text{ ppm}$、 $817.24\text{ ppm}$ 与 $820.69\text{ ppm}$，三分钟净增 $+20.69\text{ ppm}$。
 
-依据 Gagge (1986) 双节点理论，强迫对流换热系数按 $h_c = 8.6\thinspace v^{0.53}$ 随风速增长，其中 $h_c$ 单位为 $\text{W/(m}^2\cdot\text{K)}$，$v$ 为局部空气风速、单位为 $\text{m/s}$。该经验关联式通常适用于 $v \ge 0.15$ 至 $0.20\text{ m/s}$ 的强迫对流主导区。在更低风速下，模型取有效风速下限 $0.10\text{ m/s}$，并在 $h_c$、自然对流基准 $3.0\text{ W/(m}^2\cdot\text{K)}$ 与活动诱导对流 $5.66(\text{met} - 0.85)^{0.39}$ 之间取较大值。
+尽管落地扇不改变全室总换气量，但高速水平射流显著改变了人体近场的动量、组分与传热机制。以阿基米德数 $\text{Ar}$ 衡量人体体表浮力与来流强迫射流惯性力的相对强弱。
 
-在气温与平均辐射温度均为 $26.5\ ^\circ\text{C}$、代谢率 $1.4\text{ met}$、服装热阻 $0.5\text{ clo}$ 与相对湿度 $50$% 坐姿条件下，风速从 $0.10$ 升至 $1.00$ 至 $1.50\text{ m/s}$ 时，`SET` 由 $26.04\ ^\circ\text{C}$ 降至 $23.46$ 至 $22.77\ ^\circ\text{C}$，`PMV` 由 `+0.68` 降至 `+0.22` 至 `+0.08`，对应 $2.6$ 至 $3.3\ ^\circ\text{C}$ 对流降温量级。
+$$\text{Ar} = \frac{g \beta \Delta T_{\text{body}} H_{\text{body}}}{U_{\text{jet}}^2}$$
+
+取体表与环境温差 $\Delta T_{\text{body}} \approx 11\text{ K}$、热膨胀系数 $\beta \approx 1/296.5\text{ K}^{-1}$、坐姿高度 $H_{\text{body}} = 1.055\text{ m}$ 以及抵达人体前缘的射流速度 $U_{\text{jet}} \approx 0.8$ 至 $1.5\text{ m/s}$，得 $\text{Ar} \approx 0.17$ 至 $0.60 < 1$，表明流动处于强迫剪切主导区。高剪切湍流射流持续剥离附着在 $34.4\ ^\circ\text{C}$ 人体周侧的上升暖热羽流包裹层，借由增强的湍流扩散项 $\mu_t / \text{Sc}_t$ 与平流输运将呼出高浓度气团迅速吹离口部呼吸带并卷入背风尾流与上部大循环，从而大幅削平局部呼吸区浓度尖峰。
+
+在热生理层面，依据 Gagge (1986) 双节点理论，强迫对流换热系数按 $h_{fc} = 8.6\,(v_{\text{eff}}\, p_{\text{atm}}^*)^{0.53}$ 随有效风速 $v_{\text{eff}} = \max(\lvert \mathbf{u} \rvert, 0.10)\text{ m/s}$ 幂次增长，其中 $h_{fc}$ 单位为 $\text{W/(m}^2\cdot\text{K)}$，$p_{\text{atm}}^* = p_{\text{atm}} / 101325$ 为相对大气压，模型在 $h_{fc}$、自然对流基准 $3.0 (p_{\text{atm}}^*)^{0.53}$ 与活动诱导对流 $5.66(\text{met} - 0.85)^{0.39}$ 之间取最大值作为对流换热系数 $h_c$。$h_c$ 升高不仅直接增大人体干显热对流散热，还经路易斯关系同步降低边界层蒸发传质阻力 $R_{ea} = 1 / (\text{LR}\, f_{acl}\, h_c)$ 以提升最大蒸发散热能力，从而在空气温度未制冷的前提下显著降低局部标准有效温度 `SET`。
+
+在气温与平均辐射温度均为 $26.5\ ^\circ\text{C}$、代谢率 $1.4\text{ met}$、服装热阻 $0.5\text{ clo}$ 与相对湿度 $50$% 坐姿条件下，风速从 $0.10$ 升至 $1.00$ 至 $1.50\text{ m/s}$ 时，`SET` 由 $26.04\ ^\circ\text{C}$ 降至 $23.46$ 至 $22.77\ ^\circ\text{C}$，`PMV` 由 `+0.68` 降至 `+0.22` 至 `+0.08`，对应 $2.6$ 至 $3.3\ ^\circ\text{C}$ 的纯对流体感降温量级。
 
 ## 2. 风扇的成对风口与正弦呼吸人体
 
@@ -100,7 +108,7 @@ $$\frac{\mathrm{d}C}{\mathrm{d}t} = \frac{\dot{V}_E \left(C_{\text{exh}} - C(t)\
 
 底部泳道由 `BF Carbonfly Manikin` 节点 `Dynamic Manikin` 生成坐姿动态呼吸人体，`Construct Point` 节点 `Occupant Base` 以 `(2.80, 3.10, 0.20)` 接入 `_base_pt_`。
 
-其余十四项参数含名称 `occupant_1`、肩宽 `0.40`、身高 `1.055`、头顶至嘴距 `0.17`、活动等级 `heavy`、分钟通气量 `7.2`、嘴部放大倍数 `10.0`、朝向角 `180.0`、体表温度 `34.4`、呼气温度 `36.9`、呼气浓度 `46667`、`Sinusoidal Breath` 为 `True`、呼吸频率 `12.0` 与体重 `75.0`。其中 `_activity_ = heavy` 仅决定未缩放的基准嘴部开口面积（$2.5 \times 10^{-4}\text{ m}^2$），搭配 `_mouth_scale_ = 10.0` 以利于 `0.28 m` 背景网格可靠捕捉口部面片，呼气流量则由 `_breath_rate_ = 7.2` 独立指定。
+其余十四项参数含名称 `occupant_1`、肩宽 `0.40`、身高 `1.055`、头顶至嘴距 `0.17`、活动等级 `heavy`、分钟通气量 `7.2`、嘴部放大倍数 `10.0`、朝向角 `180.0`、体表温度 `34.4`、呼气温度 `36.9`、呼气浓度 `46667`、`Sinusoidal Breath` 为 `True`、呼吸频率 `12.0` 与体重 `75.0`。其中 `_activity_ = heavy` 仅决定未缩放的基准嘴部开口面积 $2.5 \times 10^{-4}\text{ m}^2$，搭配 `_mouth_scale_ = 10.0` 以便在 `0.28 m` 背景网格下可靠捕捉口部面片，呼气流量则由 `_breath_rate_ = 7.2` 独立指定。
 
 该组件生成九面水密躯干壁面，总面积 $1.4235\text{ m}^2$，加密等级 `2` 至 `3`；同时生成放大至 $0.0612 \times 0.0408\text{ m}$、面积 $0.0025\text{ m}^2$ 的嘴部补丁，加密等级 `4` 至 `5`。按 Du Bois 与 Du Bois (1916) 公式核算的体表面积为 $1.3186\text{ m}^2$。右侧 `Merge` 节点 `All Faces` 汇总全部 25 片曲面送往下游。
 
@@ -182,9 +190,9 @@ $$\frac{\mathrm{d}C}{\mathrm{d}t} = \frac{\dot{V}_E \left(C_{\text{exh}} - C(t)\
 
 确认无误后开启 `Write Case` 与 `Run Solver`，保持 `Run Mesh` 与 `Stage ext4` 开启执行求解。右侧 `BF Check Mesh` 与 `BF Load Mesh` 用于复核网格与补丁。
 
-当前默认方案和 [`transient-robust`](Case-Carbonfly-05-Dynamic-Respiration.md) 均将风扇回流模型的时间步限制在 0.001 秒以内，目标最大库朗数为 0.5。强化方案在本例核对了前 10 步。模型含人体呼气，等温回流仍会输运非均匀的 CO₂，不能选择无源闭式循环的 `transient-excess`。
+当前默认方案 `transient-v13` 和可选的 [`transient-robust`](Case-Carbonfly-05-Dynamic-Respiration.md) 在检测到风扇回流送风角色时，均将初始步长与最大时间步限制在 `0.001 s` 以内、目标最大库朗数限制在 `0.5` 以内，并对 `door_bottom_gap` 施加静水压参考边界 `prghUniformDensityHydrostaticPressure`。强化方案 `transient-robust` 已在本例核对前 `10` 步的收敛性。由于模型包含人体呼气排放，等温回流仍输运非均匀二氧化碳场，不能选用面向无源闭式循环的 `transient-excess`。
 
-下文的 180 秒时序和图件来自早期计算，采用 `maxCo = 15` 和 `maxDeltaT = 0.08 s`。检查风扇射流时，应关注风口唇缘的局部库朗数和网格面的实际面积。
+下文的 `180 s` 时序、边界通量与切片图件来自早期归档计算，当时采用 `maxCo = 15` 与 `maxDeltaT = 0.08 s` 以及均匀零表压门缝出口。评估风扇高速射流时，应重点核对风口唇缘局部库朗数与贴体风口的离散实际面积。
 
 求解器经 `2,423` 步推进至 $t = 179.970\text{ s}$，步长介于 `0.0240 s` 至 `0.0800 s`，末步 `0.0760 s`。全程最大局部库朗数 `17.37`，末步 `15.19`，四核并行耗时 `455.85 s`。
 
@@ -319,10 +327,7 @@ Gagge (1986) 双节点模型设 `_rh_ = 50.0`、`_met_ = 1.4`、`_clo_ = 0.5` �
 末帧截面在 `EN 16798-1`、`LEHB`、`SS 554`、`UBA`、`DOSH` 与 `NBR` 六套标准下均为 `100.00%` 优良达标，呼气峰值帧也有 `98.92%` 至 `99.57%` 位于最高等级。由于无新风输入且背景浓度升至 `814.23 ppm` 以上，`HK EPD` 的 Excellent 占比为 `0.00%`，全部转为 Good。
 
 > [!NOTE]
-> 本算例以均匀定常轴向速度 `+1.5 m/s` 的平直风口近似电风扇，未包含扇叶旋转旋流 swirl 及通常约 `0.2` 至 `0.4 K` 的电机温升。人体采用 `mouth_scale = 10.0` 放大嘴部、对称正弦呼吸波形与恒定 `50%` 相对湿度假设。
-
-> [!NOTE]
-> 早期计算中，风扇机壳的 0.02 m 窄边框使送风口离散面积比名义值大约 11.7%。选择强化方案时，若成对风口均沿法向送回风且另有独立压力出口，写出器按实际网格面积施加指定体积流量。比较送回风量时应分别积分两处面通量。
+> 本算例以均匀定常轴向速度 `+1.5 m/s` 的平直风口近似电风扇，未计入扇叶旋转旋流及通常约 `0.2` 至 `0.4 K` 的电机温升；人体采用 `mouth_scale = 10.0` 放大嘴部、对称正弦呼吸波形与恒定 `50%` 相对湿度假设。此外，在早期归档计算的定速边界下，风扇机壳 `0.02 m` 窄边框使送风口离散面积比名义值偏大约 `11.7%`；选用 `transient-robust` 方案时，若成对风口均沿法向送回风且存在独立压力出口，写出器自动改用 `flowRateInletVelocity` 按实际网格面积施加指定体积流量，复算时仍应分别积分两处面通量以核对闭环守恒。
 
 ## 参考文献
 

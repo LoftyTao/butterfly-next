@@ -1,30 +1,32 @@
 # 二维后向台阶流动
 
-气流越过后向台阶后，通道高度突然翻倍。上方主流继续向前，台阶背后的近壁气流却向上游返回。要从切片上量出回流区的长度，关键是找到近壁流向速度从负值变回正值的位置。涡心、低压区和这处换向点通常分布在不同位置。
+气流越过后向台阶后，流道高度突然翻倍，尖锐台阶前缘固定了流动分离点。上方高速主流以自由剪切层形态向下游扩展并逐步向底面偏折再附，台阶背风侧则形成低压主回流涡。准确提取回流区长度的关键，在于辨析壁面切应力过零的严格定义与近底壁速度探针过零插值之间的几何关系，并结合扩张段底面静压恢复过程检核整体动量输运。
 
-在 Grasshopper 案例 [`01_backward_step.gh`](../examples/grasshopper/classics/01_backward_step.gh) 中，先用台阶高度和台阶前缘位置建立测量坐标，再沿扩张段底面上方的两条水平线读速度。最后用压力恢复曲线检查回流区下游的变化。对弧形通道和弯管的比较见[弧壁收缩通道](Case-Benchmark-05-Constricted-Duct.md)与[三维方弯管](Case-Classic-03-Square-Elbow.md)。
+在 Grasshopper 案例 [`01_backward_step.gh`](../examples/grasshopper/classics/01_backward_step.gh) 中，画布以台阶高度 $S$ 与台阶前缘坐标建立流向无量纲基准，完成水密几何组装、贴体网格剖分与稳态湍流求解，随后沿扩张段底面上方提取近壁流向速度与底面压力恢复曲线。同类内部收缩与弯道流动案例可参阅 [弧壁收缩通道](Case-Benchmark-05-Constricted-Duct.md) 与 [三维 90 度方弯管二次流](Case-Classic-03-Square-Elbow.md)。
 
 ## 1. 物理问题与控制方程
 
-### 计算域几何与雷诺数
+### 计算域几何、雷诺数定义与流动机理
 
-计算域为总长 $L = 24.0\text{ m}$、最大高度 $H = 2.0\text{ m}$ 的直角突扩通道。上游入口段覆盖 $x \in [0, 4.0]\text{ m}$ 与 $z \in [1.0, 2.0]\text{ m}$，入口高度 $h _ {\text{in}} = 1.0\text{ m}$。
+计算域为总长 $L = 24.0\text{ m}$、下游最大高度 $H_{\text{out}} = 2.0\text{ m}$ 的直角突扩通道。上游入口段覆盖 $x \in [0, 4.0]\text{ m}$ 与 $z \in [1.0, 2.0]\text{ m}$，入口通道高度 $h_{\text{in}} = 1.0\text{ m}$。在 $x_{\text{step}} = 4.0\text{ m}$ 处底面向下突降台阶高度 $S = H_{\text{out}} - h_{\text{in}} = 1.0\text{ m}$，对应几何扩张比 $ER = H_{\text{out}} / h_{\text{in}} = 2.0$。下游扩张段覆盖 $x \in [4.0, 24.0]\text{ m}$ 与 $z \in [0, 2.0]\text{ m}$，流向发展长度达到 $20S$，为剪切层再附与速度剖面重整提供充分距离。通道沿 $Y$ 方向取薄片厚度 $\Delta y = 0.2\text{ m}$，前后两侧面施加对称边界条件，用以表征展向统计均匀的准二维平均流场。
 
-在 $x = 4.0\text{ m}$ 处底面向下突降台阶高度 $h = 1.0\text{ m}$，扩张比 $ER = H / h _ {\text{in}} = 2.0$。下游扩张段覆盖 $x \in [4.0, 24.0]\text{ m}$ 与 $z \in [0, 2.0]\text{ m}$，长度达到 $20h$，为回流再附着与速度剖面重整提供发展距离。通道沿 $Y$ 方向取薄片厚度 $\Delta y = 0.2\text{ m}$，前后两侧面施加对称边界条件以模拟二维展向均匀流动。
+工质为常物性、等温、不可压缩标准空气，运动黏度 $\nu = 1.5 \times 10^{-5}\text{ m}^2/\text{s}$。入口截面 $x = 0$ 给定沿 $+X$ 方向的均匀来流速度 $\bar{U} = U_0 = 2.0\text{ m/s}$。对照后向台阶经典文献时，必须严格区分两类常用的雷诺数特征长度定义。Armaly 等人（1983）在 $ER \approx 1.94$ 通道实验中采用上游平面通道水力直径 $D_h = 2 h_{\text{in}}$ 与入口截面平均速度 $\bar{U}$ 定义雷诺数，而 Kim 等人（1978）及 Driver 与 Seegmiller（1985）等高雷诺数湍流实验则普遍采用台阶高度 $S$ 作为特征长度。对本算例 $h_{\text{in}} = 1.0\text{ m}$、$S = 1.0\text{ m}$ 与 $D_h = 2 h_{\text{in}} = 2.0\text{ m}$，两类雷诺数换算关系为 $Re_{D_h} = 2(h_{\text{in}}/S) Re_S = 2 Re_S$，具体取值如下。
 
-工质为常物性、等温、不可压缩标准空气，运动黏度 $\nu = 1.5 \times 10^{-5}\text{ m}^2/\text{s}$。入口截面 $x = 0$ 给定沿 $+X$ 方向的均匀来流 $U_0 = 2.0\text{ m/s}$。以台阶高度 $h$ 定义的雷诺数如下。
+$$Re_{D_h} = \frac{\bar{U} D_h}{\nu} = \frac{2.0 \times 2.0}{1.5 \times 10^{-5}} \approx 2.67 \times 10^5, \qquad Re_S = \frac{U_0 S}{\nu} = \frac{2.0 \times 1.0}{1.5 \times 10^{-5}} \approx 1.33 \times 10^5$$
 
-$$Re_h = \frac{U_0 h}{\nu} = \frac{2.0 \times 1.0}{1.5 \times 10^{-5}} \approx 1.33 \times 10^5$$
+在物理机理上，直角突扩拐角 $(x, z) = (4.0, 1.0)\text{ m}$ 几何尖锐，使上游底壁边界层在此处发生位置固定的分离，形成分隔高速主流与台阶背风低压腔的自由剪切层。下游流道截面翻倍导致主流减速并建立沿流向抬升的逆压梯度，自由剪切层在湍流卷吸作用下不断扩宽并向扩张底面偏折。剪切层撞击底面后发生分流，一部分流体折向上游维持台阶背后的主回流涡，其余流体向下游恢复为正向贴壁边界层，由此确定主回流区再附长度 $x_1 / S$。
+
+对照 Armaly 等人（1983）给出的流态图谱，当 $Re_{D_h} < 1200$ 时流动处于层流区，$x_1 / S$ 随 $Re_{D_h}$ 单调增长。当 $Re_{D_h}$ 超过约 `400` 时，扩张段逆压梯度会在对侧顶壁诱发次级分离泡，同时展向三维失稳也在 $Re_{D_h} \approx 400$ 至 `600` 区间萌生，导致严格二维层流假设在过渡区 $1200 < Re_{D_h} < 6600$ 内明显偏离实验。当 $Re_{D_h} > 6600$ 进入充分发展湍流区后，强烈湍流掺混抑制了持续性的顶壁大尺度分离，主回流长度 $x_1 / S$ 对雷诺数的敏感性显著减弱，主要受扩张比 $ER$、入口边界层厚度及来流湍流度支配。本算例 $Re_{D_h} \approx 2.67 \times 10^5$ 深处充分发展湍流区，稳态 RANS 模型在展向薄片域上求解的是展向统计平均的二维时均流场。
 
 ### 稳态 RANS 与标准 k-epsilon 方程
 
-流动处于充分发展的高雷诺数湍流区。画布采用稳态雷诺平均 Navier-Stokes 方程配合标准 $k\text{-}\varepsilon$ 两方程湍流闭合求解。式中 $p$ 为除以密度后的运动压力，单位 $\text{m}^2/\text{s}^2$， $\nu_t = C _ \mu k^2 / \varepsilon$ 为湍流涡黏度。
+高雷诺数稳态平均流场由不可压缩雷诺平均 Navier-Stokes 方程结合 Boussinesq 涡黏假设与标准 $k\text{-}\varepsilon$ 双方程模型封闭。雷诺应力张量建模为 $-\overline{\mathbf{u}' \otimes \mathbf{u}'} = 2\nu_t \mathbf{S} - \frac{2}{3} k \mathbf{I}$，其中应变率张量 $\mathbf{S} = \frac{1}{2}\left(\nabla \mathbf{u} + (\nabla \mathbf{u})^T\right)$，各向同性法向应力项 $\frac{2}{3}k\mathbf{I}$ 并入有效运动压力 $p$（静压除以密度，单位 $\text{m}^2/\text{s}^2$），湍流涡黏度为 $\nu_t = C_\mu k^2 / \varepsilon$（单位 $\text{m}^2/\text{s}$）。
 
 $$\nabla \cdot \mathbf{u} = 0$$
 
 $$(\mathbf{u} \cdot \nabla)\mathbf{u} = -\nabla p + \nabla \cdot \left[(\nu + \nu_t)\left(\nabla \mathbf{u} + (\nabla \mathbf{u})^T\right)\right]$$
 
-湍动能 $k$ 与湍流耗散率 $\varepsilon$ 满足标准稳态输运方程。模型常数为 $C _ \mu = 0.09$、 $C _ {\varepsilon 1} = 1.44$、 $C _ {\varepsilon 2} = 1.92$、 $\sigma_k = 1.0$ 与 $\sigma _ \varepsilon = 1.3$。
+湍动能 $k$ 与湍流耗散率 $\varepsilon$ 满足标准稳态输运方程，其中湍动能生成项为 $P_k = 2 \nu_t \mathbf{S} \mathbin{:} \mathbf{S}$，模型常数为 $C_\mu = 0.09$、$C_{\varepsilon 1} = 1.44$、$C_{\varepsilon 2} = 1.92$、$\sigma_k = 1.0$ 与 $\sigma_\varepsilon = 1.3$。
 
 $$\nabla \cdot (\mathbf{u} k) = \nabla \cdot \left[\left(\nu + \frac{\nu_t}{\sigma_k}\right)\nabla k\right] + P_k - \varepsilon$$
 
@@ -32,9 +34,9 @@ $$\nabla \cdot (\mathbf{u} \varepsilon) = \nabla \cdot \left[\left(\nu + \frac{\
 
 ### 边界条件与特征无量纲量
 
-入口截面默认采用 5% 湍流强度估算来流湍动能 $k _ {\text{in}} = \frac{3}{2}(U_0 I)^2 = 0.015\text{ m}^2/\text{s}^2$，并按标准混合长度公式 $\varepsilon _ {\text{in}} = C _ \mu^{3/4} k _ {\text{in}}^{3/2} / l$（其中 $C _ \mu = 0.09$、默认混合长度 $l = 0.10\text{ m}$）推算入口耗散率 $\varepsilon _ {\text{in}} = 3.02 \times 10^{-3}\text{ m}^2/\text{s}^3$。出口截面 $x = 24.0\text{ m}$ 施加零参考运动压力 $p = 0$，并启用入口出口混合压力控制以处理局部回流。
+入口截面沿用 `BF Inlet` 的默认来流湍流参数，取湍流强度 $I = 0.05$、混合长度 $l = 0.10\text{ m}$ 与常数 $C_\mu = 0.09$，求得入口湍动能 $k_{\text{in}} = \frac{3}{2}(U_0 I)^2 = 0.015\text{ m}^2/\text{s}^2$ 与入口耗散率 $\varepsilon_{\text{in}} = C_\mu^{3/4} k_{\text{in}}^{3/2} / l = 3.02 \times 10^{-3}\text{ m}^2/\text{s}^3$。出口截面 $x = 24.0\text{ m}$ 对运动压力施加零参考值 $p = 0$，对速度与湍流量采用 `inletOutlet` 回流截断边界，在正常出流时维持零法向梯度并在局部回流出现时将入流速度置零以保障数值稳定。
 
-顶板、入口底面、竖直台阶壁面与扩张底面均施加无滑移条件 $\mathbf{u} = \mathbf{0}$ 与标准壁面函数。沿扩张底面近壁处，流向速度 $U_x$ 从负值首次转为正值的水平位置定义为再附着点 $x_r$，无量纲再附着长度记为 $x_r / h = (x _ {\text{reattach}} - 4.0) / h$。压力恢复系数以入口动压归一化为 $C_p = (p - p _ {\text{ref}}) / (\frac{1}{2}U_0^2)$。
+顶板、入口底面、竖直台阶壁面与扩张底面均施加无滑移条件 $\mathbf{u} = \mathbf{0}$，并分别配置标准壁面函数 `kqRWallFunction`、`epsilonWallFunction` 与 `nutkWallFunction` 衔接近壁对数律层。严格数学意义上，扩张底面 $z = 0$ 上的主再附点 $x_1$ 由壁面切应力由负转正的零点定义，即 $\tau_w(x_1) = \mu (\partial u_x / \partial z)\vert_{z=0} = 0$ 且 $(\partial \tau_w / \partial x)\vert_{x_1} > 0$，无量纲主再附长度记为 $x_1 / S = (x_1 - x_{\text{step}}) / S$。底面压力恢复系数以入口动压归一化为 $C_p = (p - p_{\text{ref}}) / (\frac{1}{2} U_0^2)$。
 
 ## 2. 在 Grasshopper 中搭建水密台阶通道与边界
 
@@ -66,9 +68,7 @@ $$\nabla \cdot (\mathbf{u} \varepsilon) = \nabla \cdot \left[\left(\nu + \frac{\
 
 中间支路将位于 $x = 24.0, z \in [0, 2.0]$ 的出口面 `Outlet Face` 与默认零参考压的 `BF Outlet` 绑定，命名 `outlet`。
 
-底部支路将前后两侧共四片 $XZ$ 平面汇入 `Symmetry Geos` 并送入 `BF Face`。这些平面分别对应入口段与扩张段在 $y = 0$ 与 $y = 0.2\text{ m}$ 处的盖板。面板 `symmetry` 接入 `BF Boundary Condition` 的 `_bc_type_` 端口，输出对称边界对象连至 `_bc_`，命名 `symmetry` 并派生 `symmetry_0` 至 `symmetry_3`。四组 `BF Face` 输出经最右侧 `Merge` 组件 `All Faces` 汇总为十片闭合表面。
-
-`symmetry` 逐面处理法向，可用于贴体后存在轻微起伏的面。`SymmetryBC` 仍使用要求整个补丁共面的 `symmetryPlane`，适用于严格平面。
+底部支路将前后两侧共四片 $XZ$ 平面汇入 `Symmetry Geos` 并送入 `BF Face`。这些平面分别对应入口段与扩张段在 $y = 0$ 与 $y = 0.2\text{ m}$ 处的盖板。面板 `symmetry` 接入 `BF Boundary Condition` 的 `_bc_type_` 端口，输出对称边界对象连至 `_bc_`，命名 `symmetry` 并派生 `symmetry_0` 至 `symmetry_3`。该类型按单元面法向逐面施加对称条件，能够适应贴体网格化后可能产生的轻微面元起伏，与要求整个补丁严格共面的 `symmetryPlane` 形成区分。四组 `BF Face` 输出经最右侧 `Merge` 组件 `All Faces` 汇总为十片闭合表面。
 
 ### 轴测边界着色核查
 
@@ -136,9 +136,7 @@ $$\nabla \cdot (\mathbf{u} \varepsilon) = \nabla \cdot \left[\left(\nu + \frac{\
 
 求解阶段由 `BF Turbulence Model` 与 `BF Indoor Airflow Recipe` 两个核心组件完成装配。如上图左侧所示，面板 `KEpsilon` 接入 `BF Turbulence Model` 的 `_model_` 端口，选用标准 $k\text{-}\varepsilon$ 两方程 RANS 闭合及默认标准壁面函数。输出 `turbulence` 对象连入右侧 `BF Indoor Airflow Recipe` 的 `turbulence_` 端口。
 
-在 `BF Indoor Airflow Recipe` 上，顶部 `Buoyant` 布尔开关保持 `False` 接入 `_buoyant_` 端口，配方选用等温不可压缩稳态求解器 `incompressibleFluid` 及 SIMPLE 算法。滑块 `Iterations` 当前设为 `800`，可调范围 `50` 至 `2000`，接入 `_end_time_` 端口作为最大迭代上限。
-
-[OpenFOAM 13 后向台阶教程](https://github.com/OpenFOAM/OpenFOAM-13/blob/master/tutorials/incompressibleFluid/pitzDailySteady/system/fvSolution)对压力使用 `1e-2`，对速度和湍流量使用 `1e-3`。本例的几何和网格与该教程有差别。修正对称边界后，第 291 步已满足该组条件，画布保留更严的 `1e-4` 并在第 407 步停机。
+在 `BF Indoor Airflow Recipe` 上，顶部 `Buoyant` 布尔开关保持 `False` 接入 `_buoyant_` 端口，配方选用等温不可压缩稳态求解器 `incompressibleFluid` 及 SIMPLE 算法。滑块 `Iterations` 当前设为 `800`，可调范围 `50` 至 `2000`，接入 `_end_time_` 端口作为最大迭代上限。参照 [OpenFOAM 13 后向台阶教程](https://github.com/OpenFOAM/OpenFOAM-13/blob/master/tutorials/incompressibleFluid/pitzDailySteady/system/fvSolution) 的压力 `1e-2` 与速度及湍流量 `1e-3` 残差阈值，本算例虽在几何与网格上与之有所差异，但在第 `291` 步即已满足该组宽松判据；画布维持全变量 `1e-4` 的严格判据，继续迭代至第 `407` 步自动停机。
 
 > [!NOTE]
 > `BF Indoor Airflow Recipe` 默认将各物理量初始残差收敛阈值设为 $10^{-4}$，压力松弛因子取 `0.3`，速度与湍流量松弛因子取 `0.7`。在 SIMPLE 稳态压力速度解耦迭代中，压力修正场对分离回流区扰动更为敏感，对压力施加强欠松弛（`0.3`）可抑制迭代过冲与发散，而对动量与湍流输运方程采用相对温和的欠松弛（`0.7`）可在保障稳定的同时加快整体收敛。上游 `BF Model` 接入 `model_` 端口，底部由 `Write Only` 与 `Run CFD` 分别控制 `_write_` 与 `run_` 端口。
@@ -185,23 +183,23 @@ $$\nabla \cdot (\mathbf{u} \varepsilon) = \nabla \cdot \left[\left(\nu + \frac{\
 
 在速度幅值与流向速度切片图中，均匀来流沿入口段推进并在 $x = 4.0\text{ m}$ 台阶上缘发生分离。高速主流射流沿通道上半区向下游扩展，剪切层在湍流掺混作用下逐步加厚并向底面偏折。台阶背风侧形成由深蓝色负值区标示的主回流涡。
 
-在 $120 \times 20$ 探针网格上测得最大回流速度为 `U_x = -0.3895 m/s`，位于 $x = 5.7\text{ m}, z = 0.15\text{ m}$。沿 $x'/h = 2$ 精细垂向剖面测得最大回流速度达到 `-0.4312 m/s`，约 `-0.216 U_0`，位于 $z = 0.075\text{ m}$。该结果落在湍流后向台阶典型的 `20%` 至 `25%` 负速回流强度范围内。
+在 $120 \times 20$ 探针网格上测得最大回流速度为 `U_x = -0.3895 m/s`，位于 $x = 5.7\text{ m}, z = 0.15\text{ m}$。沿 $x'/S = 2$ 精细垂向剖面测得最大回流速度达到 `-0.4312 m/s`，约 `-0.216 U_0`，位于 $z = 0.075\text{ m}$。该结果落在湍流后向台阶典型的 `20%` 至 `25%` 负速回流强度范围内。
 
-### 再附着长度与压力恢复校验
+### 再附着长度定位偏差与压力恢复校验
 
-壁面满足无滑移条件，壁面上的速度处处为零。再附位置可由壁面剪切应力换向确定。使用本例的速度探针时，可在底面上方取一条足够靠近壁面的线，用流向速度的过零点近似定位。
+扩张底面满足无滑移条件 $\mathbf{u} = \mathbf{0}$，无法直接在 $z = 0$ 壁面上通过速度变号读出再附点。严格定义下的再附点 $x_1$ 对应底面切应力 $\tau_w = \mu (\partial u_x / \partial z)\vert_{z=0} = 0$ 的换向位置。采用近壁速度探针线替代时，由于分离分界流线以锐角 $\theta_r$ 斜向撞击底面，流向速度零等值线 $u_x(x, z) = 0$ 随离壁高度 $z_p$ 增大向上游倾斜，导致在高度 $z_p$ 处测得的过零位置 $x_0$ 相对壁面 $\tau_w = 0$ 位置存在向上游偏移的几何系统差，其量级可近似表征为 $\Delta x \approx z_p / \tan\theta_r$。
 
-在 $z=0.025\ \mathrm m$ 处沿流向每隔 `0.05 m` 采样一次。取回流区末端相邻的两个点，满足 $U_{x,i}<0$、$U_{x,i+1}>0$，在两点之间做线性插值，
+本算例在扩张底面上方 $z_p = 0.025\text{ m}$ 处沿流向每隔 `0.05 m` 采样，选取回流区末端满足 $u_{x,i} < 0$ 与 $u_{x,i+1} > 0$ 的相邻两点线性插值求取过零坐标 $x_0$。
 
-$$x_0=x_i-\frac{U_{x,i}}{U_{x,i+1}-U_{x,i}}(x_{i+1}-x_i),\qquad \frac{x_r}{h}=\frac{x_0-x_{\mathrm{step}}}{h}.$$
+$$x_0 = x_i - \frac{u_{x,i}}{u_{x,i+1} - u_{x,i}}(x_{i+1} - x_i), \qquad \frac{x_1}{S} = \frac{x_0 - x_{\text{step}}}{S}$$
 
-本例 $x_0=10.01\ \mathrm m$，台阶位于 $x_{\mathrm{step}}=4.0\ \mathrm m$，台阶高度 $h=1.0\ \mathrm m$，得到 $x_r/h=6.01$。将采样线抬到 `0.05 m`，读数变为 `5.89`。两者相差 `0.12`，反映近壁采样高度对这个估计值的影响。
+实测过零坐标为 $x_0 = 10.01\text{ m}$，由台阶位置 $x_{\text{step}} = 4.0\text{ m}$ 与台阶高度 $S = 1.0\text{ m}$ 得到 $x_1 / S = 6.01$。将采样高度抬升至 $z_p = 0.050\text{ m}$ 后，过零读数向上游前移至 `5.89`。两高度间距 $\Delta z = 0.025\text{ m}$ 引起 $\Delta(x_1/S) = 0.12$ 的偏移，对应局部 $u_x = 0$ 等值线倾角 $\theta_r \approx \arctan(0.025 / 0.12) \approx 11.8^\circ$。按此斜率外推至 $z = 0$，近壁首层探针插值相对严格的 $\tau_w = 0$ 定义约低估 `0.12 S`，与底面近壁单元高度 `0.075 m` 及流向探针步距 `0.05 m` 处于同一 $\mathcal{O}(0.1 S)$ 分辨量级。
 
-Kim 等人（1978）在扩张比 `1.5` 下测得 $x_r/h\approx7.0\pm0.5$。Driver 与 Seegmiller（1985）在扩张比 `1.125`、$Re_h=3.75\times10^4$ 下测得约 `6.26`。本例扩张比为 `2.0`。这些实验可以帮助判断再附长度的量级。要计算同一工况下的预测误差，还需对齐扩张比、入口边界层与再附位置的判定方法。
+横向对照经典实验文献，Kim 等人（1978）在 $ER = 1.5$ 湍流后向台阶测得 $x_1 / S \approx 7.0 \pm 0.5$，Driver 与 Seegmiller（1985）在 $ER = 1.125$、$Re_S = 3.75 \times 10^4$ 下测得约 `6.26`，Armaly 等人（1983）在 $ER = 1.94$ 高雷诺数湍流段则随扩张比增大呈现更高的实验再附长度。标准 $k\text{-}\varepsilon$ 模型由于各向同性涡黏假设在自由剪切层内高估湍流掺混，普遍低估湍流后向台阶再附长度约 `10%` 至 `20%`，典型预测区间位于 `5.2` 至 `6.0` 左右。开展严格同工况误差定量比对时，须同时对齐扩张比 $ER$、入口边界层厚度及壁面切应力零点判定方式。
 
-下表汇总台阶下游 $x'/h = 2, 4, 6, 10, 15$ 五个代表性纵截面的垂向速度剖面极值与截面平均运动压力演化过程。数据记录了剪切层减速扩散、近壁回流衰减、 $x'/h = 6$ 处近壁流速归零再附着以及下游边界层恢复为正向槽道流的过程。
+下表汇总台阶下游 $x'/S = 2, 4, 6, 10, 15$ 五个代表性纵截面的垂向速度剖面极值与截面平均运动压力演化过程。数据记录了剪切层减速扩散、近壁回流衰减、$x'/S = 6$ 处近壁流速归零再附以及下游边界层恢复为正向槽道流的过程。
 
-| 下游无量纲位置 $x'/h$ | 截面坐标 $x$ (m) | 最小流向速度 $U _ {x,\min}$ (m/s) | 最大流向速度 $U _ {x,\max}$ (m/s) | 截面平均运动压力 $p _ {\text{avg}}$ (m²/s²) |
+| 下游无量纲位置 $x'/S$ | 截面坐标 $x$ (m) | 最小流向速度 $U_{x,\min}$ (m/s) | 最大流向速度 $U_{x,\max}$ (m/s) | 截面平均运动压力 $p_{\text{avg}}$ (m²/s²) |
 | :---: | :---: | :---: | :---: | :---: |
 | `2.0` | `6.0` | `-0.4312` | `+1.6901` | `-0.0421` |
 | `4.0` | `8.0` | `-0.2180` | `+1.5366` | `+0.1810` |
@@ -209,26 +207,27 @@ Kim 等人（1978）在扩张比 `1.5` 下测得 $x_r/h\approx7.0\pm0.5$。Drive
 | `10.0` | `14.0` | `+0.1232` | `+1.1378` | `+0.4601` |
 | `15.0` | `19.0` | `+0.2039` | `+0.9088` | `+0.5070` |
 
-在运动压力切片图中，高速射流脱离台阶上缘时在分离角附近形成低压槽。全切片最低压力为 `-0.3694 m²/s²`，底面近壁最低压力为 `-0.0987 m²/s²`，位于 $x = 5.15\text{ m}$。主流沿突扩截面减速并向底面再附着，动压逐步转化为静压并形成逆压梯度压力恢复区。
+在运动压力切片图中，高速射流脱离台阶上缘时在分离角附近形成低压槽。全切片最低压力为 `-0.3694 m²/s²`，底面近壁最低压力为 `-0.0987 m²/s²`，位于 $x = 5.15\text{ m}$。主流沿突扩截面减速并向底面再附，动压逐步转化为静压并形成逆压梯度压力恢复区。
 
-沿扩张底面近壁压力持续抬升，在 $x = 20.0\text{ m}$ 即 $x'/h = 16.0$ 处达到峰值 `+0.5106 m²/s²`。底面净压力恢复 $\Delta p _ {\text{rec}} = 0.6093\text{ m}^2/\text{s}^2$，对应压力恢复系数 $\Delta C_p = \Delta p _ {\text{rec}} / (\frac{1}{2}U_0^2) = 0.305$。对于扩张比 $ER = 2.0$ 的无黏理想 Borda-Carnot 突扩，理论极限压力恢复系数为 $C _ {p,\text{BC}} = \frac{2}{ER}(1 - \frac{1}{ER}) = 0.50$。受壁面剪切摩阻与剪切层湍流耗散影响，本算例数值低于该理想值。核心校验指标汇总如下。
+沿扩张底面近壁压力持续抬升，在 $x = 20.0\text{ m}$ 即 $x'/S = 16.0$ 处达到峰值 `+0.5106 m²/s²`。底面净压力恢复 $\Delta p_{\text{rec}} = 0.6093\text{ m}^2/\text{s}^2$，对应压力恢复系数 $\Delta C_p = \Delta p_{\text{rec}} / (\frac{1}{2}U_0^2) = 0.305$。对于扩张比 $ER = 2.0$ 的无黏理想 Borda-Carnot 突扩，理论极限压力恢复系数为 $C_{p,\text{BC}} = \frac{2}{ER}(1 - \frac{1}{ER}) = 0.50$。受壁面剪切摩阻与剪切层湍流耗散影响，本算例数值低于该理想值。核心校验指标汇总如下。
 
 | 校验指标 | 本算例计算值 | 文献与理论参照 |
 | :--- | :---: | :---: |
-| 再附着长度 $x_r / h$ | `6.01` | 标准 $k\text{-}\varepsilon$ 约 `5.2` 至 `6.0` |
-| 回流区最大负向流速 $U _ {x,\min} / U_0$ | `-0.216` | 经典湍流回流约 `-0.20` 至 `-0.25` |
+| 主再附长度 $x_1 / S$（$z_p = 0.025\text{ m}$） | `6.01` | 标准 $k\text{-}\varepsilon$ 约 `5.2` 至 `6.0` |
+| 回流区最大负向流速 $U_{x,\min} / U_0$ | `-0.216` | 经典湍流回流约 `-0.20` 至 `-0.25` |
 | 底面压力恢复系数 $\Delta C_p$ | `0.305` | 低于理想 Borda-Carnot 极限 `0.50` |
-| 进出口三维流量相对误差 | `0.000315%` | 应趋近于零 |
+| 进出口三维流量相对误差 | `0.000315%` | 趋近于零 |
 
 > [!NOTE]
-> 展向名义厚度为 `0.20 m`，用 `0.15 m` 背景网格裁剪后只有两层单元。前后 `symmetry` 面在中段略向外鼓，网格体积 `10.54 m³` 比几何体积 `8.80 m³` 大约 `19.8%`。出口前 $x=23$ 至 $24\ \mathrm m$ 的截面重新收窄，解读这一段的静压回落时应对照实际网格。进一步比较湍流模型之前，宜先减小展向几何偏差，并在相同的采样高度复核再附长度。
+> 名义展向厚度为 `0.20 m`，经 `0.15 m` 背景网格贴体裁剪后展向仅包含两层单元。前后 `symmetry` 补丁在入口处略有内缩（对应入口体积流量 `0.3333334 m³/s`）而在中段略向外鼓，使体网格总体积 `10.54 m³` 高于名义几何体积 `8.80 m³` 约 `19.8%`，出口前 $x = 23$ 至 $24\text{ m}$ 段截面随之收窄。解读出口前静压微弱回落时应结合该网格几何变化，开展不同湍流模型对比前宜加密展向与近壁网格并在固定采样高度复核再附长度。
 
-与本案例内部突扩分离机制相关的其他流动构型，包括钝体尾迹分离案例 [稳态方柱绕流](Case-Benchmark-03-Square-Post.md) 以及室内射流再附着案例 [IEA Annex 20 槽口送风](Case-Classic-02-Annex20-Slot.md)。
+与本案例内部突扩分离机制相关的其他流动构型，包括钝体尾迹分离案例 [稳态方柱绕流](Case-Benchmark-03-Square-Post.md) 以及室内射流再附案例 [IEA Annex 20 槽口送风](Case-Classic-02-Annex20-Slot.md)。
 
 ## 参考文献
 
+- Armaly, B. F., Durst, F., Pereira, J. C. F., & Schönung, B. (1983). *Experimental and theoretical investigation of backward-facing step flow*. Journal of Fluid Mechanics, 127, 473–496. DOI [`10.1017/S0022112083002839`](https://doi.org/10.1017/S0022112083002839).
 - Kim, J., Kline, S. J., & Johnston, J. P. (1978). *Investigation of Separation and Reattachment of a Turbulent Shear Layer: Flow Over a Backward-Facing Step*. Report MD-37, Thermosciences Division, Department of Mechanical Engineering, Stanford University.
-- Driver, D. M., & Seegmiller, H. L. (1985). *Features of a Reattaching Turbulent Shear Layer in Divergent Channel Flow*. AIAA Journal, 23(2), 163–171. DOI: [`10.2514/3.8890`](https://doi.org/10.2514/3.8890).
+- Driver, D. M., & Seegmiller, H. L. (1985). *Features of a Reattaching Turbulent Shear Layer in Divergent Channel Flow*. AIAA Journal, 23(2), 163–171. DOI [`10.2514/3.8890`](https://doi.org/10.2514/3.8890).
 
 ## 相关页面
 

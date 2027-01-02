@@ -18,27 +18,31 @@
 
 六个围护壁面保持 $22.0\text{ °C}$、即 $295.15\text{ K}$ 的恒温无滑移条件。中央热体表面保持 $31.85\text{ °C}$、即 $305.0\text{ K}$ 的恒温无滑移条件，初始室温取 $26.85\text{ °C}$、即 $300.0\text{ K}$，两者均源自上游示例采用整开尔文温度的基准设定。顶部回风口施加零表压 $p _ {\text{rgh}} = 0\text{ Pa}$ 及 `inletOutlet` 零梯度出流条件。
 
-### 1.2 稳态多组分控制方程
+### 1.2 稳态多组分控制方程与无源平衡基准
 
-空气被建模为干空气与二氧化碳的理想混合气体，参考绝对压力取 Carbonfly 默认值 $p _ {\text{ref}} = 100,000\text{ Pa}$（$1\text{ bar}$ 工程基准，区别于海平面标准大气压 $101,325\text{ Pa}$），动力黏度遵循 Sutherland 输运定律。干空气摩尔质量为 $M _ {\text{air}} = 28.9647\text{ g/mol}$，定压比热容 $c _ {p,\text{air}} = 1005\text{ J/(kg K)}$。二氧化碳摩尔质量为 $M _ {\text{CO} _ 2} = 44.01\text{ g/mol}$，定压比热容 $c _ {p,\text{CO} _ 2} = 844\text{ J/(kg K)}$。
+空气被建模为干空气与二氧化碳的二元理想混合气体，热物性参考绝对压力采用 Carbonfly 默认工程基准 $p _ {\text{ref}} = 100{,}000\text{ Pa}$，区别于海平面标准大气压 $101{,}325\text{ Pa}$，动力黏度遵循 Sutherland 输运定律。干空气摩尔质量为 $M _ {\text{air}} = 28.9647\text{ kg/kmol}$，定压比热容 $c _ {p,\text{air}} = 1005\text{ J/(kg K)}$；二氧化碳摩尔质量为 $M _ {\text{CO} _ 2} = 44.01\text{ kg/kmol}$，定压比热容 $c _ {p,\text{CO} _ 2} = 844\text{ J/(kg K)}$。
 
-OpenFOAM Foundation v13 `multicomponentFluid` 求解器在稳态 RANS 框架下联立求解质量、动量、显焓、组分质量分数与 P1 热辐射方程。
+OpenFOAM Foundation v13 `multicomponentFluid` 求解器在稳态 RANS 框架下联立求解连续性方程、动量方程、显焓与动能耦合能量方程、二氧化碳质量分数方程、二元理想气体混合物状态方程以及 P1 热辐射方程。
 
 $$\nabla \cdot (\rho \mathbf{u}) = 0$$
 
 $$\nabla \cdot (\rho \mathbf{u} \mathbf{u}) = -\nabla p_{\text{rgh}} - (\mathbf{g} \cdot \mathbf{x}) \nabla \rho + \nabla \cdot \left[(\mu + \mu_t)\left(\nabla \mathbf{u} + (\nabla \mathbf{u})^T - \frac{2}{3}(\nabla \cdot \mathbf{u})\mathbf{I}\right)\right]$$
 
-$$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot \left[\left(\alpha + \frac{\mu_t}{Pr_t}\right)\nabla h\right] + S_{\text{rad}}$$
+$$\nabla \cdot (\rho \mathbf{u} h) + \nabla \cdot (\rho \mathbf{u} K) = \nabla \cdot \left[\left(\alpha + \frac{\mu_t}{Pr_t}\right)\nabla h\right] + \rho \mathbf{u} \cdot \mathbf{g} + S_{\text{rad}}$$
 
 $$\nabla \cdot (\rho \mathbf{u} Y_{\text{CO}_2}) = \nabla \cdot \left[\left(\rho D_{\text{CO}_2} + \frac{\mu_t}{Sc_t}\right)\nabla Y_{\text{CO}_2}\right]$$
 
-式中 $p _ {\text{rgh}} = p - \rho \mathbf{g} \cdot \mathbf{x}$ 为扣除静水压头后的修正压力，重力加速度 $\mathbf{g} = (0, 0, -9.81)\text{ m/s}^2$。湍流 Prandtl 数取 $Pr_t = 0.85$，湍流 Schmidt 数取 $Sc_t = 0.7$，湍流封闭选用 RNG $k\text{-}\varepsilon$ 模型。辐射源项 $S _ {\text{rad}}$ 由 P1 模型求解入射辐射强度 $G$ 给出，表面发射率与介质吸收率均取 Carbonfly 默认简化参数 $0.98$（用于室内灰体表面热辐射耦合近似，并不代表干燥洁净空气的真实红外吸收系数）。
+$$\rho = \frac{p}{R_u T \left(Y_{\text{CO}_2}/M_{\text{CO}_2} + (1 - Y_{\text{CO}_2})/M_{\text{air}}\right)}$$
 
 $$-\nabla \cdot \left(\frac{1}{3\kappa}\nabla G\right) = \kappa (4\sigma T^4 - G), \qquad S_{\text{rad}} = \kappa (G - 4\sigma T^4)$$
 
-质量分数 $Y _ {\text{CO} _ 2}$ 与体积百万分比浓度 $\text{ppmv}$ 依据摩尔质量换算。送风 $400\text{ ppm}$ 对应 $Y _ {\text{CO} _ 2,\text{in}} = 6.0765 \times 10^{-4}$，初始场 $1,000\text{ ppm}$ 对应 $Y _ {\text{CO} _ 2,0} = 1.5186 \times 10^{-3}$。
+式中 $p _ {\text{rgh}} = p - \rho \mathbf{g} \cdot \mathbf{x}$ 为扣除静水压头后的修正压力，重力加速度 $\mathbf{g} = (0, 0, -9.81)\text{ m/s}^2$，通用气体常数 $R_u = 8314.46\text{ J/(kmol K)}$，Stefan-Boltzmann 常数 $\sigma = 5.67037 \times 10^{-8}\text{ W/(m}^2\text{ K}^4\text{)}$，$K = \frac{1}{2}\lvert\mathbf{u}\rvert^2$ 为比动能。能量方程中的层流热扩散率 $\alpha = \lambda / c_p$ 与湍流热扩散率 $\alpha_t = \mu_t / Pr_t$ 均采用质量基动态扩散率量纲 $\text{kg/(m}\cdot\text{s)}$，组分方程中的有效扩散率 $\rho D _ {\text{CO} _ 2} + \mu_t / Sc_t$ 同样以 $\text{kg/(m}\cdot\text{s)}$ 计量。湍流普朗特数取 $Pr_t = 0.85$，湍流施密特数取 $Sc_t = 0.7$，湍流封闭选用 RNG $k\text{-}\varepsilon$ 模型。P1 辐射模块采用 Carbonfly 默认简化参数，将壁面 Marshak 发射率设为 $0.98$ 并将介质吸收系数 $\kappa$ 设为 $0.98\text{ m}^{-1}$，用于室内灰体表面热辐射耦合近似，并不代表干燥洁净空气的真实红外吸收系数。
+
+质量分数 $Y _ {\text{CO} _ 2}$ 与体积百万分比浓度 $\text{ppmv}$ 依据摩尔质量换算。送风 $400\text{ ppm}$ 对应 $Y _ {\text{CO} _ 2,\text{in}} = 6.0765 \times 10^{-4}$，初始场 $1{,}000\text{ ppm}$ 对应 $Y _ {\text{CO} _ 2,0} = 1.5186 \times 10^{-3}$。
 
 $$Y_{\text{CO}_2} = \frac{x_{\text{CO}_2} M_{\text{CO}_2}}{x_{\text{CO}_2} M_{\text{CO}_2} + (1 - x_{\text{CO}_2}) M_{\text{air}}}, \qquad x_{\text{CO}_2} = C_{\text{ppm}} \times 10^{-6}$$
+
+在无室内二氧化碳源、全壁面零通量、仅存在单一恒定浓度送风口且回风口单向出流的条件下，稳态组分输运方程的唯一物理精确解为全域常值 $Y _ {\text{CO} _ 2}(\mathbf{x}) \equiv Y _ {\text{CO} _ 2,\text{in}} = 6.0765 \times 10^{-4}$，即全室处处等于 `400 ppm`。无论浮力射流与热羽流在房间内形成多强的冷热分区，最终平衡浓度均应回归该精确值，从而为稳态数值收敛提供直接的守恒判据。
 
 ## 2. 顶棚送回风与围护边界
 
@@ -62,7 +66,7 @@ $$Y_{\text{CO}_2} = \frac{x_{\text{CO}_2} M_{\text{CO}_2}}{x_{\text{CO}_2} M_{\t
 
 第二条泳道配置顶送冷风口。滑块 `U_in (m/s)` 取值 `-0.5`，可调范围 `-2.0` 至 `-0.05`，接入 `Unit Z` 输出矢量 `(0, 0, -0.5)` 并连入 `BF HVAC Inlet` 的 `_velocity_` 端口。
 
-`_role_` 面板设为 `supply`，滑块 `Supply T (C)` 设为 `10.0` 接入 `_supply_temp_c_`，面板 `400` 接入 `co2_ppm_`，入口湍流强度 $I$ 与混合长度 $l$ 保留 `BF HVAC Inlet` 默认值 `0.08` 与 `0.05 m`（表征室内小风口特征尺度），底层按 $k = 1.5(UI)^2$ 与 $\varepsilon = C_\mu^{3/4} k^{3/2} / l$（$C_\mu = 0.09$）生成入口湍流边界。输出 `VelocityInletBC` 连入 `BF Face`，与 `Inlet Patch`、`_name_` 面板 `inlet`、`_type_` 面板 `Inlet` 绑定，加密等级设为 `2` 与 `3`。
+`_role_` 面板设为 `supply`，滑块 `Supply T (C)` 设为 `10.0` 接入 `_supply_temp_c_`，面板 `400` 接入 `co2_ppm_`，入口湍流强度 $I$ 与混合长度 $l$ 保留 `BF HVAC Inlet` 默认值 `0.08` 与 `0.05 m` 以表征室内小型风口特征尺度。底层按 $k = 1.5(UI)^2$ 与 $\varepsilon = C_\mu^{3/4} k^{3/2} / l$ 生成入口湍流边界，其中 $C_\mu = 0.09$。输出 `VelocityInletBC` 连入 `BF Face`，与 `Inlet Patch`、`_name_` 面板 `inlet`、`_type_` 面板 `Inlet` 绑定，加密等级设为 `2` 与 `3`。
 
 第三条泳道配置顶回风口。面板 `return` 接入第二个 `BF HVAC Inlet` 的 `_role_` 端口，构建零表压并带防回流选项的 `PressureOutletBC`。输出与 `Outlet Patch`、`_name_` 面板 `outlet`、`_type_` 面板 `Outlet` 以及 `2` 至 `3` 级加密一同连入 `BF Face`。
 
@@ -140,9 +144,11 @@ $$Y_{\text{CO}_2} = \frac{x_{\text{CO}_2} M_{\text{CO}_2}}{x_{\text{CO}_2} M_{\t
 
 先把 `Write Case` 切为 `True`，检查 `BF Run Carbonfly` 的 `report`。开启 `Run Solver` 后可在交互窗口观察残差，向 `run_` 传入 `2` 可静默运行。建网后从 `case_dir` 连接 `BF Check Mesh` 和 `BF Load Mesh`，确认送风、回风和中央热体各有独立补丁。
 
-本例只有一个新风入口，热体不排放 CO₂。接近均匀的送风浓度时，组分场差异很小，归一化残差可能对舍入误差敏感。按[建模与核验方法](Guide-Methodology.md)构建可选库，向 `_numerics_` 输入 `steady-excess`，可求解相对于送风浓度的质量分数差。输出的 `CO2` 仍为完整质量分数，`report` 另列原组分方程的不平衡比。差值残差与原方程不平衡比都应检查。
+本例仅存在单一 `400 ppm` 新风入口且室内无二氧化碳内源，稳态组分场趋近于恒定背景 $Y _ {\text{ref}} = 6.0765 \times 10^{-4}$。直接求解完整质量分数 $Y _ {\text{CO} _ 2}$ 时，空间超额梯度逐渐趋近于零而背景常数保持在 $6.08 \times 10^{-4}$ 量级，离散连续性残差耦合项 $Y _ {\text{ref}} \nabla \cdot \phi$ 与同量级通量相减产生的有效数字抵消会放大归一化残差误差，导致组分方程在 `1e-3` 量级停滞。
 
-原画布以 2,000 步为上限。下表及后续切片沿用早期直接求解 CO₂ 的计算。第 2,000 步的压力和组分初始残差仍高于当前 `1e-5` 的目标，表中数值反映该次迭代的状态。
+针对此类无内源等背景稳态工况，可按[建模与核验方法](Guide-Methodology.md)编译可选求解库 `libbfCarbonflySteady.so`，并向 `BF Run Carbonfly` 的 `_numerics_` 端口输入 `steady-excess`。该方案调用 `bfCarbonflySteady` 求解器，将输运变量平移为超额质量分数 $Y' = \text{CO2Excess} = Y _ {\text{CO} _ 2} - Y _ {\text{ref}}$，使送风入口边界化为齐次条件 $Y' _ {\text{in}} = 0$，初始场为 $Y'_0 = 9.1095 \times 10^{-4}$。同时配套采用 `Gauss upwind` 对流离散、`GAMG` 压力求解器与 $10^{-12}$ 容差、经 $y^+ _ {\text{lam}} \pm 2$ 区间 $C^1$ 三次光滑过渡的 `cfSmoothEpsilonWallFunction` 以及静压出口 `prghUniformDensityHydrostaticPressure`，并在每步更新后还原完整场 $Y _ {\text{CO} _ 2} = Y' + Y _ {\text{ref}}$ 以驱动物性更新与后处理输出。由于平移变量消去了方程中的 $Y _ {\text{ref}} \nabla \cdot \phi$ 项，求解器在松弛前另行计算未平移原始组分方程的 L1 物理残差并与入口供应通量 $Y _ {\text{ref}} \dot{m} _ {\text{in}}$ 归一化，记为 `CO2 physical L1 defect / supply`。`steady-excess` 停机核查要求全部平移方程初始残差与原组分方程不平衡比同时低于 `1e-5`。
+
+本节下表与第 6 节全部切片对应 `standard` 直接求解方案在 2,000 步迭代上限处截取的参照数据集，该算例直接求解完整 $Y _ {\text{CO} _ 2}$ 场并使用 `limitedLinear01 1` 对流格式与 `PCG`/`PBiCGStab` 线性求解器。表内第 2,000 步的压力与组分初始残差仍高于 `1e-5` 收敛目标，恰能定量展示直接求解在迭代上限处尚未彻底清洗初场的数值特征。
 
 | 物理场方程 | 初始步残差 | 第 2,000 步残差 |
 | :--- | :---: | :---: |
@@ -171,9 +177,7 @@ $$Y_{\text{CO}_2} = \frac{x_{\text{CO}_2} M_{\text{CO}_2}}{x_{\text{CO}_2} M_{\t
 
 进出口质量流量相对误差为 `0.0858%`，回风口全部 `90` 个网格面均为正值单向出流。冷新风流经房间后质量加权温度由 `10.00 °C` 升至 `19.33 °C`。按定压比热容 $c_p = 1005\text{ J/(kg K)}$ 计算，通风气流带走的净显热负荷为 $\dot{Q} _ {\text{vent}} = \dot{m} c_p (T _ {\text{out}} - T _ {\text{in}}) \approx 2,067\text{ W}$。该换热量由中央 `31.85 °C` 热体与六面 `22.0 °C` 墙体通过对流与 P1 辐射提供，此时全室体平均温度为 `18.26 °C`。
 
-同一步的全室体积平均浓度为 `464.69 ppm`，回风口截面平均为 `479.54 ppm`。全室相对送风仍有 `64.69 ppm` 的差值，约为初始差值的 `10.8%`。此时回风口全部单向出流，室内又没有 CO₂ 源，出口浓度持续高于入口便提示组分收支仍需核对。
-
-全室最低和最高值分别为 `396.70 ppm` 与 `489.24 ppm`。最低值已略低于唯一入口的浓度。复算时可跟踪 $Y-Y_{\mathrm{sup}}$ 的极值和体积均值，检查残差降低后这些偏差是否一同缩小。即使所有采样点都进入同一空气品质等级，这项检查仍有意义。
+同一步的全室体积平均浓度为 `464.69 ppm`，回风口截面平均为 `479.54 ppm`，相对唯一入口 `400 ppm` 仍残余 `64.69 ppm` 与 `79.54 ppm` 的超额浓度，约为初始 `600 ppm` 超额量的 `10.8%`。全室最低与最高浓度分别为 `396.70 ppm` 与 `489.24 ppm`，局部最低值低于唯一入口 `3.30 ppm`，反映出在未完全收敛状态下有界二阶离散仍伴随轻微数值下冲。这一对照说明，质量通量收支达到 `0.1%` 量级并不能保证稳态组分场已经收敛；采用 `steady-excess` 复算至 `1e-5` 停机后，应同步核查 $Y' = Y _ {\text{CO} _ 2} - Y _ {\text{ref}}$ 的全域极值、体积均值与 `CO2 physical L1 defect / supply` 是否共同收敛至零邻域。
 
 ## 5. 切片采样与空气品质分级
 
@@ -183,7 +187,7 @@ $$Y_{\text{CO}_2} = \frac{x_{\text{CO}_2} M_{\text{CO}_2}}{x_{\text{CO}_2} M_{\t
 
 与 [机械通风混合室瞬态求解](Case-Carbonfly-01a-Mech-Vent-Transient.md) 采用 `BF Probe Series` 逐帧回放不同，本算例将 `BF Run Carbonfly` 的 `solution` 端口接入 `BF Run PostProcess` 的 `_case_dir` 端口，`probe_cloud` 接入 `samplers_` 端口。打开 `Run Post` 后提取最新步终态结果并从 `result_json` 输出。落入中央热体 $[1.05, 1.95]^2\text{ m}$ 内的 `64` 个网格面心保留原始索引位置置空，其余 `512` 个流体格点返回有效值。
 
-下游分流至两条支路并共享左下角 `LB Color Range` 索引 `0`（Ladybug 默认 `Original` 蓝绿黄红渐变色带）与 `LB Legend Parameters`。上方支路将 `result_json` 接入 `BF Load Probe Result`，下拉列表 `CFD Field` 切换 `CO2 (mass frac)`、`Air Temp (C)` 与 `Velocity (U)`，`Arrow Scale` 默认 `0.00`，`color_mode_` 设为 `1`（该端口枚举为 `0` 单元常色、`1` 连续平滑插值、`2` 格心点保留、`3` 邻域平滑显示）。
+下游分流至两条支路并共享左下角 `LB Color Range` 索引 `0` 与 `LB Legend Parameters`，前者对应 Ladybug 默认 `Original` 蓝绿黄红渐变色带。上方支路将 `result_json` 接入 `BF Load Probe Result`，下拉列表 `CFD Field` 切换 `CO2 (mass frac)`、`Air Temp (C)` 与 `Velocity (U)`，`Arrow Scale` 默认 `0.00`，`color_mode_` 设为 `1` 以启用连续平滑插值，该端口枚举包含 `0` 单元常色、`1` 连续平滑插值、`2` 格心点保留与 `3` 邻域平滑显示。
 
 下方支路接入 `BF Carbonfly IAQ Comfort`，`co2_unit_` 设为 `mass_fraction` 以执行 $Y _ {\text{CO} _ 2}$ 至 `ppmv` 换算。`IAQ Standard` 默认选中 `EN 16798-1 (EU)`，支持切换日本 `LEHB`、新加坡 `SS 554`、香港 `HK EPD`、德国 `UBA`、马来西亚 `DOSH` 与巴西 `NBR`。
 
@@ -239,11 +243,9 @@ $\text{CO} _ 2$ 切片中，`426.7` 至 `452 ppm` 的低浓度区位于左侧下
 
 ### 6.2 计算假设与边界限制
 
-> [!NOTE]
-> 网格由 `0.25 m` 背景单元与 `2` 至 `3` 级局部加密组成，总单元数为 `19,774`。算例未执行多套加密网格的网格独立性检验，且未生成壁面棱柱边界层，近壁换热由标准壁面函数估算。
+本算例网格由 `0.25 m` 背景单元与 `2` 至 `3` 级局部加密构成，总单元数为 `19,774`，未开展多套加密网格的网格独立性对比，且近壁区域依赖标准壁面函数估算对流换热而未生成棱柱边界层。
 
-> [!NOTE]
-> 稳态 `2,000` 步求解不包含人体呼吸污染源。`BF Carbonfly IAQ Comfort` 默认将各采样点的平均辐射温度取为局部空气温度以驱动 Gagge 双节点模型计算。
+第 4 节与第 6 节的流场与统计数据取自无室内人体污染源的 `standard` 2,000 步固定上限参照算例，若需获得严格满足 `1e-5` 残差与物理守恒的稳态组分均衡场，应在 `_numerics_` 中启用 `steady-excess`。在热舒适后处理阶段，`BF Carbonfly IAQ Comfort` 默认将各采样点的平均辐射温度取为局部空气温度以驱动 Gagge 双节点模型计算。
 
 ## 参考文献
 

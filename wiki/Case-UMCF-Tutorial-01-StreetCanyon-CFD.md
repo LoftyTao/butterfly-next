@@ -1,12 +1,12 @@
 # 街谷纯空气域 CFD 模拟
 
-午夜过后，室外空气已经冷却，街谷的墙面和路面仍然温暖。越过屋顶的风倾向于带动谷内回流，受热空气却沿壁面上升。要判断这两种作用如何叠加，可以先给墙面和路面指定温度与水汽含量，只求解空气域。
+午夜过后，室外空气已经冷却，街谷的墙面和路面仍然温暖。越过屋顶的风倾向于带动谷内回流，受热空气却沿壁面上升。要分离这两种作用对流场与标量输运的影响，可先给墙面和路面指定恒定温度与水汽比湿，仅在空气域内求解动量、显焓、比湿与湍流输运方程。
 
-在 Grasshopper 中用两栋建筑围出街谷，沿中轴布置一张竖直剖面。先看东侧立面附近的垂直速度，判断气流在上升还是下冲。再对照温度和水汽分布，检查从壁面进入空气的热量与水汽被带到哪里。
+在 Grasshopper 中用两栋平行建筑围出对称街谷，沿中轴布置一张竖直剖面。先观察东侧立面附近的垂直速度，判断浮力上升与剪切下冲的竞争格局；再对照温度与水汽分布，检查自暖壁面进入空气的热量与水汽在谷内与尾流中的输运路径。
 
 本文对应仓库中的 Grasshopper 案例 [`examples/grasshopper/umcf_tutorials/01_streetCanyon_CFD.gh`](../examples/grasshopper/umcf_tutorials/01_streetCanyon_CFD.gh)，其算例配置复刻自 `urbanMicroclimateFoam-tutorials` 中的 `streetCanyon_CFD`。
 
-这套 `28` 块结构化网格也是后续教程的空气域基线。进入[多孔固体 HAM](Case-UMCF-Tutorial-02-StreetCanyon-CFDHAM.md)时，保留剖面坐标与气象时刻，重点比较壁面边界改变后的结果。若只需在单一流体域中加入草地源项，可另看[街谷草地微气候](Case-UMCF-01-StreetCanyon-Grass.md)。
+本算例构造的 `28` 块贴体结构化空气网格与逐时气象强迫机制，也是后续多区域耦合教程的共同空气域基线。进入[街谷多孔固体 HAM](Case-UMCF-Tutorial-02-StreetCanyon-CFDHAM.md)与[街谷土壤 HAM 与草地](Case-UMCF-Tutorial-03-StreetCanyon-CFDHAM-Grass.md)时，几何尺度、剖面坐标与气象时序保持一致，便于定量剥离固体蓄放热、长短波辐射及草地蒸散对街谷微气候的逐级贡献。若只需在单一流体域中加入草地源项，可另看[街谷草地微气候](Case-UMCF-01-StreetCanyon-Grass.md)。
 
 ## 1. 街谷构型与控制方程
 
@@ -41,19 +41,23 @@ $$u(z) = \frac{u_\ast}{\kappa}\ln\left(\frac{z + z_0}{z_0}\right), \qquad u_\ast
 > [!NOTE]
 > 纯空气域模式使用固定 `300.0 K` 壁面温度与 `0.00800 kg/kg` 壁面比湿，用于单独检验空气动力与热湿输运管线。若需由昼夜辐射收支和墙体蓄放热动态决定表面温湿，可对比[街谷多孔固体 HAM](Case-UMCF-Tutorial-02-StreetCanyon-CFDHAM.md) 中的四区域耦合边界设置。
 
-### 1.3 纯空气域控制方程
+### 1.3 准稳态逐时推进与纯空气域控制方程
 
-在单小时推进步内，`bfUrbanHAM` 采用稳态 SIMPLE 迭代联立求解质量、动量、显焓 $h$、比湿 $w$ 与标准 $k\text{-}\varepsilon$ 方程。
+在城市街谷尺度下，气流穿越 `10.0 m` 宽街谷的对流特征驻留时间约为 $W/U_{\text{ref}} \sim 2\text{ s}$ 至数十秒量级，远小于 `3600 s` 的宏观气象更新步长，也远小于后续教程中砖墙与地下土壤小时至日级的热湿扩散特征时间。基于这一双时间尺度分离特性，`bfUrbanHAM` 在每个宏观气象小时步 $[t_n, t_{n+1}]$ 内采用准稳态假设，在 $t_{n+1}$ 时刻的气象入口强迫与当前壁面边界条件下，通过稳态 SIMPLE 算法联立求解空气域的质量、动量、显焓 $h$、水汽比湿 $w$ 与标准 $k\text{-}\varepsilon$ 湍流方程。
 
-热物性采用不可压理想气体模型 `incompressiblePerfectGas`。参考压力 $p _ {\text{ref}} = 10^5\text{ Pa}$，定压比热 $c_p = 1000\text{ J/(kg}\cdot\text{K)}$，动力黏度 $\mu = 1.8 \times 10^{-5}\text{ Pa}\cdot\text{s}$，普朗特数 $\text{Pr} = 0.7$。
+空气热物性采用不可压理想气体状态方程 `incompressiblePerfectGas`，即 $\rho = p_{\text{ref}} / (R_{\text{air}} T)$，其中参考压力 $p_{\text{ref}} = 10^5\text{ Pa}$、摩尔质量 $M = 28.9\text{ kg/kmol}$、空气气体常数 $R_{\text{air}} \approx 287.7\text{ J/(kg}\cdot\text{K)}$。该模型滤除声波压力扰动，同时保留密度随温度变化引发的热浮力项。输运参数取定压比热 $c_p = 1000\text{ J/(kg}\cdot\text{K)}$、分子动力黏度 $\mu = 1.8 \times 10^{-5}\text{ Pa}\cdot\text{s}$、分子普朗特数 $\text{Pr} = 0.7$。
 
 $$\nabla \cdot (\rho \mathbf{u}) = 0$$
 
 $$\nabla \cdot (\rho \mathbf{u}\mathbf{u}) = -\nabla p_{\text{rgh}} - (\mathbf{g} \cdot \mathbf{x})\nabla \rho + \nabla \cdot \left[\mu_{\text{eff}}\left(\nabla \mathbf{u} + (\nabla \mathbf{u})^T - \frac{2}{3}(\nabla \cdot \mathbf{u})\mathbf{I}\right)\right]$$
 
-$$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h), \qquad \nabla \cdot (\rho \mathbf{u} w) = \nabla \cdot \left[\left(\rho D_m + \frac{\rho \nu_t}{\text{Sc}_t}\right)\nabla w\right]$$
+$$\nabla \cdot (\rho \mathbf{u} h) + \nabla \cdot \left(\rho \mathbf{u}\frac{\lvert\mathbf{u}\rvert^2}{2}\right) = \nabla \cdot (\alpha_{\text{eff}} \nabla h) + \rho(\mathbf{u}\cdot\mathbf{g}), \qquad \nabla \cdot (\rho \mathbf{u} w) = \nabla \cdot \left(D_{w,\text{eff}}\nabla w\right)$$
 
-重力加速度矢量取 $\mathbf{g} = (0,\thinspace 0,\thinspace -9.81)\text{ m/s}^2$。在第 `1` 小时求解前，准备流程执行静水压力初始化命令 `hydrostatic air 100000 1.2 -9.81`。该步使初始压强场与垂向密度重力柱保持平衡，避免启动初期出现虚假垂直浮力震荡。
+上式中修正静压定义为 $p_{\text{rgh}} = p - \rho(\mathbf{g}\cdot\mathbf{x})$，有效动力黏度为 $\mu_{\text{eff}} = \mu + \rho\nu_t$ $[\text{Pa}\cdot\text{s}]$，重力加速度矢量为 $\mathbf{g} = (0,\thinspace 0,\thinspace -9.81)\text{ m/s}^2$。在 `heRhoThermo` 显焓方程中，有效动态热扩散率定义为 $\alpha_{\text{eff}} = \mu/\text{Pr} + \alpha_t = \mu/\text{Pr} + \rho\nu_t/\text{Pr}_t$，量纲为 $\text{kg/(m}\cdot\text{s)}$，其中近壁湍流普朗特数由 `compressible::alphatWallFunction` 取 $\text{Pr}_t = 0.85$；由此对流项 $\nabla\cdot(\rho\mathbf{u} h)$ 与扩散项 $\nabla\cdot(\alpha_{\text{eff}}\nabla h)$ 均严格保持 $\text{W/m}^3$ 量纲一致。动能输运项 $\nabla\cdot(\rho\mathbf{u}\lvert\mathbf{u}\rvert^2/2)$ 与重力做功项 $\rho(\mathbf{u}\cdot\mathbf{g})$ 在源码 `EEqn.H` 中完整保留以维持热力学守恒，在低马赫数街谷风场中远小于显焓对流扩散项。
+
+比湿输运方程中，有效动态水汽扩散率定义为 $D_{w,\text{eff}} = \rho D_m + \rho\nu_t/\text{Sc}_t$，其中空气中水汽分子扩散系数 $D_m = 2.5 \times 10^{-5}\text{ m}^2/\text{s}$、湍流施密特数 $\text{Sc}_t = 0.7$。$D_{w,\text{eff}}$ 同样具有 $\text{kg/(m}\cdot\text{s)}$ 量纲，与 $\alpha_{\text{eff}}$ 严格对齐，使比湿对流项与扩散项统一于 $\text{kg/(m}^3\cdot\text{s)}$ 量纲。本算例壁面比湿固定在 `0.00800 kg/kg`，与入口来流 `0.007448 kg/kg` 之间存在 $5.52 \times 10^{-4}\text{ kg/kg}$ 的显著边界差，因此直接求解原始比湿 $w$ 即可获得清晰边界层梯度，无需启用入口基准平移；而在后续耦合不透湿壁面算例中，则通过 `humidity_reference_ = auto` 求解相对入口比湿增量以抑制有效数字截断误差。
+
+在第 `1` 小时求解前，准备流程执行静水压力初始化命令 `hydrostatic air 100000 1.2 -9.81`，使初始压强场与垂向密度重力柱保持平衡，避免启动初期出现虚假垂直浮力震荡。
 
 ## 2. 用两栋建筑构造街谷空气域
 
@@ -71,7 +75,7 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 下方支路用两枚 `Construct Point` 定义角点 `(0, 0, 0)` 与 `(230, 250, 60)`。连同步长面板 `5.0`，三者接入名为 `Air Domain Mesh` 的 `BF BlockMesh Settings`。输出 `block_mesh` 连至 `BF Model.mesh_settings_`，同时设置 `_study_type_ = umcf` 与 `_name_ = 01_streetCanyon_CFD`。
 
-在 `bfUrbanHAM` 街谷教程模式下，`BF BlockMesh Settings` 主要用于提供空气计算域的起止包围盒坐标。底层网格写出器直接采用面向街谷分块的预设单元数 `nx/ny/nz` 与壁面渐变比（例如上游来流向西建筑加密的 `0.12`、建筑屋顶与街谷内部的双向加密 `2.5` 与 `0.4` 以及下游尾流与高空拉伸的 `8.0`，用于向建筑壁面与地面逐级加密至近壁小尺度首层）。画布上向 `_cell_size_` 传入的 `5.0` 会被该预设分块参数覆盖，调节网格疏密须通过 `BF UMCF Properties` 上的 `fine_grid_` 开关在标准教学网格与加密网格两套预设之间切换。
+在 `bfUrbanHAM` 街谷教程模式下，`BF BlockMesh Settings` 主要用于提供空气计算域的起止包围盒坐标。底层网格写出器直接采用面向街谷分块的预设单元数 `nx/ny/nz` 与壁面渐变比，其中上游来流向西建筑加密取 `0.12`，建筑屋顶与街谷内部采用双向加密 `2.5` 与 `0.4`，下游尾流与高空拉伸取 `8.0`，以此向建筑壁面与地面逐级加密至近壁小尺度首层。画布上向 `_cell_size_` 传入的 `5.0` 会被该预设分块参数覆盖，调节网格疏密须通过 `BF UMCF Properties` 上的 `fine_grid_` 开关在标准教学网格与加密网格两套预设之间切换。
 
 ### 2.1 三维构型与 28 块贴体共形拓扑
 
@@ -99,22 +103,22 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 在 `BF UMCF Properties` 上选择 `_solver_ = bfUrbanHAM`。`_hours_ = 1` 让计算从午夜推进到第一个整点，保存时刻为 `3600 s`。`_end_time_ = 1000` 对应 `Air Iterations`，滑块范围为 `10` 至 `1000`，控制这一小时内空气方程的迭代次数。若要看日出后的街谷，需增加 `Hours`。同一小时内，一旦各空气方程满足残差判据，迭代可提前结束。
 
-`BF Turbulence Model` 选择 `KEpsilon` 和粗糙壁面，`nut_max_coeff_` 取 `1e6`。`air_scheme_` 选 `standard_second_order`，速度和焓的松弛因子分别为 `0.7` 和 `0.72`。本例保留原比湿方程，`humidity_reference_` 留空。
+`BF Turbulence Model` 选择 `KEpsilon` 与粗糙壁面，并设 `nut_max_coeff_ = 1e6`。`air_scheme_` 选用 `standard_second_order`，动量对流采用 `linearUpwind grad(U)`，显焓对流采用 `limitedLinear 1`，速度与显焓的松弛因子分别为 `0.7` 和 `0.72`。本例 `humidity_reference_` 留空，直接求解原始比湿方程。
 
-画布保留了 `Solid Step (s) = 30` 到 `_max_step_` 的连线。当前模型只有空气域，下一篇加入墙体和路面后，这个参数才用来限制固体热湿方程的步长。
+画布保留了 `Solid Step (s) = 30` 到 `_max_step_` 的连线，以维持与后续多区域耦合案例一致的组件接口布局；当下一篇接入墙体和路面多孔固体域后，该参数将用于限定固体自适应子步长上限。
 
 `fine_grid_` 默认设为 `False`，对应 `62,032` 单元快速网格。切换为 `True` 后启用 `nx = [30, 34, 34, 34, 29]`、`ny = [37, 52, 37]`、`nz = [34, 30]` 的百万级高密网格。
 
 > [!NOTE]
-> 本案例未向 `ham_set_` 或 `ham_regions_` 接入多孔固体构造。写出器据此自动识别为纯空气单区域模式，并跳过视角因子计算与固体网格生成步骤。
+> 当 `ham_set_` 与 `ham_regions_` 端口保持悬空时，写出器按纯空气单区域模式生成 `bfUrbanHAM` 算例并直接执行空气域求解。接入多孔固体构造后，管线会自动激活固体建网与长短波视角系数辐射预计算。
 
 ## 4. 求解执行、网格质量与收敛特征
 
 求解阶段通过 `BF Run UMCF` 编排建网、静水压初始化与主求解，并在下游串联 `BF Check Mesh` 对 `air` 区域执行网格质量审计。
 
-![BF Run UMCF 一键求解与 BF Check Mesh 空气域核查 Grasshopper 局部画布](assets/umcf-tutorial-01-streetcanyon-cfd/gh_snippet_03_run_umcf_and_checkmesh.png)
+![BF Run UMCF 求解执行与 BF Check Mesh 空气域核查 Grasshopper 局部画布](assets/umcf-tutorial-01-streetcanyon-cfd/gh_snippet_03_run_umcf_and_checkmesh.png)
 
-上游 `UMCF Model` 接入 `BF Run UMCF` 的 `_model` 端口。布尔开关 `Write Case` 与 `Run UMCF` 分别控制 `_write` 与 `run_`。其中 `run_` 需配合 `_write = True` 使用并支持三态控制，传入 `0` 或 `False` 仅写出 OpenFOAM 算例目录而不求解，传入 `1` 或 `True` 写盘并启动带实时残差监控窗口的求解进程，传入 `2` 则写盘并在静默后台执行（无终端窗口，适合参数化与批处理运行）。
+上游 `UMCF Model` 接入 `BF Run UMCF` 的 `_model` 端口。布尔开关 `Write Case` 与 `Run UMCF` 分别控制 `_write` 与 `run_`。其中 `run_` 需配合 `_write = True` 使用并支持三态控制，传入 `0` 或 `False` 仅写出 OpenFOAM 算例目录，传入 `1` 或 `True` 写盘并启动带实时残差监控窗口的求解进程，传入 `2` 则写盘并在静默后台执行，适合参数化扫描与批处理运行。
 
 两者置为 `True` 后，组件依次执行 `blockMesh -region air`、`createPatch -region air -overwrite`、`hydrostatic air 100000 1.2 -9.81` 与 `bfUrbanHAM`。输出的 `case_dir` 接入右侧 `BF Check Mesh` 的 `_case_dir` 端口，配合 `region_ = air` 与 `Check Mesh` 开关单独核查空气域网格质量。
 
@@ -164,9 +168,9 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 ### 4.2 迭代残差与质量守恒
 
-当前画布在首小时第 303 步满足[街谷空气域参考判据](https://github.com/OpenFOAM-BuildingPhysics/urbanMicroclimateFoam-tutorials/blob/1e6d81393103d2cf3d0b5658ca484d986906a591/streetCanyon_CFD/system/air/fvSolution)。修正压力初始残差为 `6.80e-5`，低于 `1e-3`。速度、焓、比湿和湍流量均低于 `1e-4`，其中垂直速度为 `5.28e-5`，湍动能为 `9.81e-5`。下表与后文的切片保留了原演示的结果。
+当前 `.gh` 画布默认配置 `Air Iterations = 1000`、`air_scheme_ = standard_second_order`、速度与显焓松弛因子 `0.7` 与 `0.72` 以及 `nut_max_coeff_ = 1e6`。在该收紧配置下，求解器于首小时第 `303` 步提前满足[街谷空气域参考判据](https://github.com/OpenFOAM-BuildingPhysics/urbanMicroclimateFoam-tutorials/blob/1e6d81393103d2cf3d0b5658ca484d986906a591/streetCanyon_CFD/system/air/fvSolution)，此时修正静压初始残差降至 `6.80e-5`，低于 `1e-3` 阈值，速度、显焓、比湿与湍流输运方程初始残差均低于 `1e-4`，其中垂向速度为 `5.28e-5`，湍动能为 `9.81e-5`。
 
-在原演示的 `Hours = 1`、`Air Iterations = 120` 设置下，全流程耗时 `46.05 s`，其中求解器核心 CPU 时间 `21.41 s`，墙钟时间 `26 s`。算例正常写出第 `1` 小时末 `3600` 时间目录的完整三维场数据。主要控制方程在第 `1`、`30`、`60` 与 `120` 次内部迭代的初始残差列于下表。
+下表残差进程、质量守恒审计以及第 `6` 节的全部纵剖切片与分区统计，对应迭代上限设为 `Air Iterations = 120` 时的归档对照记录。该对照算例采用相同的几何、网格与气象输入，差异仅在于单小时内部迭代上限在 `120` 步截断，全流程耗时 `46.05 s`，其中求解器核心 CPU 时间 `21.41 s`，墙钟时间 `26 s`，并正常写出第 `1` 小时末 `3600` 时间目录的完整三维场数据。主要控制方程在第 `1`、`30`、`60` 与 `120` 次内部迭代的初始残差列于下表。
 
 | 求解变量 | 第 1 步残差 | 第 30 步残差 | 第 60 步残差 | 第 120 步残差 |
 | :--- | :---: | :---: | :---: | :---: |
@@ -201,7 +205,7 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h)
 
 原生 `List Item` 配合滑块 `Hour Index` 选帧，范围 `0` 至 `23`，单小时默认取 `0` 对应 `3600 s`。结果接入 `BF Load Probe Result`，下拉列表 `Field` 切换 `Velocity (U)`、`Air Temp (T)` 与 `Humidity (w)`。
 
-面板 `color_mode_ = 1` 开启连续插值着色。`BF Load Probe Result` 的 `color_mode_` 共支持四种着色模式，其中 `0` 为单元常色（按采样网格单元逐格填色），`1` 为连续平滑（共享角点反距离加权插值），`2` 为格心点（保留格心原始采样值的三角扇插值），`3` 为邻域平滑（经邻域加权滤波后再做连续插值）。下方 `LB Color Range` 索引 `0` 与 `LB Legend Parameters` 接入 `legend_par_`，经 `LB Preview VisualizationSet` 在 Rhino 视口预览。
+面板 `color_mode_ = 1` 开启连续插值着色。`BF Load Probe Result` 的 `color_mode_` 共支持四种着色模式，其中 `0` 为单元常色，按采样网格单元逐格填色，`1` 为连续平滑，经共享角点反距离加权插值，`2` 为格心点模式，保留格心原始采样值的三角扇插值，`3` 为邻域平滑，经邻域加权滤波后再做连续插值。下方 `LB Color Range` 索引 `0` 与 `LB Legend Parameters` 接入 `legend_par_`，经 `LB Preview VisualizationSet` 在 Rhino 视口预览。
 
 ## 6. 固定壁温下的上升气流与水汽分布
 

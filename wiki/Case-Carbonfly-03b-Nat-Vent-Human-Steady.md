@@ -16,11 +16,21 @@
 
 南墙 $y = 0$ 处开设宽 $1.40\text{ m}$、高 $1.20\text{ m}$ 的窗洞。窗洞覆盖 $x \in [1.2, 2.6]\text{ m}$ 与 $z \in [1.10, 2.30]\text{ m}$，总面积为 $1.680\text{ m}^2$。该窗洞沿高程 $z = 1.94\text{ m}$，即距窗台 `70%` 窗高处，划分为两块无重叠边界补丁。其余六面围护壁面均设为 $22.0\text{ °C}$ 即 $295.15\text{ K}$ 的恒温无滑移边界。
 
-下窗 `window_bottom` 覆盖 $z=1.10$ 至 `1.94 m`，高 `0.84 m`，面积为 `1.176 m²`。沿 $+Y$ 方向以 `0.01 m/s` 送入 `12.0 °C`、`400 ppm` 的室外空气。面积乘以法向速度得到名义进风量 `0.01176 m³/s`，约合 `1.15 ACH`。按室内净容积计算，名义换气时间常数约为 `3,120 s`。
+下窗 `window_bottom` 覆盖 $z=1.10$ 至 `1.94 m`，高 `0.84 m`，面积为 `1.176 m²`。该补丁绑定 `VelocityInletBC`，在 OpenFOAM Foundation v13 中对速度 `U`、温度 `T`、组分 `CO2` 与 `air` 写入 `fixedValue`，对修正压力 `p_rgh` 写入 `fixedFluxPressure`，沿 $+Y$ 方向以 `0.01 m/s` 送入 `12.0 °C`、`400 ppm` 的室外空气。面积乘以法向速度得到名义进风量 `0.01176 m³/s`，约合 `1.15 ACH`。按室内净容积计算，名义换气时间常数约为 `3,120 s`。
 
-分割高度与进风速度沿用上游 `RWTH-E3D/carbonfly` 的示例。无风热压模型估算的中性面靠近窗高一半，即 `1.70 m`。本例的分割线比它高 `0.24 m`，上部排风截面较小。若要从各面的流向反推中性面，可对照[动态开窗](Case-Carbonfly-03a-Nat-Vent-Human-Transient.md)中的分带统计。
+上部排风补丁 `window_top` 覆盖 $z \in [1.94, 2.30]\text{ m}$，高度为 `0.36 m`，面积为 $A _ {\text{out}} = 0.504\text{ m}^2$，绑定 `PressureOutletBC`。在默认 `standard` 稳态写出配置下，`window_top` 的 `p_rgh` 设为零表压 `fixedValue`，速度 `U` 设为回流置零的 `inletOutlet`，温度与组分采用 `inletOutlet`。若改用 `steady-staged` 或 `steady-robust` 数值配置，上窗 `U` 自动切换为 `pressureInletOutletVelocity`，`p_rgh` 改用基于出口参考温度与组分的 `prghUniformDensityHydrostaticPressure`，固壁 `epsilon` 改用 `cfSmoothEpsilonWallFunction`。无论何种配置，上窗局部流向均由压力梯度与浮力共同决定，部分网格面可能发生回流。
 
-上部排风补丁 `window_top` 覆盖 $z \in [1.94, 2.30]\text{ m}$。其高度为 $0.36\text{ m}$，面积为 $A _ {\text{out}} = 0.504\text{ m}^2$。上窗设为压力出口，局部流向由压力和浮力共同决定，部分网格面可能发生回流。
+### 单侧自然通风经验公式与双分区稳态近似机理
+
+工程估算单侧自然通风换气量时，经典理论与欧洲规范给出两类代表性关系式。无风纯热压工况下，Warren (1977) 与 Linden (1999) 的锐缘矩形孔口理论给出单向换气流量 $Q _ {\text{stack}} = \frac{1}{3} C_d A_w \sqrt{g H_w \Delta T / T _ {\text{avg}}}$，典型流量系数取 $C_d \approx 0.61$。综合考虑风压与热压时，de Gids & Phaff (1982) 与 EN 16798-7 采用上下等面积对半划分的双向开口模型，令单向体积流量为 $Q = 0.5 A_w u _ {\text{eff}}$，有效换气风速写为如下合成形式。
+
+$$u_{\text{eff}} = \sqrt{C_1 u^2 + C_2 H_w \Delta T + C_3}$$
+
+式中 $u$ 为未受扰动室外风速，单位 $\text{m/s}$，$H_w$ 为开口高度，单位 $\text{m}$，$\Delta T = T _ {\text{in}} - T _ {\text{out}}$ 为室内外温差，单位 $\text{K}$。de Gids & Phaff (1982) 与 EN 16798-7 取风压系数 $C_1 = 0.001$、热压系数 $C_2 = 0.0035$ 与脉动底噪项 $C_3 = 0.01$。`butterfly_carbonfly.physiology.air_exchange_rate_maas1995` 则直接实现了 Maas (1995) 基于实测回归的系数 $C_1 = 0.0056$、$C_2 = 0.0037$ 与 $C_3 = 0.012$，按 $Q _ {\text{Maas}} = 3600 \times 0.5 A _ {\text{eff}} u _ {\text{eff}}$ 输出小时换气量。上述各式中窗高 $H_w$ 在根号内均为一次幂，即热压驱动风速与 $H_w^{1/2} \Delta T^{1/2}$ 成正比，固定窗宽时单向体积流量与 $H_w^{3/2}$ 成正比。
+
+在稳态 RANS 迭代求解中，若将整扇窗设为单一双向 `OpeningBC`，靠近中性面的网格面通量 $\phi_f$ 容易在连续迭代步间反复变号。一旦面通量变号，`inletOutlet` 边界便在内部零梯度外推与室外定值 $12.0\text{ °C}$、`400 ppm` 之间发生阶跃切换，导致局地密度与浮力体源剧烈跳变，诱发中性面高程漂移与压力残差振荡。将双向开口人为拆分为下部固定速度进风口与上部定压排风口后，入室冷空气质量流率与热通量被单调锚定，从而在稳态 SIMPLE 类压力速度耦合迭代中显著抑制中性面振荡。
+
+这一工程简化同时带来明确的物理近似边界。经验公式预设进排风面积相等即上下各占窗面积一半，中性面固定在窗高中点 `1.70 m` 处，而本例沿用上游 `RWTH-E3D/carbonfly` 示例将分割线设在 `1.94 m`，即距窗台 `70%` 窗高处，形成下部 `70%` 进风、上部 `30%` 排风的不对称划分。无论采用等面积对半划分还是不对称分区，预先固定进排风分界高程与面积比都无法随室内垂直温差、人体热羽流或密度比自动调整真实中性面位置，也削弱了中性面附近反向剪切层的自然卷吸与动量混合。本例分割线高于纯热压中点 `0.24 m` 且下窗给定流速仅 `0.01 m/s`，正是后文上窗下缘仍出现回流的力学根源。若要由双向压力边界自发解析中性面，可对照[动态开窗](Case-Carbonfly-03a-Nat-Vent-Human-Transient.md)中的分带统计。
 
 ### 人体皮肤与呼气参数
 
@@ -28,11 +38,11 @@
 
 人体朝向角设为 $180^\circ$，胸前面位于 $y = 2.115\text{ m}$，嘴部正对南窗 $-Y$ 方向。嘴部补丁 `occupant_1_mouth` 位于高程 $z = z _ {\text{base}} + H - h _ {\text{stv}} = 1.11\text{ m}$。重度活动水平 `heavy` 的原始嘴部面积为 $2.5 \times 10^{-4}\text{ m}^2$，取自 Gupta et al. (2010)。
 
-模型将嘴部面积放大 `10.0` 倍至 $A _ {\text{mouth}} = 2.50 \times 10^{-3}\text{ m}^2$，使贴体网格能够稳定分辨开口与呼气射流；此处选用 `heavy` 等级正是为了取得较大的未缩放基准口面积 $2.5 \times 10^{-4}\text{ m}^2$（高于 `light` 的 $1.2 \times 10^{-4}\text{ m}^2$ 与 `medium` 的 $1.8 \times 10^{-4}\text{ m}^2$），而通气量显式覆写为静息值 $\dot{V} _ {\text{breath}} = 7.2\text{ L/min} = 1.20 \times 10^{-4}\text{ m}^3/\text{s}$。按体积流量守恒原则，据此折算的稳态呼气速度为 $u _ {\text{mouth}} = 0.048\text{ m/s}$，下游热舒适评估则另按办公静坐代谢率 `met = 1.2` 独立设定。呼气温度为 $36.0\text{ °C}$ 即 $309.15\text{ K}$，呼出浓度为 $C _ {\text{exh}} = 46,000\text{ ppm}$，质量分数为 $Y _ {\text{CO} _ 2,\text{exh}} = 6.8263 \times 10^{-2}$。
+模型将嘴部面积放大 `10.0` 倍至 $A _ {\text{mouth}} = 2.50 \times 10^{-3}\text{ m}^2$，使贴体网格能够稳定分辨开口与呼气射流。此处选用 `heavy` 等级是为了取得较大的未缩放基准口面积 $2.5 \times 10^{-4}\text{ m}^2$，高于 `light` 的 $1.2 \times 10^{-4}\text{ m}^2$ 与 `medium` 的 $1.8 \times 10^{-4}\text{ m}^2$，而通气量显式覆写为静息值 $\dot{V} _ {\text{breath}} = 7.2\text{ L/min} = 1.20 \times 10^{-4}\text{ m}^3/\text{s}$。按体积流量守恒原则，据此折算的稳态呼气速度为 $u _ {\text{mouth}} = 0.048\text{ m/s}$，下游热舒适评估则另按办公静坐代谢率 `met = 1.2` 独立设定。呼气温度为 $36.0\text{ °C}$ 即 $309.15\text{ K}$，呼出浓度为 $C _ {\text{exh}} = 46,000\text{ ppm}$，质量分数为 $Y _ {\text{CO} _ 2,\text{exh}} = 6.8263 \times 10^{-2}$。
 
 ### 稳态多组分控制方程
 
-OpenFOAM Foundation v13 的 `multicomponentFluid` 求解器在稳态 RANS 框架下运行。求解器联立处理干空气 `air` 与二氧化碳 `CO2` 组成的二元理想气体混合物，热物性参考绝对压力采用 Carbonfly 默认值 $p _ {\text{ref}} = 100,000\text{ Pa}$（以 $1\text{ bar}$ 为工程基准，区别于海平面标准大气压 $101,325\text{ Pa}$）。摩尔质量分别为 $M _ {\text{air}} = 28.9647\text{ g/mol}$ 与 $M _ {\text{CO} _ 2} = 44.01\text{ g/mol}$。方程组涵盖质量、动量、显焓、组分输运与 P1 热辐射，其中 P1 辐射表面发射率与介质吸收率均取 Carbonfly 默认简化参数 $0.98$（用于灰体表面热辐射耦合近似，并不代表干燥洁净空气的真实红外吸收系数）。
+OpenFOAM Foundation v13 的 `multicomponentFluid` 求解器在稳态 RANS 框架下运行。求解器联立处理干空气 `air` 与二氧化碳 `CO2` 组成的二元理想气体混合物，热物性参考绝对压力采用 Carbonfly 默认工程基准 $p _ {\text{ref}} = 100,000\text{ Pa}$，区别于海平面标准大气压 $101,325\text{ Pa}$。摩尔质量分别为 $M _ {\text{air}} = 28.9647\text{ g/mol}$ 与 $M _ {\text{CO} _ 2} = 44.01\text{ g/mol}$。方程组涵盖质量、动量、显焓、组分输运与 P1 热辐射，其中 P1 辐射表面发射率与介质吸收系数 $\kappa$ 均取 Carbonfly 默认简化数值 $0.98$，用于灰体表面热辐射耦合近似，并不代表干燥洁净空气的真实红外吸收系数。
 
 $$\nabla \cdot (\rho \mathbf{u}) = 0$$
 
@@ -42,7 +52,9 @@ $$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot \left[\left(\alpha + \frac{\mu
 
 $$\nabla \cdot (\rho \mathbf{u} Y_{\text{CO}_2}) = \nabla \cdot \left[\left(\rho D_{\text{CO}_2} + \frac{\mu_t}{Sc_t}\right)\nabla Y_{\text{CO}_2}\right]$$
 
-湍流封闭选用适用于弱强迫与强浮力混合对流的 RNG $k\text{-}\varepsilon$ 模型。湍流 Prandtl 数取 $Pr_t = 0.85$，湍流 Schmidt 数取 $Sc_t = 0.7$。
+$$-\nabla \cdot \left(\frac{1}{3\kappa}\nabla G\right) = \kappa \left(4\sigma T^4 - G\right)$$
+
+连续性与组分方程各项单位为 $\text{kg/(m}^3\cdot\text{s)}$，动量方程各项单位为 $\text{N/m}^3$，显焓与 P1 辐射方程各项单位为 $\text{W/m}^3$。显焓扩散项中层流动力热扩散系数 $\alpha = \lambda / c_p$ 与 $\mu_t / Pr_t$ 同为 $\text{kg/(m}\cdot\text{s)}$，组分扩散项中 $\rho D _ {\text{CO} _ 2}$ 与 $\mu_t / Sc_t$ 亦同为 $\text{kg/(m}\cdot\text{s)}$，Stefan-Boltzmann 常数 $\sigma = 5.670374419 \times 10^{-8}\text{ W/(m}^2\cdot\text{K}^4)$。湍流封闭选用适用于弱强迫与强浮力混合对流的 RNG $k\text{-}\varepsilon$ 模型，湍流 Prandtl 数取 $Pr_t = 0.85$，湍流 Schmidt 数取 $Sc_t = 0.7$。
 
 ### 箱式平衡浓度基准
 
@@ -80,7 +92,7 @@ $$Y_{\text{CO}_2,\infty} = \frac{\dot{m}_{\text{win,in}} Y_{\text{CO}_2,\text{su
 
 第二条泳道配置下部进风窗 `window_bottom`。滑块 `U_win (m/s)` 取值 `0.01`，范围 `0.005` 至 `0.500`，接入 `Unit Y` 的 `F` 端口生成矢量 `(0, 0.01, 0)`。矢量由 `V` 端口连入名为 `Win Bottom BC` 的 `BF HVAC Inlet` 的 `_velocity_` 端口。
 
-`_role_` 设为 `supply`，滑块 `Outdoor T (C)` 取值 `12.0` 接入 `_supply_temp_c_`，面板 `400` 接入 `co2_ppm_`。入口湍流强度 $I$ 保持默认 `0.08`，混合长度 $l$ 保持 `0.05 m`（室内小送风口特征尺度），底层通过 `turbulentIntensityKineticEnergyInlet` 与 `turbulentMixingLengthDissipationRateInlet` 按 $k = 1.5(UI)^2$ 与 $\varepsilon = C_\mu^{3/4} k^{3/2} / l$（$C_\mu = 0.09$）换算入口湍流边界。输出的 `VelocityInletBC` 接入 `BF Face`，`_type_` 设为 `Inlet`，加密等级设为 `2` 至 `3`。
+`_role_` 设为 `supply`，滑块 `Outdoor T (C)` 取值 `12.0` 接入 `_supply_temp_c_`，面板 `400` 接入 `co2_ppm_`。入口湍流强度 $I$ 保持默认 `0.08`，室内送风口特征混合长度 $l$ 保持 `0.05 m`，底层通过 `turbulentIntensityKineticEnergyInlet` 与 `turbulentMixingLengthDissipationRateInlet` 按 $k = 1.5(UI)^2$ 与 $\varepsilon = C _ \mu^{3/4} k^{3/2} / l$ 换算入口湍流边界，式中模型常数 $C _ \mu = 0.09$。输出的 `VelocityInletBC` 接入 `BF Face`，`_type_` 设为 `Inlet`，加密等级设为 `2` 至 `3`。
 
 第三条泳道配置上部排风窗 `window_top`。`Window Top` 接入第三个 `BF Face` 的 `_geo` 端口。名为 `Win Top BC` 的 `BF Outlet` 连入 `_bc_`，保持默认零表压 `0.0 Pa` 与回流参考温 `20.0 °C`。`_type_` 设为 `Outlet`，加密等级设为 `2` 至 `3`。上窗未单独指定回流浓度时沿用室内初始值 1,000 ppm。若上下窗都接通同一室外环境，需核对上窗回流与下窗进风的温度和浓度是否符合建模假设。
 
@@ -162,9 +174,9 @@ ParaView 无头管线沿 $X = 2.0\text{ m}$ 的 `YZ` 中面执行平行投影剖
 
 保持 `Run Mesh` 与 `Stage ext4` 开启。将 `Write Case` 设为 `True`，先核对写出目录与求解设置，再开启 `Run Solver`。若采用静默求解，保留 `Write Case`，向 `run_` 输入 `2`。
 
-核对稳态时可按[建模与核验方法](Guide-Methodology.md)选用 `steady-staged`，保留 5,000 步上限。该方案按静水压处理开口。先在 `report` 中确认最终停机步，再分别检查上窗的流入和流出。只看净通量会低估室外空气进入房间的流量。
+核对严格稳态收敛时，可按[建模与核验方法](Guide-Methodology.md)选用 `steady-staged` 配置并保留 `5,000` 步上限。该两阶段方案先以一阶迎风预热至 `1e-4` 残差，再切换有限制线性迎风推进至全部九个方程初始残差低于 `1e-5`，同时在上窗采用 `prghUniformDensityHydrostaticPressure` 与 `pressureInletOutletVelocity` 静水压边界。先在 `report` 中确认最终停机步，再分别检查上窗的流入和流出，以免仅看净通量而低估室外空气进入房间的流量。
 
-下表及后续分析对应早期的 5,000 步计算，边界条件沿用原画布。该次计算到达迭代上限时，多项初始残差仍高于 `1e-5`。
+下表及后续场量分析对应早期的 `standard` 配置 5,000 步归档计算，边界条件沿用原画布即上窗 `fixedValue` 零表压与 `inletOutlet` 速度边界。该次计算到达迭代上限时，多项初始残差仍高于 `1e-5`，跨算例比较时须明确区分该归档配置与 `steady-staged` 方案。
 
 | 物理场方程 | 初始步残差 | 第 5,000 步残差 |
 | :--- | :---: | :---: |
@@ -210,7 +222,7 @@ ParaView 无头管线沿 $X = 2.0\text{ m}$ 的 `YZ` 中面执行平行投影剖
 
 采样网格接入 `BF Post Probe Grid` 的 `_geo` 端口。`_name_` 设为 `cf_slice`，`_fields_` 设为多行面板 `CO2`、`T` 与 `U`。`BF Run Carbonfly` 的 `solution` 端口接入 `BF Run PostProcess` 的 `_case_dir` 端口，与 `probe_cloud` 和 `Run Post` 开关共同触发终态采样。落入人体内部的 `8` 个格点位于 $Y = 2.260\text{ m}$、 $Z \in [0.313, 1.188]\text{ m}$。采样器保留其索引并置空，对其余 `568` 个流体格点返回完整数值。
 
-下方两条并行支路共享左下角的 `LB Color Range` 索引 `0`（Ladybug 默认 `Original` 蓝绿黄红渐变色带）与 `LB Legend Parameters`。上方支路通过 `BF Load Probe Result` 切换 `CO2`、`T_C` 与 `U`，`color_mode_` 设为 `1` 连续着色（该端口枚举为 `0` 单元常色、`1` 连续平滑插值、`2` 格心点保留、`3` 邻域平滑显示）。
+下方两条并行支路共享左下角的 `LB Color Range` 索引 `0` 与 `LB Legend Parameters`，索引 `0` 对应 Ladybug 默认 `Original` 蓝绿黄红渐变色带。上方支路通过 `BF Load Probe Result` 切换 `CO2`、`T_C` 与 `U`，`color_mode_` 设为 `1` 连续平滑插值，该端口枚举值 `0` 至 `3` 分别对应单元常色、连续平滑插值、格心点保留与邻域平滑显示。
 
 下方支路通过 `BF Carbonfly IAQ Comfort` 将质量分数换算为体积浓度 $\text{ppmv}$，`co2_unit_` 设为 `mass_fraction`。组件依据 `EN 16798-1`、`LEHB`、`SS 554`、`HK EPD`、`UBA`、`DOSH` 与 `NBR` 七套标准逐点分级，室外基准 `_outdoor_co2_` 取 `400`。
 
@@ -272,6 +284,11 @@ Gagge 双节点结果在 `1.2 met`、`0.5 clo` 与 `50%` 相对湿度下呈热�
 ## 参考文献
 
 - RWTH Aachen University, Institute of Energy Efficiency and Sustainable Building (E3D). *Carbonfly Open-Source Indoor CFD Workflow for Grasshopper and OpenFOAM* (`RWTH-E3D/carbonfly`). [`https://github.com/RWTH-E3D/carbonfly`](https://github.com/RWTH-E3D/carbonfly).
+- Warren, P. R. (1977). Ventilation through openings on one wall only. *Proceedings of the ICHMT Seminar on Heat and Mass Transfer in Buildings*, Dubrovnik, 189–206.
+- de Gids, W., & Phaff, H. (1982). Ventilation rates and energy consumption due to open windows: A brief overview of research in the Netherlands. *Air Infiltration Review*, 4(1), 4–5.
+- Maas, A. (1995). *Experimentelle Quantifizierung des Luftwechsels bei Fensterlüftung* (PhD Thesis). Universität Gesamthochschule Kassel.
+- Linden, P. F. (1999). The fluid mechanics of natural ventilation. *Annual Review of Fluid Mechanics*, 31, 201–238.
+- CEN (2017). *EN 16798-7:2017 Energy performance of buildings — Ventilation for buildings — Part 7: Calculation methods for the determination of air flow rates in buildings including infiltration*.
 - Du Bois, D., & Du Bois, E. F. (1916). A formula to estimate the approximate surface area if height and weight be known. *Archives of Internal Medicine*, 17(6), 863–871.
 - Gupta, J. K., Lin, C.-H., & Chen, Q. (2010). Characterizing exhaled airflow from breathing and talking. *Indoor Air*, 20(1), 31–39.
 - CEN (2019). *EN 16798-1:2019 Energy performance of buildings — Ventilation for buildings — Part 1: Indoor environmental input parameters for design and assessment of energy performance of buildings addressing indoor air quality, thermal environment, lighting and acoustics*.

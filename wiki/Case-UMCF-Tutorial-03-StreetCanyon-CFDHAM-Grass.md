@@ -22,43 +22,45 @@
 
 `leeward` 占据 $x \in [59.91, 60.0]\text{ m}$，`windward` 占据 $x \in [70.0, 70.09]\text{ m}$。背侧均经 $h _ {\text{in}} = 0.405\text{ W/(m}^2\cdot\text{K)}$ 连接恒温 $20.0\text{ °C}$ 室内空气，合 $293.15\text{ K}$。该换热系数显著低于常规室内对流值，因两面 `0.09 m` 单层砖墙网格未显式建出内保温层，`0.405` 等效折合了内保温热阻与室内表面热阻，总等效热阻 $R = 1/0.405 \approx 2.47\text{ m}^2\cdot\text{K/W}$。草地覆被绑定至 `air_to_street` 并激活 `simpleGrass`。
 
-### 1.2 空气域、草地冠层与多孔固体方程
+### 1.2 空气域、草地冠层与多孔固体多层耦合方程
 
-空气域 `air` 内，`bfUrbanHAM` 采用 `heRhoThermo`、`incompressiblePerfectGas` 与标准 $k\text{-}\varepsilon$ 湍流模型。每个气象小时内以定常 SIMPLE 迭代求解质量、动量、显焓 $h$ 与比湿 $w$ 输运方程。
+空气域 `air` 内，`bfUrbanHAM` 采用 `heRhoThermo`、`incompressiblePerfectGas` 与标准 $k\text{-}\varepsilon$ 湍流模型。承接[街谷多孔固体 HAM](Case-UMCF-Tutorial-02-StreetCanyon-CFDHAM.md) 中的双时间尺度顺序算子分裂机制，每个宏观气象小时步 $[t_n, t_{n+1}]$ 起点先依据上一小时末固体表温与 $t_{n+1}$ 时刻气象强迫执行空气域定常 SIMPLE 迭代，并在每次空气内部迭代中同步更新草地冠层能量与蒸散源项，随后求解长短波视角系数辐射，再以自适应子步与 Picard 内迭代推进三块多孔固体域至 $t_{n+1}$。空气域稳态控制方程组如下。
 
-$$\nabla \cdot (\rho \mathbf{u}) = 0, \qquad \nabla \cdot (\rho \mathbf{u}\mathbf{u}) = -\nabla p_{\text{rgh}} - (\mathbf{g} \cdot \mathbf{x})\nabla \rho + \nabla \cdot \left[\mu_{\text{eff}}\left(\nabla \mathbf{u} + (\nabla \mathbf{u})^T - \frac{2}{3}(\nabla \cdot \mathbf{u})\mathbf{I}\right)\right]$$
+$$\nabla \cdot (\rho \mathbf{u}) = 0, \qquad \nabla \cdot (\rho \mathbf{u}\mathbf{u}) = -\nabla p_{\text{rgh}} - (\mathbf{g} \cdot \mathbf{x})\nabla \rho + \nabla \cdot \left[\mu_{\text{eff}}\left(\nabla \mathbf{u} + (\nabla \mathbf{u})^T - \frac{2}{3}(\nabla \cdot \mathbf{u})\mathbf{I}\right)\right] - C_f \rho \lvert\mathbf{u}\rvert\mathbf{u}$$
 
-$$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h) + S_{h,\text{grass}}, \qquad \nabla \cdot (\rho \mathbf{u} w) = \nabla \cdot \left[\left(\rho D_m + \frac{\rho \nu_t}{\text{Sc}_t}\right)\nabla w\right] + S_{w,\text{grass}}$$
+$$\nabla \cdot (\rho \mathbf{u} h) + \nabla \cdot \left(\rho \mathbf{u}\frac{\lvert\mathbf{u}\rvert^2}{2}\right) = \nabla \cdot (\alpha_{\text{eff}} \nabla h) + \rho(\mathbf{u}\cdot\mathbf{g}) + S_{h,\text{grass}}, \qquad \nabla \cdot (\rho \mathbf{u} w) = \nabla \cdot \left(D_{w,\text{eff}}\nabla w\right) + S_{w,\text{grass}}$$
 
-在 `air_to_street` 补丁上，`simpleGrass` 设 $\text{LAI} = 2.0$、消光系数 $\beta = 0.5$、拖曳系数 $C_d = 0.2$、土壤背景反照率 $\alpha _ {\text{soil}} = 0.4$。草叶特征尺度 $l = 0.1\text{ m}$，气孔阻力 $r_s = 200\text{ s/m}$，单面蒸散系数 $n _ {\text{evap}} = 1$。
+有效动态热扩散率 $\alpha_{\text{eff}} = \mu/\text{Pr} + \alpha_t$ 与有效动态水汽扩散率 $D_{w,\text{eff}} = \rho D_m + \rho\nu_t/\text{Sc}_t$ 均具有 $\text{kg/(m}\cdot\text{s)}$ 量纲，其中 $D_m = 2.5 \times 10^{-5}\text{ m}^2/\text{s}$、$\text{Sc}_t = 0.7$、$\text{Pr} = 0.7$、$\text{Pr}_t = 0.85$。动量方程末项 $-C_f\rho\lvert\mathbf{u}\rvert\mathbf{u}$ $[\text{N/m}^3]$、显焓源项 $S_{h,\text{grass}}$ $[\text{W/m}^3]$ 与比湿源项 $S_{w,\text{grass}}$ $[\text{kg/(m}^3\cdot\text{s)}]$ 仅作用于紧贴 `air_to_street` 草地补丁的近壁首层空气单元，并经 `humidity_reference_ = auto` 在组装比湿方程前平移均匀入口比湿基准 $w_{\text{ref}}(t_{n+1})$，消除微弱梯度下的浮点截断误差。
 
-模型迭代求解草叶温度 $T_g$，并向近壁首层空气单元注入显热源项 $S _ {h,\text{grass}}$、水汽源项 $S _ {w,\text{grass}}$ 与冠层阻滞系数 $C_f$。
+在 `air_to_street` 补丁上，`simpleGrass` 设 $\text{LAI} = 2.0$、短波消光系数 $\beta = 0.5$、拖曳系数 $C_d = 0.2$、土壤背景反照率 $\alpha_{\text{soil}} = 0.4$、草叶特征尺度 $l = 0.1\text{ m}$、气孔阻力 $r_s = 200\text{ s/m}$ 与单面蒸散系数 $n_{\text{evap}} = 1$。记近壁首层空气单元法向厚度为 $\Delta z_1 = 2/\delta_f$，其中 $\delta_f$ 为补丁面心到首层单元中心的法向距离倒数，模型通过内迭代求解草叶温度 $T_g$，并将叶面通量折算为首层空气体积源项。
 
-$$Q_{s,\text{abs}} = q_s \left(1 - e^{-\beta\thinspace\text{LAI}} + \alpha_{\text{soil}}\thinspace e^{-\beta\thinspace\text{LAI}}\right), \qquad r_a = 131.035\sqrt{\frac{l}{|\mathbf{u}_c|}}$$
+$$Q_{s,\text{abs}} = q_s \left(1 - e^{-\beta\thinspace\text{LAI}} + \alpha_{\text{soil}}\thinspace e^{-\beta\thinspace\text{LAI}}\right), \qquad r_a = 131.035\sqrt{\frac{l}{\lvert\mathbf{u}_c\rvert}}$$
 
 $$h_{ch} = \frac{2\rho_a c_{pa}}{r_a}, \qquad h_{cm} = \frac{\rho_a R_a}{p R_v (r_a + r_s)}, \qquad E = H(Q_{s,\text{abs}})\thinspace n_{\text{evap}}\thinspace h_{cm}\left(p_{v,\text{sat}}(T_g) - p_v\right)$$
 
 $$T_g = T_c + \frac{q_r + 6(T_s - T_g) + Q_{s,\text{abs}} - \lambda E\thinspace\text{LAI}}{h_{ch}\thinspace\text{LAI}}$$
 
-夜间无短波辐射时 $Q _ {s,\text{abs}} = 0$，阶跃函数 $H(Q _ {s,\text{abs}}) = 0$ 使气孔关闭，蒸散速率 $E$ 归零。草叶仍通过 $q _ {r,\text{soil}} = 6(T_g - T_s)$ 缓冲地表向夜空的长波辐射散热（Malys 等，2014）。
+$$S_{h,\text{grass}} = h_{ch}\left(T_g - T_c\right)\frac{\text{LAI}}{\Delta z_1}, \qquad S_{w,\text{grass}} = E\frac{\text{LAI}}{\Delta z_1}, \qquad C_f = C_d\frac{\text{LAI}}{\Delta z_1}$$
 
-上述草地参数具有明确的传热传质物理来源。空气动力学阻力经验常数 `131.035`（量纲 $\text{s}^{1/2}/\text{m}$）源自平板层流叶表边界层传热传质理论（Schuepp，1993；Manickathan 等，2018），被 `urbanMicroclimateFoam` 的 `simpleGrass` 与 `simplifiedVegetation` 模块共同采纳。叶土间线性化长波辐射换热项 $6(T_s - T_g)$ 由斯蒂芬玻尔兹曼辐射公式在常温 $T_m \approx 300\text{ K}$ 附近展开得到，即 $4\varepsilon\sigma T_m^3 \approx 5.7\text{–}6.0\text{ W/(m}^2\cdot\text{K)}$，在模型中取常系数 `6 W/(m² K)`。短波消光系数 $\beta = 0.5$ 对应叶片倾角呈球形随机分布的理论值，区别于部分简化树冠算例（如[街谷树冠阻力与蒸散](Case-UMCF-02-StreetCanyon-Vegetation.md)）取用的经验值 `0.6`。系数 $n _ {\text{evap}} = 1$ 表示单面气孔蒸腾（仅叶片单侧气孔向外释放水汽），而显热对流系数 $h _ {ch}$ 中的因子 `2` 对应叶片上下双面同步参与显热交换。
+夜间无短波辐射时 $Q_{s,\text{abs}} = 0$，阶跃函数 $H(Q_{s,\text{abs}}) = 0$ 使气孔关闭，蒸散速率 $E$ 归零，但草叶仍参与长波辐射屏蔽并经 $q_{r,\text{soil}} = 6(T_g - T_s)$ 缓冲土壤表面向夜空的辐射散热（Malys 等，2014）。空气动力学阻力经验常数 `131.035` 量纲为 $\text{s}^{1/2}/\text{m}$，源自平板层流叶表边界层传热传质理论（Schuepp，1993；Manickathan 等，2018），被 `bfUrbanHAM` 的 `simpleGrass` 与 `simplifiedVegetation` 模块共同采纳。叶土间线性化长波辐射换热项 $6(T_s - T_g)$ 由斯蒂芬玻尔兹曼公式在常温 $T_m \approx 300\text{ K}$ 附近展开得到，即 $4\varepsilon\sigma T_m^3 \approx 5.7\text{–}6.0\text{ W/(m}^2\cdot\text{K)}$，在模型中取常系数 `6 W/(m² K)`。短波消光系数 $\beta = 0.5$ 对应叶片倾角呈球形随机分布的理论值，区别于部分简化树冠算例取用的经验值 `0.6`，具体见[街谷树冠阻力与蒸散](Case-UMCF-02-StreetCanyon-Vegetation.md)。系数 $n_{\text{evap}} = 1$ 表示仅叶片单侧气孔向外释放蒸腾水汽，而显热对流系数 $h_{ch}$ 中的因子 `2` 对应叶片上下双面同步参与显热交换。
 
-将叶面积指数和消光系数代入，草层的短波透射率为 $e^{-\beta\,\mathrm{LAI}}=e^{-1}\approx0.368$。到达土壤的短波约占冠层上方的 `36.8%`。再扣除土壤反射，吸收的部分为 $q_{s,\mathrm{soil}}=q_s e^{-\beta\,\mathrm{LAI}}(1-\alpha_{\mathrm{soil}})$。因此截留率、透射率和土壤吸收比例对应不同的量。
+在大气、草地冠层与土壤基质构成的三层耦合辐射传热路径中，`viewFactorSky` 在识别到 `grassPatches` 后会以草叶温度四次方 $T_g^4$ 替代土壤表面温度 $T_s^4$ 参与街谷长波角系数求解，所得净长波通量 $q_r$ 直接作用在草叶能量平衡中；下方土壤侧热边界 `CFDHAMsolidTemperatureCoupledMixed` 则自动将长波项替换为叶土辐射交换 $q_{r,\text{soil}} = 6(T_g - T_s)$，并将短波项按 Beer-Lambert 透射与土壤反射衰减为 $q_{s,\text{soil}} = q_s e^{-\beta\thinspace\text{LAI}}(1 - \alpha_{\text{soil}})$。代入 $\text{LAI} = 2.0$ 与 $\beta = 0.5$，草层短波透射率为 $e^{-1} \approx 0.368$，即到达土壤表面的短波占冠层上方 $q_s$ 的 `36.8%`；扣除 $\alpha_{\text{soil}} = 0.4$ 反射后，土壤净吸收 `22.1%`，草层净吸收直接截留与土壤向上反射回波之和，占比达 `77.9%`。白天草叶经潜热通量 $Q_{\text{lat}} = \lambda E\thinspace\text{LAI}$ 将吸收辐射能转化为蒸发潜热，其中 $\lambda = 2.5 \times 10^6\text{ J/kg}$，同步压低草叶与土壤温升并向近地空气释放蒸腾水汽。
 
-潜热通量 $Q _ {\text{lat}} = \lambda E\thinspace\text{LAI}$ 将辐射能转为水汽蒸发潜热，其中 $\lambda = 2.5 \times 10^6\text{ J/kg}$，压低草叶与土壤温升并释放水汽。
+需要严格区分流固界面湿分边界条件与草地冠层蒸散源项在 `bfUrbanHAM` 中的职责分工。求解器源码同时实现了不透湿零通量边界对 `CFDHAMfluidMoistureCoupledImpermeable` 与 `CFDHAMsolidMoistureCoupledImpermeable`，以及面向裸露透湿多孔基质的直接蒸发边界对 `CFDHAMfluidMoistureCoupledMixed` 与 `CFDHAMsolidMoistureCoupledMixed`。后一套透湿边界依据固体表面温度 $T_s$ 与毛细压力 $p_c$ 按 Kelvin 方程 $p_{v,s} = p_{v,\text{sat}}(T_s)\exp\left(\frac{p_c}{\rho_l R_v T_s}\right)$ 确定界面平衡比湿 $w_{\text{wall}} = 0.62198\,p_{v,s}/p$，在固体侧将对流蒸发通量 $g_{\text{conv}} = \rho(D_m + \nu_t/\text{Sc}_t)(w_{c,\text{air}} - 0.62198\,p_{v,s}/p_{\text{ref}})\delta_f$ 与相变潜热项 $(c_v(T_s - T_{\text{ref}}) + L_v)g_{\text{conv}}$ 耦合入毛细压力与温度边界。与[街谷多孔固体 HAM](Case-UMCF-Tutorial-02-StreetCanyon-CFDHAM.md) 铺装算例对照，本教程草地算例复刻上游 `streetCanyon_CFDHAM_grass` 设定，在 `air_to_street`、`air_to_leeward` 与 `air_to_windward` 界面上保持 `CFDHAMfluidMoistureCoupledImpermeable` 与 `CFDHAMsolidMoistureCoupledImpermeable`，由 `simpleGrass` 冠层模型统一承担草地覆盖地表的日间气孔蒸腾供湿与潜热汇，而下方 `2.0 m` 土壤多孔域则通过遮荫后的短波 $q_{s,\text{soil}}$、叶土长波 $q_{r,\text{soil}}$ 与近壁对流 $h_c(T_{c,\text{air}} - T_s)$ 驱动内部热湿传递。这一配置严格解释了为何夜间 `01:00` 气孔关闭后空气比湿全域维持均匀来流值 `0.007448 kg/kg`，且 `12` 小时内土壤毛细压力仅在内部热湿耦合扩散下产生千帕级微幅偏移。
 
-三个多孔固体域采用自适应时间步长推进毛细压力 $p_c$ 与温度 $T_s$ 方程，步长上限为 `30 s`（Janssen 等，2007；Kubilay 等，2018）。
+三块多孔固体域在自适应时间步与 Picard 非线性内迭代下推进一致的毛细压力 $p_c$ 与固体温度 $T_s$ 耦合偏微分方程，子步长上限设为 `30 s`（Janssen 等，2007；Kubilay 等，2018）。
 
-$$C_{\text{rel}}\frac{\partial p_c}{\partial t} = \nabla \cdot \left[(K_{\text{rel}} + K_v)\nabla p_c + K_{pT}\nabla T_s + K_{\text{rel}}\rho_l\mathbf{g}\right]$$
+$$C_m\frac{\partial p_c}{\partial t} = \nabla \cdot \left[\left(K_l + K_v\right)\nabla p_c + K_{pT}\nabla T_s - K_l\rho_l\mathbf{g}\right]$$
 
-$$(c_0 \rho_0 + c_l w_s)\frac{\partial T_s}{\partial t} = \nabla \cdot (\lambda_m \nabla T_s) + \nabla \cdot \left[(c_v (T_s - T_{\text{ref}}) + L_v)(K_v \nabla p_c + K_{pT}\nabla T_s)\right]$$
+$$\left(\rho_0 c_{p,0} + c_l w_s\right)\frac{\partial T_s}{\partial t} = \nabla \cdot \left[\lambda_m(w_s)\nabla T_s\right] + \nabla \cdot \left[\left(c_v(T_s - T_{\text{ref}}) + L_v\right)\left(K_v \nabla p_c + K_{pT}\nabla T_s\right)\right] + \nabla \cdot \left[c_l(T_s - T_{\text{ref}})K_l\left(\nabla p_c - \rho_l\mathbf{g}\right)\right]$$
 
-`Soil` 采用单峰 van Genuchten 持水曲线，饱和含水量 $w _ {\text{sat}} = 419\text{ kg/m}^3$、干密度 $\rho_0 = 1150\text{ kg/m}^3$、比热容 $c_0 = 650\text{ J/(kg}\cdot\text{K)}$、干导热系数 $\lambda_1 = 1.5\text{ W/(m}\cdot\text{K)}$、饱和水力传导率 $K_s = 0.35\text{ m/h}$。
+式中比湿容 $C_m = \partial w_s/\partial p_c$ $[\text{kg/(m}^3\cdot\text{Pa)}]$、液态导湿率 $K_l$ $[\text{s}]$、等温水汽导湿系数 $K_v = \delta_v p_v / (\rho_l R_v T_s)$ $[\text{s}]$ 与热驱动水汽扩散系数 $K_{pT} = \delta_v p_v (\rho_l L_v - p_c) / (\rho_l R_v T_s^2)$ $[\text{kg/(m}\cdot\text{s}\cdot\text{K)}]$ 分别对应源码场 `Crel`、`Krel`、`K_v` 与 `K_pt`，热量方程完整计入含湿有效导热、水汽相变潜热与显焓输运以及液态水毛细与重力平流显焓，各常数取值与量纲验证同[街谷多孔固体 HAM](Case-UMCF-Tutorial-02-StreetCanyon-CFDHAM.md)。
 
-`Hamstad5Brick` 采用双峰持水曲线， $w _ {\text{sat}} = 373.5\text{ kg/m}^3$、 $\rho_0 = 1600\text{ kg/m}^3$、 $c_0 = 1000\text{ J/(kg}\cdot\text{K)}$、 $\lambda_1 = 0.682\text{ W/(m}\cdot\text{K)}$。
+`Soil` 采用单峰 van Genuchten 持水曲线，饱和含水量 $w_{\text{sat}} = 419\text{ kg/m}^3$、干密度 $\rho_0 = 1150\text{ kg/m}^3$、干比热容 $c_{p,0} = 650\text{ J/(kg}\cdot\text{K)}$、干导热系数 $\lambda_1 = 1.5\text{ W/(m}\cdot\text{K)}$、饱和水力传导率 $K_s = 0.35\text{ m/h}$。
 
-固体初始温度统一设为 $T _ {s,0} = 300.0\text{ K}$，合 `26.85 °C`，初始毛细压力 $p _ {c,0} = -10.0\text{ MPa}$（即 $-1.0 \times 10^7\text{ Pa}$）。按 Kelvin 方程 $\text{RH} = \exp\left(\frac{p_c}{\rho_l R_v T}\right)$ 在 $T = 300.0\text{ K}$ 下换算（$\rho_l = 1000\text{ kg/m}^3$、$R_v = 461.5\text{ J/(kg}\cdot\text{K)}$），该初压对应约 `93%` 的孔隙初始相对湿度（温和潮湿初态）。该毛细压力下土壤平衡含水量为 `32.36 kg/m³`，超过砖材平衡含水量 `7.86 kg/m³` 的四倍，毛细储水与热惯性缓冲能力更强。
+`Hamstad5Brick` 采用双峰持水曲线，$w_{\text{sat}} = 373.5\text{ kg/m}^3$、$\rho_0 = 1600\text{ kg/m}^3$、$c_{p,0} = 1000\text{ J/(kg}\cdot\text{K)}$、$\lambda_1 = 0.682\text{ W/(m}\cdot\text{K)}$。
+
+固体初始温度统一设为 $T_{s,0} = 300.0\text{ K}$，合 `26.85 °C`，初始毛细压力 $p_{c,0} = -10.0\text{ MPa}$，即 $-1.0 \times 10^7\text{ Pa}$。按 Kelvin 方程 $\phi = \exp\left(\frac{p_c}{\rho_l R_v T_s}\right)$ 在 $T_{s,0} = 300.0\text{ K}$ 下换算，取 $\rho_l = 1000\text{ kg/m}^3$ 与 $R_v \approx 461.52\text{ J/(kg}\cdot\text{K)}$，该初压对应约 `93%` 的孔隙初始相对湿度。在同一毛细吸力下，土壤平衡含水量为 `32.36 kg/m³`，超过砖材平衡含水量 `7.86 kg/m³` 的四倍，毛细储水与热惯性缓冲能力更强。
 
 ## 2. 原生街谷建模与气象画布
 
@@ -72,7 +74,7 @@ $$(c_0 \rho_0 + c_l w_s)\frac{\partial T_s}{\partial t} = \nabla \cdot (\lambda_
 
 两栋房间经名为 `Canyon Rooms` 的 `Merge` 合并拍平后接入 `BF Model.rooms_`。调整 `Roof (m)` 可同步更新建筑高度、28 块结构化网格与两侧砖墙高度。
 
-左下角两枚 `Construct Point` 定义角点 `(0, 0, 0)` 与 `(230, 250, 60)`，连同尺度 `5.0` 接入名为 `Air Domain Mesh` 的 `BF BlockMesh Settings`。输出 `block_mesh` 连入 `BF Model.mesh_settings_`，设 `_study_type_ = umcf` 与 `_name_ = 03_streetCanyon_CFDHAM_grass`。在 `bfUrbanHAM` 街谷模式下，`BF BlockMesh Settings` 仅提供空气计算域的起止范围，网格写出器直接采用面向街谷分块的预设 `nx/ny/nz` 与壁面渐变比（如 `0.12`、`8.0` 及双向 `2.5` 与 `0.4`，向建筑壁面与地面逐级加密至近壁小尺度首层），传入的 `_cell_size_ = 5.0` 会被预设参数覆盖，调节网格疏密须通过 `BF UMCF Properties` 上的 `fine_grid_` 开关切换标准与加密两套预设。
+左下角两枚 `Construct Point` 定义角点 `(0, 0, 0)` 与 `(230, 250, 60)`，连同尺度 `5.0` 接入名为 `Air Domain Mesh` 的 `BF BlockMesh Settings`。输出 `block_mesh` 连入 `BF Model.mesh_settings_`，设 `_study_type_ = umcf` 与 `_name_ = 03_streetCanyon_CFDHAM_grass`。在 `bfUrbanHAM` 街谷模式下，`BF BlockMesh Settings` 仅提供空气计算域的起止范围，网格写出器直接采用面向街谷分块的预设 `nx/ny/nz` 与壁面渐变比，其中上游取 `0.12`、下游与高空取 `8.0`、建筑与街谷取双向 `2.5` 与 `0.4`，向建筑壁面与地面逐级加密至近壁小尺度首层。传入的 `_cell_size_ = 5.0` 会被预设参数覆盖，调节网格疏密须通过 `BF UMCF Properties` 上的 `fine_grid_` 开关切换标准与加密两套预设。
 
 右下角 `BF UMCF Weather` 设定正西向参考风速 `Wind (m/s) = 5.0`、风向 `Wind Dir (deg) = 270` 与气温偏移 `Temp Offset (K) = 0.0`。默认加载苏黎世夏季晴日 24 小时逐时气象序列，含 `Tambient`、`wambient`、`IDN`、`Idif` 与 `sunPosVector`。
 
@@ -96,11 +98,11 @@ $$(c_0 \rho_0 + c_l w_s)\frac{\partial T_s}{\partial t} = \nabla \cdot (\lambda_
 
 左侧 `BF HAM Set` 昵称为 `GrassCanyon`，预设选用 `GrassCanyon`。墙体沿用 `0.09 m` 厚 `10` 层 `Hamstad5Brick`，`wall_albedo_ = 0.4`，发射率默认 `0.9`。
 
-路面替换为 `2.0 m` 全深度 `16` 层 `Soil` 土壤，短波反照率 `ground_albedo_` 设为 `0.15`，`indoor_temp_` 设为 `20.0`。`objs_` 悬空时输出模型级 `ham_set`，自动派生 `street`、`leeward` 与 `windward` 三块固体域。
+路面替换为 `2.0 m` 全深度 `16` 层 `Soil` 土壤，短波反照率 `ground_albedo_` 设为 `0.15` 用于街谷顶面短波反射率 `0/air/qs`，`indoor_temp_` 设为 `20.0`。`objs_` 悬空时输出模型级 `ham_set`，自动派生 `street`、`leeward` 与 `windward` 三块固体域。
 
 右侧 `BF UMCF Surface Props` 昵称为 `Street Grass`，声明草地冠层属性。`_patches` 指向 `street`，`_land_cover_` 设为 `grass`，`_name_` 设为 `street_grass`。
 
-滑块 `Grass LAI` 将 `_lai_` 设为 `2.0`，范围 `0.5` 至 `5.0`，草高取默认 `0.1 m`。写出器据此将 `street` 映射至 `air_to_street`，并生成 `constant/air/grassProperties` 激活 `simpleGrass`。
+滑块 `Grass LAI` 将 `_lai_` 设为 `2.0`，范围 `0.5` 至 `5.0`，草高取默认 `0.1 m`。写出器据此将 `street` 映射至 `air_to_street`，并生成 `constant/air/grassProperties` 激活 `simpleGrass`，同时写入冠层下土壤背景反照率 `albedoSoil = 0.4` 参与草叶二次反射吸收与土壤透射衰减计算。
 
 若要考察 `Grass LAI` 的影响，先保持土壤构造、两侧墙体和气象时刻不变。增加叶面积指数会同时改变短波透射和蒸散项，应并列读取草叶温度、土壤表面温度和近地空气的 `w`，避免把温度变化全部归到遮挡作用上。
 
@@ -114,7 +116,7 @@ $$(c_0 \rho_0 + c_l w_s)\frac{\partial T_s}{\partial t} = \nabla \cdot (\lambda_
 
 在 `turbulence_` 接入粗糙壁面 `KEpsilon`，`nut_max_coeff_` 取 `1e6`。`air_scheme_` 选 `standard_second_order`，速度和焓的松弛因子分别为 `0.7` 和 `0.72`。`humidity_reference_` 设为 `auto`，按入口比湿求解差值，输出仍为实际比湿。
 
-中段 `BF Run UMCF` 接收配置好的模型 `_model`。其中 `_write` 控制写盘，`run_` 需配合 `_write = True` 使用并支持三态控制，传入 `0` 或 `False` 仅写出算例目录而不求解，传入 `1` 或 `True` 写盘并启动带实时残差监控窗口的求解进程，传入 `2` 则写盘并在静默后台运行。开启 `_write` 与 `run_` 后，依次执行四区域 `blockMesh`、`mappedWall` 补丁、`cellZone` 划分与 `hydrostatic` 初始化。
+中段 `BF Run UMCF` 接收配置好的模型 `_model`。其中 `_write` 控制写盘，`run_` 需配合 `_write = True` 使用并支持三态控制，传入 `0` 或 `False` 仅写出算例目录，传入 `1` 或 `True` 写盘并启动带实时残差监控窗口的求解进程，传入 `2` 则写盘并在静默后台运行。开启 `_write` 与 `run_` 后，依次执行四区域 `blockMesh`、`mappedWall` 补丁、`cellZone` 划分与 `hydrostatic` 初始化。
 
 随后执行 `faceAgglomerate`、`viewFactorsGen`、`solarRayTracingGen` 与 `bfUrbanHAM` 求解。右端 `BF Check Mesh` 连接 `case_dir` 并设 `region_ = air`。
 
@@ -143,9 +145,9 @@ $$(c_0 \rho_0 + c_l w_s)\frac{\partial T_s}{\partial t} = \nabla \cdot (\lambda_
 
 ### 4.2 默认首小时收敛与夜间气孔关闭
 
-当前画布在首小时第 302 步达到[街谷草地参考判据](https://github.com/OpenFOAM-BuildingPhysics/urbanMicroclimateFoam-tutorials/blob/1e6d81393103d2cf3d0b5658ca484d986906a591/streetCanyon_CFDHAM_grass/system/air/fvSolution)。修正压力初始残差为 `5.62e-5`，低于 `1e-3`。其余空气方程均低于 `1e-4`，其中湍动能为 `9.89e-5`。下表和切片保留原演示的 120 步记录。
+当前 `.gh` 画布默认配置 `Air Iterations = 1000`、`air_scheme_ = standard_second_order`、速度与显焓松弛因子 `0.7` 与 `0.72`、`nut_max_coeff_ = 1e6` 与 `humidity_reference_ = auto`。在该收紧配置下，首小时空气域于第 `302` 步满足[街谷草地参考判据](https://github.com/OpenFOAM-BuildingPhysics/urbanMicroclimateFoam-tutorials/blob/1e6d81393103d2cf3d0b5658ca484d986906a591/streetCanyon_CFDHAM_grass/system/air/fvSolution)，修正静压初始残差降至 `5.62e-5`，低于 `1e-3` 阈值，其余空气方程均低于 `1e-4`，其中湍动能为 `9.89e-5`。
 
-原演示采用 `_hours_ = 1`、`_end_time_ = 120`、`_max_step_ = 30`、`fine_grid_ = False` 执行，全流程总耗时 `57.37 s`，其中求解 CPU 时间 `27.77 s`，墙钟时间 `33 s`。首小时内空气域完成 `120` 步 SIMPLE 迭代，三个固体域在自适应步长下推进至 `t = 3600 s`，末步长 `25.21 s`，总记录 `375` 步。各变量残差列于下表。
+下表残差记录、质量守恒审计以及第 `6` 至 `7` 节的 `01:00` 与 `12:00` 对照结果，对应单小时空气迭代上限取 `_end_time_ = 120` 且直接求解总比湿时的归档基准记录。该归档记录除单小时空气迭代上限在 `120` 步截断外，其余几何、网格、土壤构造、草地参数与气象强迫与当前画布一致。在默认首小时 `_hours_ = 1`、`_max_step_ = 30`、`fine_grid_ = False` 设置下，全流程总耗时 `57.37 s`，其中求解 CPU 时间 `27.77 s`，墙钟时间 `33 s`。首小时内空气域完成 `120` 步 SIMPLE 迭代，三个固体域在自适应步长下推进至 `t = 3600 s`，末步长 `25.21 s`，总记录 `375` 步。各变量残差列于下表。
 
 | 求解变量 | 所属区域 | 初始步残差 | 中段残差 | 末步初始残差 | 末步最终残差 |
 | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -177,7 +179,7 @@ $$(c_0 \rho_0 + c_l w_s)\frac{\partial T_s}{\partial t} = \nabla \cdot (\lambda_
 
 下排将 `Probe Mesh` 连入 `BF Post Probe Grid._geo`，命名 `_name_ = section`，面板 `_fields_` 指定 `U`、`T` 与 `w`。`BF Probe Series` 汇入 `case_dir` 与 `probe_cloud`，设 `region_ = air`，开启 `Run Probe` 提取全部写出小时。
 
-`List Item` 配合 `Hour Index` 选定目标帧并送入 `BF Load Probe Result`。下拉列表 `Field` 切换 `Velocity (U)`、`Air Temp (T)` 与 `Humidity (w)`，`color_mode_ = 1` 启用连续平滑着色（`color_mode_` 共支持 `0` 单元常色、`1` 连续平滑、`2` 格心点与 `3` 邻域平滑四种模式）。
+`List Item` 配合 `Hour Index` 选定目标帧并送入 `BF Load Probe Result`。下拉列表 `Field` 切换 `Velocity (U)`、`Air Temp (T)` 与 `Humidity (w)`，`color_mode_ = 1` 启用连续平滑着色。`color_mode_` 共支持四种模式，依次为 `0` 单元常色、`1` 连续平滑、`2` 格心点与 `3` 邻域平滑。
 
 下方 `LB Color Range` 索引 `0` 与 `LB Legend Parameters` 接入 `legend_par_`，经 `LB Preview VisualizationSet` 预览。
 
@@ -187,7 +189,7 @@ $$(c_0 \rho_0 + c_l w_s)\frac{\partial T_s}{\partial t} = \nabla \cdot (\lambda_
 
 按小时写出的正时刻列表中，`Hour Index = 0` 对应 `3600 s`，`Hour Index = 11` 对应 `43200 s`。在第二次求解的同一份列表中选取这两帧，可保持网格、切面与材料不变。若只运行了首小时，移动索引无法得到正午结果。
 
-12 小时全流程总耗时 `349.32 s`，其中求解器 CPU 时间 `320.21 s`。正午时刻入口质量流量 `-102,081.14 kg/s`，出口质量流量 `+102,080.97 kg/s`。四个代表性时刻的街谷表面辐射、草叶温度、空气湿度与固体热湿演变汇总如下表。
+在 `12` 小时归档对照运行中，全流程总耗时 `349.32 s`，其中求解器 CPU 时间 `320.21 s`，自第 `2` 小时 `02:00` 起上一小时冷却后的砖墙与土壤表面温度逐时反馈至空气壁面。正午时刻入口质量流量 `-102,081.14 kg/s`，出口质量流量 `+102,080.97 kg/s`。四个代表性时刻的街谷表面辐射、草叶温度、空气湿度与固体热湿演变汇总如下表。
 
 | 观测时刻 | `qs` 路面与双墙均值 | 草叶均值 $T_g$ | 空气域比湿 $w$ 区间 | 固体表面均值 $T_s$（路/背/迎） | 固体表面均值 $p_c$（路/背/迎） |
 | :--- | :---: | :---: | :---: | :---: | :---: |

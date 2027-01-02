@@ -12,43 +12,53 @@ Grasshopper 案例 [`04_wind_rose_pedestrian_comfort.gh`](../examples/grasshoppe
 
 北楼 `north` 宽 7 m、深 5 m、高 5 m，占据 $[-5, 2] \times [9, 14] \times [0, 5]\text{ m}$。建筑群总体包围盒为 $[-10, 10] \times [-5, 14] \times [0, 8]\text{ m}$，最高建筑高度 $H _ {\max} = 8.0\text{ m}$。
 
-依据 COST 732 与 AIJ 准则，圆形风洞以水平中心 $(0.0, 4.5, 0.0)\text{ m}$ 为圆心。域半径取建筑群外接半对角线加十五倍最高建筑高度，总高度取六倍最高建筑高度。
+依据 COST 732 与 AIJ 准则，`WindTunnelBuilder` 的圆形单网格模式以建筑群水平包围盒中心 $(0.0, 4.5, 0.0)\text{ m}$ 为圆心。域半径取建筑群外接半对角线加十五倍最高建筑高度（`downwind_factor = 15.0`），总高度取六倍最高建筑高度（`top_factor = 5.0`），使任意来流方位下的下游尾流发展段均不小于 $15 H_{\max}$ 且上游段亦远超 $5 H_{\max}$。
 
 $$R = \frac{1}{2}\sqrt{\Delta x^2 + \Delta y^2} + 15 H_{\max} = 13.793 + 120.0 = 133.79\text{ m}, \qquad H = 6 H_{\max} = 48.0\text{ m}$$
 
-圆柱外周均匀划分为 16 个竖直平面扇区补丁，编号为 `sector_011` 至 `sector_349`。顶面设为对称平面 `top`，底面设为粗糙无滑移地面 `ground`。风向角 $\theta$ 以正北 $+Y$ 为 $0^\circ$ 并顺时针递增，水平流动方向单位矢量为 $\mathbf{e} _ f = (-\sin\theta, -\cos\theta, 0)$。
+按建筑群总包围盒 $20\text{ m} \times 19\text{ m} \times 8\text{ m}$ 的最大外接对角宽度 $\sqrt{20^2 + 19^2} = 27.59\text{ m}$ 与最高建筑高度 $8.0\text{ m}$ 保守估算，最大迎风外包络投影面积为 $220.7\text{ m}^2$，相对于圆形风洞直径横截面积 $2R \times H = 267.59 \times 48.0 = 12{,}844\text{ m}^2$，阻塞率保守上界为 `1.72%`，实际三栋独立建筑在任意方位下的净投影阻塞率更低，严格满足 COST 732 不超过 `3%` 的阻塞率上限。
 
-当外周扇区外法向单位矢量 $\mathbf{n} _ k$ 满足 $\mathbf{n} _ k \cdot \mathbf{e} _ f < 0$ 时，该扇区设为迎风大气边界层入口，其余扇区设为背风零静压出口。全部八个方位 $0^\circ$、 $45^\circ$、 $90^\circ$、 $135^\circ$、 $180^\circ$、 $225^\circ$、 $270^\circ$ 与 $315^\circ$ 均由 8 个入口扇区与 8 个出口扇区组成，无需重建网格或旋转坐标系。
+圆柱外周均匀划分为 16 个竖直平面扇区补丁，编号为 `sector_011` 至 `sector_349`。顶面设为对称平面 `top`，底面设为粗糙无滑移地面 `ground`。风向角 $\theta$ 以正北 $+Y$ 为 $0^\circ$ 并顺时针递增，水平流动方向单位矢量为 $\mathbf{e}_f = (-\sin\theta, -\cos\theta, 0)$。
+
+当外周扇区外法向单位矢量 $\mathbf{n}_k$ 满足 $\mathbf{n}_k \cdot \mathbf{e}_f < 0$ 时，该扇区设为迎风大气边界层入口，其余扇区设为背风零静压出口。全部八个方位 $0^\circ$、$45^\circ$、$90^\circ$、$135^\circ$、$180^\circ$、$225^\circ$、$270^\circ$ 与 $315^\circ$ 均由 8 个入口扇区与 8 个出口扇区组成，无需重建网格或旋转坐标系。
 
 ### 控制方程与大气边界层来流
 
-空气流动采用常物性、等温、不可压缩定常雷诺平均 Navier-Stokes 方程即 RANS，结合 Realizable $k\text{-}\varepsilon$ 湍流模型与大气粗糙壁面函数求解。
+空气流动采用常物性、等温、不可压缩定常雷诺平均 Navier-Stokes 方程即 RANS，结合 Realizable $k\text{-}\varepsilon$ 湍流模型与大气粗糙壁面函数 `atmNutkWallFunction`（$z_0 = 0.1\text{ m}$）求解。
 
-迎风扇区施加 Richards 与 Hoxey 1993 年提出的中性大气边界层对数剖面。参考高度 $Z _ {\text{ref}} = 10.0\text{ m}$ 处参考风速 $U _ {\text{ref}} = 5.0\text{ m/s}$，粗糙度 $z_0 = 0.1\text{ m}$， $\kappa = 0.41$， $C _ \mu = 0.09$。
+迎风扇区施加 Richards 与 Hoxey 1993 年提出的中性大气边界层对数剖面，对应 OpenFOAM Foundation v13 中的 `atmBoundaryLayerInletVelocity`、`atmBoundaryLayerInletK` 与 `atmBoundaryLayerInletEpsilon` 边界条件。参考高度 $Z_{\text{ref}} = 10.0\text{ m}$ 处参考风速 $U_{\text{ref,in}} = 5.0\text{ m/s}$，粗糙长度 $z_0 = 0.1\text{ m}$，冯卡门常数 $\kappa = 0.41$，模型常数 $C_\mu = 0.09$。
 
-$$u^\ast = \frac{\kappa U_{\text{ref}}}{\ln\left(\frac{Z_{\text{ref}} + z_0}{z_0}\right)}, \qquad U(z) = \frac{u^\ast}{\kappa}\ln\left(\frac{z + z_0}{z_0}\right), \qquad k = \frac{(u^\ast)^2}{\sqrt{C_\mu}}, \qquad \varepsilon(z) = \frac{(u^\ast)^3}{\kappa (z + z_0)}$$
+$$u_* = \frac{\kappa U_{\text{ref,in}}}{\ln\left((Z_{\text{ref}} + z_0)/z_0\right)}, \qquad U(z) = \frac{u_*}{\kappa}\ln\left(\frac{z + z_0}{z_0}\right), \qquad k = \frac{u_*^2}{\sqrt{C_\mu}}, \qquad \varepsilon(z) = \frac{u_*^3}{\kappa (z + z_0)}$$
 
-代入本案参数得到摩阻风速 $u^\ast = 0.4442\text{ m/s}$。无建筑干扰背景下，行人高度 $z = 1.5\text{ m}$ 处理论来流风速约为 $3.00\text{ m/s}$。单风向矩形风洞对比流程见 [室外风洞与 Lawson 行人风舒适度](Case-Workflow-01-Outdoor-Wind-Tunnel-Lawson.md)，高层街区基准算例见 [高层街区行人风 AIJ Case D](Case-Classic-05-Tower-District.md)。
+代入本案参数算得摩阻风速 $u_* = 0.4442\text{ m/s}$，平衡湍动能 $k = 0.658\text{ m}^2/\text{s}^2$，参考高度处的湍流耗散率 $\varepsilon(10\text{ m}) = 0.0212\text{ m}^2/\text{s}^3$。无建筑干扰背景下，行人高度 $z = 1.5\text{ m}$ 处的理论对数律风速为 `3.004 m/s`。单风向矩形风洞对比流程见 [室外风洞与 Lawson 行人风舒适度](Case-Workflow-01-Outdoor-Wind-Tunnel-Lawson.md)，高层街区基准算例见 [高层街区行人风 AIJ Case D](Case-Classic-05-Tower-District.md)。
 
-### 风速放大系数与双标准判据
+### 从局部风速放大比到双标准年超限概率的数学链条
 
-在高雷诺数钝体绕流假设下，采样点 $i$ 在风向 $\theta_m$ 下的无量纲风速放大系数 $\gamma_i(\theta_m)$ 定义如下。
+年度行人风舒适度评估将多风向定常 CFD 流场与 8,760 小时气象站序列通过四步严格耦合。第一步，在高雷诺数钝体绕流雷诺数无关假设下，提取采样点 $\mathbf{x}$ 在第 $j \in \{1, \dots, M\}$ 个模拟风向 $\theta_j$（本例 $M = 8$）下的三维合速度幅值 $|\mathbf{u}_j(\mathbf{x})|$，除以该风洞入口参考风速 $U_{\text{ref,in}}$，得到无量纲局部风速放大比（Speed-up Ratio）。
 
-$$\gamma_i(\theta_m) = \frac{|\mathbf{u}_i(\theta_m)|}{U_{\text{ref}}}$$
+$$\gamma_j(\mathbf{x}) = \frac{|\mathbf{u}_j(\mathbf{x})|}{U_{\text{ref,in}}}$$
 
-`BF Lawson Wind Comfort` 接收整套风向结果时，从中读取场地的参考高度和粗糙长度。气象站与场地的参考高度在本例中同为 `10 m`，但粗糙长度分别为 $z_{0,\mathrm{met}}=0.03\ \mathrm m$ 与 $z_0=0.1\ \mathrm m$。组件先用气象站的风廓线把观测风速换算到 `60 m` 混合高度，再沿场地风廓线换回参考高度。设 $L(z,a)=\ln((z+a)/a)$，则
+第二步，`BF Lawson Wind Comfort` 接收整套多风向研究结果并读取场地参考高度 $Z_{\text{ref}} = 10.0\text{ m}$ 与粗糙长度 $z_0 = 0.1\text{ m}$，对 EPW 8,760 小时序列逐时筛选有效记录（要求 $0 \le U_{\text{met}} < 999\text{ m/s}$ 且 $0^\circ \le \theta_{\text{met}} \le 360^\circ$，自动剔除 `999` 缺失编码）。由于气象站观测点通常位于开阔场地（默认 $z_{\text{met}} = 10.0\text{ m}$、$z_{0,\text{met}} = 0.03\text{ m}$），组件先沿气象站对数风廓线将观测风速 $U_{\text{met}}(t)$ 外推至混合层高度 $z_b = 60.0\text{ m}$，再沿场地上游对数风廓线折算回场地参考高度 $Z_{\text{ref}}$。记 $L(z, a) = \ln\bigl((z + a)/a\bigr)$，则场地上游参考风速为下式。
 
-$$U_{\mathrm{site}}=U_{\mathrm{met}}\frac{L(60,z_{0,\mathrm{met}})}{L(z_{\mathrm{met}},z_{0,\mathrm{met}})}\frac{L(Z_{\mathrm{ref}},z_0)}{L(60,z_0)}.$$
+$$U_{\text{site}}(t) = U_{\text{met}}(t)\,\frac{L(z_b, z_{0,\text{met}})}{L(z_{\text{met}}, z_{0,\text{met}})}\,\frac{L(Z_{\text{ref}}, z_0)}{L(z_b, z_0)}$$
 
-代入上述参数后，由开阔气象站换算至城郊场地的风速折减因子约为 `0.9433`。随后按最邻近模拟扇区 $\theta _ {m(t)}$ 重构全年 8,760 小时行人风速 $U_i(t) = \gamma_i(\theta _ {m(t)}) U _ {\text{site}}(t)$，统计超过各阈值的年超限概率 $P(U_i > U _ {\text{th}})$。
+代入本案参数后，由开阔气象站换算至城郊场地的风速折减系数为 `0.9433`。
 
-例如，气象记录中的来向为 `130°` 时，八个模拟方向中最近的是 `135°`。若某点在该方向的放大系数为 `0.785`，这一小时的气象站风速为 `6 m/s`，则局部风速约为 $6\times0.9433\times0.785\approx4.44\ \mathrm{m/s}$。这一个小时会计入超过 `4 m/s` 的时数，不计入超过 `5 m/s` 的时数。
+第三步，对每个有效小时 $t \in \mathcal{T}_{\text{valid}}$，按最小圆周夹角将气象来向 $\theta_{\text{met}}(t)$ 归并至最邻近的模拟扇区索引 $j(t)$，进而重构该小时点 $\mathbf{x}$ 的局部行人风速 $U(\mathbf{x}, t)$。
 
-Lawson LDDC 2001 标准以 5% 年超限概率划分五档等级。`Sitting` 要求 $P(U > 4\text{ m/s}) < 5$%，`Standing` 要求 $P(U > 6\text{ m/s}) < 5$%，`Strolling` 要求 $P(U > 8\text{ m/s}) < 5$%。
+$$j(t) = \arg\min_{j \in \{1,\dots,M\}} \left|\bigl((\theta_{\text{met}}(t) - \theta_j + 180^\circ) \bmod 360^\circ\bigr) - 180^\circ\right|, \qquad U(\mathbf{x}, t) = \gamma_{j(t)}(\mathbf{x})\,U_{\text{site}}(t)$$
 
-`BusinessWalking` 要求 $P(U > 10\text{ m/s}) < 5$%，`Uncomfortable` 对应 $P(U > 10\text{ m/s}) \ge 5$%，强风安全风险判据为 $P(U > 15\text{ m/s}) > 0.025$%。
+第四步，统计全年有效小时集合（总数 $N_{\text{valid}}$，包含静风小时以确保分母完整）中局部风速严格超过阈值 $U_{\text{thr}}$ 的时间比例，得到年超限概率。源码实现中先按最邻近扇区将有效小时归并排序为 $M$ 组 $S_j$，再对每组通过二分查找精确计数 $U_{\text{site}} \cdot \gamma_j(\mathbf{x}) > U_{\text{thr}}$ 的小时数，在数学上与逐小时求和完全等价。
 
-荷兰 NEN 8100 标准围绕 $5\text{ m/s}$ 单一舒适度阈值划分五级。A 级低于 2.5%，B 级介于 2.5% 至 5.0%，C 级介于 5.0% 至 10.0%，D 级介于 10.0% 至 20.0%，E 级不低于 20.0%。强风安全风险判据为 $P(U > 15\text{ m/s}) > 0.05$%。
+$$P\bigl(U(\mathbf{x}) > U_{\text{thr}}\bigr) = \frac{1}{N_{\text{valid}}} \sum_{j=1}^{M} \sum_{t \in S_j} \mathbf{1}\!\left\{\gamma_j(\mathbf{x})\,U_{\text{site}}(t) > U_{\text{thr}}\right\}$$
+
+例如，当某小时气象来向为 `130°` 时，八个模拟方位中圆周夹角最小的是 `135°`（夹角 `5°`）。若某测点在 `135°` 下的放大比为 `0.785`，该小时气象站观测风速为 `6.0 m/s`，则场地参考风速为 $6.0 \times 0.9433 \approx 5.66\text{ m/s}$，该点局部行人风速约为 $5.66 \times 0.785 \approx 4.44\text{ m/s}$。该小时计入 $U > 4\text{ m/s}$ 超限次数，不计入 $U > 5\text{ m/s}$ 超限次数。
+
+在得到各阈值年超限概率后，组件支持 Lawson LDDC 与荷兰 NEN 8100 两套标准的精确分级判据。
+
+Lawson LDDC（2001）以 `5%` 年超限概率为统一门槛，按风速阈值 `4`、`6`、`8`、`10 m/s` 由低至高依次判定五级舒适度。满足 $P(U > 4\text{ m/s}) < 5\%$ 划为 `Sitting` 久坐等级；否则若满足 $P(U > 6\text{ m/s}) < 5\%$ 划为 `Standing` 站立等级；否则若满足 $P(U > 8\text{ m/s}) < 5\%$ 划为 `Strolling` 漫步等级；否则若满足 $P(U > 10\text{ m/s}) < 5\%$ 划为 `BusinessWalking` 快速通行等级；当 $P(U > 10\text{ m/s}) \ge 5\%$ 时划为 `Uncomfortable` 不舒适等级。强风安全风险则独立按 $P(U > 15\text{ m/s}) > 0.025\%$（即 `0.00025`，全年约超过 `2.19` 小时）触发 `safety_exceeded` 告警。
+
+荷兰 NEN 8100（2006）围绕单一舒适度阈值 `5 m/s` 的年超限概率划分五个连续左闭右开区间。Grade `A` 对应 $P(U > 5\text{ m/s}) < 2.5\%$，适宜各类停留与通行活动；Grade `B` 对应 $2.5\% \le P(U > 5\text{ m/s}) < 5.0\%$，适宜短时停留与漫步；Grade `C` 对应 $5.0\% \le P(U > 5\text{ m/s}) < 10.0\%$，适宜一般步行通行；Grade `D` 对应 $10.0\% \le P(U > 5\text{ m/s}) < 20.0\%$，仅宜快速穿越；Grade `E` 对应 $P(U > 5\text{ m/s}) \ge 20.0\%$，属恶劣风环境。针对 `15 m/s` 危险风速，NEN 8100 规定年超限概率低于 `0.05%` 为无危险风险，介于 `0.05%` 至 `0.30%` 为有限危险风险，达到或超过 `0.30%` 为显著危险风险；`WindComfortResult` 将有限风险下界 $P(U > 15\text{ m/s}) > 0.05\%$（即 `0.0005`，全年约超过 `4.38` 小时）设为 `safety_exceeded` 强风安全告警阈值。
 
 ## 2. 广场建筑与十六边形圆形风洞搭建
 
@@ -222,18 +232,18 @@ $0^\circ$ 正北风切片图中，来流撞击北楼 `north` 迎风立面后向�
 
 | 评价标准与指标 | 分级或统计项 | 有效点数 | 有效广场占比 |
 | :--- | :--- | :---: | :---: |
-| Lawson LDDC 分级 | `Sitting` 且 $P(U > 4\text{ m/s}) < 5$% | `984` | `98.70%` |
-| Lawson LDDC 分级 | `Standing` 且 $P(U > 6\text{ m/s}) < 5$% | `13` | `1.30%` |
+| Lawson LDDC 分级 | `Sitting` 且 $P(U > 4\text{ m/s}) < 5\%$ | `984` | `98.70%` |
+| Lawson LDDC 分级 | `Standing` 且 $P(U > 6\text{ m/s}) < 5\%$ | `13` | `1.30%` |
 | Lawson LDDC 分级 | `Strolling`、`BusinessWalking`、`Uncomfortable` | `0` | `0.00%` |
 | Lawson LDDC 极值 | 最大 $P(U > 4\text{ m/s})$ 与 $P(U > 6\text{ m/s})$ | `8.162%` 与 `1.096%` | 安全超标 `0` 点 |
-| NEN 8100 分级 | Grade `A` 且 $P(U > 5\text{ m/s}) < 2.5$% | `993` | `99.60%` |
-| NEN 8100 分级 | Grade `B` 且 $2.5$% $\le P(U > 5\text{ m/s}) < 5$% | `4` | `0.40%` |
+| NEN 8100 分级 | Grade `A` 且 $P(U > 5\text{ m/s}) < 2.5\%$ | `993` | `99.60%` |
+| NEN 8100 分级 | Grade `B` 且 $2.5\% \le P(U > 5\text{ m/s}) < 5\%$ | `4` | `0.40%` |
 | NEN 8100 分级 | Grade `C`、`D`、`E` | `0` | `0.00%` |
 | NEN 8100 极值 | 最大 $P(U > 5\text{ m/s})$ 与 $P(U > 15\text{ m/s})$ | `3.311%` 与 `0.000%` | 安全超标 `0` 点 |
 
 两套标准的高风速热点位置一致。Lawson LDDC 下 98.70% 的区域达到 `Sitting` 等级，仅 13 个单元占 1.30% 落入 `Standing` 等级，分布于东楼东北角与东侧走廊 9 格、西楼东北角 2 格与东楼西南角 2 格，最大 $4\text{ m/s}$ 超限概率为 `8.162%`。
 
-NEN 8100 以 $5\text{ m/s}$ 为首档判据，容许超限 2.5%。仅东楼东北角及东侧外缘 4 个单元占 0.40% 落入 Grade `B`，峰值为 `3.311%`，其余 99.60% 区域处于 Grade `A`。两套标准下，997 个有效点超过 $15\text{ m/s}$ 强风安全阈值的概率均为 `0.000%`。
+NEN 8100 以 $5\text{ m/s}$ 为首档判据，容许超限 `2.5%`。仅东楼东北角及东侧外缘 4 个单元占 0.40% 落入 Grade `B`，峰值为 `3.311%`，其余 99.60% 区域处于 Grade `A`。两套标准下，997 个有效点超过 $15\text{ m/s}$ 强风安全阈值的年超限概率均为 `0.000%`，低于 Lawson LDDC `0.025%` 与 NEN 8100 `0.05%` 安全风险告警门槛。
 
 > [!NOTE]
 > 本案例采用八个均匀风向，方位步长为 $45^\circ$，图示对照组每个方向执行 240 步定常 RANS 迭代。计算基于时均风速放大系数与最邻近扇区映射，未计入扇区间角度插值、瞬态阵风脉动及近壁附面层网格。

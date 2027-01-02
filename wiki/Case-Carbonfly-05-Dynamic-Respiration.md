@@ -2,7 +2,7 @@
 
 口部已经开始吸气，头顶的 CO₂ 浓度却仍在上升。要解释这段时间差，需要分别看口部的流向和上方测点的读数。前者由呼吸边界给定，后者取决于气团从嘴部到测点经历的输运与混合。本例在低速顶送风房间内布置一名坐姿人体，用同一条垂直剖面追踪这两个过程。恒定呼气的设置见[机械通风与人体瞬态求解](Case-Carbonfly-02a-Mech-Vent-Human-Transient.md)。
 
-打开 Grasshopper 案例 [`05_dynamic_respiration.gh`](../examples/grasshopper/carbonfly/05_dynamic_respiration.gh)，先由通气量和频率算出一次呼吸应交换的体积，再用首个 `5 s` 周期的记录检查口部通量与逐步收敛。后半篇用早期 `120 s` 计算保存的切片分析气团上移。两组记录采用不同的网格和时间步设置。
+打开 Grasshopper 案例 [`05_dynamic_respiration.gh`](../examples/grasshopper/carbonfly/05_dynamic_respiration.gh)，先由分钟通气量与呼吸频率导出单次潮气量与正弦波形参数，再用当前默认 `transient-v13` 与可选 `transient-robust` 方案下的首个 `5 s` 周期记录核查口部通量积分与逐步收敛。后半篇结合早期 `120 s` 归档计算保存的流场切片，剖析呼出气团随人体热羽流上移引起的相位延迟与局部空气品质变化。两组数据对应不同的网格与时间步设定，各自的前提条件在对应章节分别说明。
 
 本例参考 RWTH Aachen University, Institute of Energy Efficiency and Sustainable Building 的开源项目 [Carbonfly](https://github.com/RWTH-E3D/carbonfly)，代谢参数参考 Persily & De Jonge (2017)。
 
@@ -30,15 +30,21 @@ $$\frac{\partial (\rho Y_{\text{CO2}})}{\partial t} + \nabla \cdot (\rho \mathbf
 
 按 $M _ {\text{air}} = 28.9647\text{ g/mol}$ 与 $M _ {\text{CO2}} = 44.01\text{ g/mol}$ 换算，送风 $400\text{ ppm}$ 对应质量分数 $6.0765 \times 10^{-4}$，初始 $800\text{ ppm}$ 对应 $1.21504 \times 10^{-3}$，呼气 $46{,}667\text{ ppm}$ 对应 $6.9229 \times 10^{-2}$。
 
-将 `Freq (bpm)` 设为 `12`，则 $f=12/60=0.20\ \mathrm{Hz}$，周期 $T=1/f=5\ \mathrm s$。以呼气进入房间为正，嘴部边界 `occupant_1_mouth` 用 `flowRateInletVelocity` 的 `sine` 函数给定体积流量。式中 $\dot V_E$ 是按完整周期折算的平均呼出流量。
+将 `Freq (bpm)` 设为 `12`，对应呼吸频率 $f = 12/60 = 0.20\text{ Hz}$、呼吸周期 $T_{\text{resp}} = 1/f = 5.0\text{ s}$ 与角频率 $\omega = 2\pi f = 2\pi / 5 = 0.4\pi\text{ rad/s}$。以呼气进入流体域为正，嘴部边界 `occupant_1_mouth` 通过 OpenFOAM v13 原生 `flowRateInletVelocity` 的 `sine` 函数给定瞬时体积流量 $Q(t)$，并按实际离散口部面积 $A_{\text{mouth}}$ 换算为沿流体域内法向的均匀法向速度 $u_n(t)$。式中 $\dot{V}_E = 7.2\text{ L/min} = 1.2 \times 10^{-4}\text{ m}^3/\text{s}$ 为按完整呼吸周期折算的平均呼出流量。
 
-$$\dot{V}_{\text{mouth}}(t) = \pi \dot{V}_E \sin(2\pi f t) = 3.770 \times 10^{-4} \sin(0.4\pi t)\ \text{m}^3/\text{s}$$
+$$Q(t) = Q_{\text{peak}} \sin(\omega t) = \pi \dot{V}_E \sin\!\left(\frac{2\pi t}{T_{\text{resp}}}\right) = 3.770 \times 10^{-4} \sin(0.4\pi t)\ \text{m}^3/\text{s}, \qquad u_n(t) = \frac{Q(t)}{A_{\text{mouth}}}$$
 
-振幅中出现 $\pi$，是因为分钟通气量只累计呼出的半波。对前半个周期积分，
+振幅系数中出现 $\pi$，是因为分钟通气量 $\dot{V}_E$ 仅统计呼气半周期累计排出的气体体积，而对称正弦波在半周期内的平均值为峰值的 $2/\pi$、在整周期内呼气半波的时间均值为峰值的 $1/\pi$。对呼气半周期 $t \in [0, T_{\text{resp}}/2]$ 积分，可得单次呼吸潮气量 $V_T$ 与分钟通气量的精确数学关系。
 
-$$V_{\mathrm{exh}}=\int_0^{T/2}\pi\dot V_E\sin(2\pi f t)\,\mathrm dt=\frac{\dot V_E}{f}=\frac{0.12}{0.20}\ \mathrm L=0.60\ \mathrm L.$$
+$$V_T = \int_0^{T_{\text{resp}}/2} Q(t)\,\mathrm{d}t = \pi \dot{V}_E \int_0^{T_{\text{resp}}/2} \sin\!\left(\frac{2\pi t}{T_{\text{resp}}}\right)\mathrm{d}t = \dot{V}_E T_{\text{resp}} = \frac{\dot{V}_E}{f} = \frac{0.12}{0.20}\ \text{L} = 0.60\ \text{L}$$
 
-前 `2.5 s` 气流沿 $-Y$ 进入房间，后 `2.5 s` 沿 $+Y$ 进入口部。若只把带符号的流量相加，呼出的 `0.60 L` 恰好被吸入的 `0.60 L` 抵消，无法据此判断振幅是否正确。口部的 `CO2` 和 `T` 采用 `inletOutlet`，呼气时指定 `46,667 ppm` 和 `36.9 °C`，吸气时切换为零梯度，吸回的气体成分由口部附近流场决定。
+据此，$\dot{V}_E = f V_T = V_T / T_{\text{resp}}$，且前 $2.5\text{ s}$ 呼气沿 $-Y$ 方向送入 $0.60\text{ L}$ 气体，后 $2.5\text{ s}$ 吸气沿 $+Y$ 方向从流体域抽回等体积 $0.60\text{ L}$ 气体。整周期带符号积分 $\int_0^{T_{\text{resp}}} Q(t)\,\mathrm{d}t = 0$，因此核验口部边界流量时必须分别对呼气与吸气半周期做单向积分。
+
+对温度 $T$、二氧化碳质量分数 $Y_{\text{CO}_2}$ 与干空气质量分数 $Y_{\text{air}}$，嘴部补丁统一采用 `inletOutlet` 分段边值条件。设 $\phi_f = \rho_f \mathbf{u}_f \cdot \mathbf{S}_f$ 为 OpenFOAM 约定下沿流体域外法向为正的边界面质量通量，则口部标量边界按瞬时流向自动切换。
+
+$$\psi\big|_{\Gamma_{\text{mouth}}} = \begin{cases} \psi_{\text{exh}}, & \phi_f < 0 \\ \partial \psi / \partial n = 0, & \phi_f \ge 0 \end{cases}, \qquad \psi \in \left\{T,\ Y_{\text{CO}_2},\ Y_{\text{air}}\right\}$$
+
+在呼气半周期内 $\phi_f < 0$，气体流入流体域，边界施加 Dirichlet 固定值 $T_{\text{exh}} = 310.05\text{ K}$ 即 $36.9\ ^\circ\text{C}$、$Y_{\text{CO}_2,\text{exh}} = 6.9229 \times 10^{-2}$ 与 $Y_{\text{air},\text{exh}} = 1 - Y_{\text{CO}_2,\text{exh}}$。进入吸气半周期后 $\phi_f \ge 0$，气体流出流体域，边界自动切换为齐次 Neumann 零梯度条件 `zeroGradient`，使吸入的空气温度与组分由口部近场实际混合流场决定。压力场 `p_rgh` 在口部施加 `fixedFluxPressure`，由瞬时边界法向通量与浮力项自洽确定法向压力梯度。
 
 ### 从单次呼吸到全室浓度
 
@@ -76,9 +82,9 @@ $$C(t) = C_\infty + (C_0 - C_\infty)\exp\left(-\frac{t}{\tau_{\text{eff}}}\right
 
 名为 `Dynamic Respiration` 的 `BF Carbonfly Manikin` 负责生成呼吸人体。`Construct Point` 给定基点 `2.35, 2.80, 0.20` 连入 `_base_pt_`，其余 14 项参数逐一绑定。名称 `_name_` 为 `occupant_1`，肩宽 `_width_` 为 `0.40`，身高 `_height_` 为 `1.055`，头顶至嘴距 `_stv_height_` 为 `0.17`，朝向角 `_angle_` 为 `180.0`。
 
-把 `_activity_` 设为 `heavy`，取基准口部面积 $2.5\times10^{-4}\ \mathrm{m^2}$。`_mouth_scale_ = 10.0` 将面积放大十倍，长和宽各放大 $\sqrt{10}$ 倍，得到约 `0.0612 m × 0.0408 m` 的开口。这样做便于在 `0.28 m` 背景网格上保留口部。通气量由 `Breath (L/min)` 单独指定，滑块范围为 `4.0` 至 `20.0`，本例取 `7.2`。
+把 `_activity_` 设为 `heavy`，对应的未缩放基准口部面积为 $2.5 \times 10^{-4}\text{ m}^2$，按 $1.5$ 宽高比折算仅为 $19.4\text{ mm} \times 12.9\text{ mm}$ 的毫米级开口。`_mouth_scale_ = 10.0` 将开口面积放大十倍，宽与高各放大 $\sqrt{10}$ 倍，得到约 `0.0612 m × 0.0408 m` 的矩形口部补丁，便于在 `0.28 m` 背景网格下维持开口几何不被贴体网格吞并。通气量由 `Breath (L/min)` 单独指定，滑块范围为 `4.0` 至 `20.0`，本例取 `7.2`，因此 `_activity_` 在此仅控制基准开口面积，不改变代谢通气率。
 
-将平均呼出流量除以放大后的面积 `0.0025 m²`，得到等效连续呼气速度 `0.0480 m/s`。正弦峰值为其 $\pi$ 倍，即 `0.1508 m/s`。保持流量不变时，增大开口会降低出口速度，进而改变射流穿透距离。比较网格时应固定开口面积，只调加密等级。
+将平均呼出流量除以放大后的面积 `0.0025 m²`，得到等效连续呼气速度 `0.0480 m/s`，正弦峰值速度为其 $\pi$ 倍，即 `0.1508 m/s`。需要区分流量守恒与动量保真。`flowRateInletVelocity` 按离散口部实际面积反算速度，即使口部网格较粗也能保持总体积流量守恒，但放大开口面积会按反比降低射流出口速度与动量通量，从而缩短水平穿透距离。开展网格无关性对照时应固定开口面积，仅调整贴体加密等级。
 
 体表温度 `_body_temp_c_` 为 `34.4`，呼气温度 `_exhale_temp_c_` 为 `36.9`，呼气浓度 `_exhale_co2_` 为 `46667`，体重 `_weight_kg_` 为 `75.0`。
 
@@ -116,7 +122,7 @@ $$C(t) = C_\infty + (C_0 - C_\infty)\exp\left(-\frac{t}{\tau_{\text{eff}}}\right
 
 `BF Model` 接收拍平的 `All Faces` 与 `mesh_settings_`，设 `_study_type_` 为 `indoor`、`_name_` 为 `05_dynamic_respiration`，并接入 `BF Carbonfly Properties`。属性面板将 `_sim_mode_` 设为 `transient`，初始 `_amb_co2_ppm_` 设为 `800.0`，`_amb_temp_c_` 设为 `22.0`。
 
-`P1 Radiation` 设为 `True`，`_turbulence_` 为 `RNGkEpsilon`。画布给定 `_end_time_ = 120`、`_delta_t_ = 0.02` 和 `_write_int_ = 1`，时间单位为秒。当前默认方案把实际时间步限制在 0.005 秒以内。每秒保存一次流场时，一个周期只能回放五个相位。若要细看换向过程，可先把终点设为 5 秒，写盘间隔设为 0.05 秒。`BF Model` 同时连入 `BF Visualize by BC` 供视口预检。
+`P1 Radiation` 设为 `True`，`_turbulence_` 为 `RNGkEpsilon`。画布给定 `_end_time_ = 120`、`_delta_t_ = 0.02` 和 `_write_int_ = 1`，时间单位为秒。在当前默认 `transient-v13` 方案下，写出器自动将初始步长与最大时间步限制在 `0.005 s` 以内、目标最大库朗数限制在 `0.5` 以内，并对回风口 `outlet` 施加静水压参考边界 `prghUniformDensityHydrostaticPressure` 与 `pressureInletOutletVelocity`。每秒保存一次流场时，一个 `5 s` 周期仅输出五个相位，若需细致回放换向瞬变，可将终点设为 `5 s` 并将写盘间隔缩至 `0.05 s`。`BF Model` 同时连入 `BF Visualize by BC` 供视口预检。
 
 ### 贴体网格形态与质量指标
 
@@ -126,7 +132,7 @@ ParaView 无头渲染以 `Surface With Edges` 平行投影模式输出 $X = 2.35
 
 ![简化人体头部与嘴部高阶加密区局部放大 ParaView 无头渲染图](assets/carbonfly-05-dynamic-respiration/mesh_zoom.png)
 
-下表和上图对应早期 120 秒算例的网格。`checkMesh` 检查通过，六面体占 `88.8%`。口部补丁 `occupant_1_mouth` 仅有 4 个面。它可以施加指定的总流量，但口部附近的速度和浓度分布仍会受局部网格影响。
+下表和上图对应早期 `120 s` 归档算例的网格。`checkMesh` 检查零失败通过，六面体占 `88.8%`。在 `0.28 m` 背景单元下，默认 `(4, 5)` 表面加密对应的局部单元边长约为 `8.75` 至 `17.5 mm`，使 `61.2 mm × 40.8 mm` 的口部补丁 `occupant_1_mouth` 仅离散为 `4` 个面。该粗网格虽能借由 `flowRateInletVelocity` 精确施加总体积流量，但不足以分辨口部唇缘剪切层、核心射流剖面与吸气近场浓度梯度，毫米级口部几何的近场保真需要进一步提高局部加密等级。
 
 | 网格质量指标 | 数值结果 |
 | :--- | :---: |
@@ -172,13 +178,19 @@ ParaView 无头渲染以 `Surface With Edges` 平行投影模式输出 $X = 2.35
 
 **最后确认网格和残差记录。** 参考算例沿用 OpenFOAM v10 的网格，共 `535,891` 个单元，[口部补丁](../examples/openfoam/carbonfly/05_dynamic_respiration_v13/constant/polyMesh/boundary)有 `105` 个面。它以 PISO 模式推进，[残差记录](../examples/openfoam/carbonfly/05_dynamic_respiration_v13/system/residuals)取每步首次求解的初始残差。本页逐步检查读取 PIMPLE 最后一轮外校正中各分量首次求解的初始残差。两种记录反映的是一步内不同阶段的状态。
 
-### 分别核对流量积分与达标步数
+### 换向瞬变、流量积分与逐步收敛核验
 
-若报告提示部分时间步未达标，先核对口部面数和通量方向。需要加强压力与速度耦合时，先[构建可选库](../packages/butterfly-solvers/README.md)，将 `_numerics_` 设为 `transient-robust`，换用新目录重算。强化方案沿用默认速度格式，速度方程松弛因子由 0.7 降到 0.5，湍流输运采用迎风格式，耗散率壁面函数采用平滑过渡。`p_rgh` 的外校正切换阈值为 `2e-6`。两种方案每步最多做 50 轮外校正，逐步检查的阈值均为 `1e-5`。
+对正弦呼吸速度求时间导数，可得口部法向加速度的解析形式。
 
-在重新划分的 25,256 单元网格上，以 8 个进程从静止初场计算首个 5 秒周期，时间步为 0.005 秒。默认方案通过 1,000 步中的 848 步，未通过的步骤主要集中在吸气阶段，超限分量为 `p_rgh`。强化方案的 1,000 步均通过。这个对照只覆盖首个周期。
+$$\frac{\partial u_n}{\partial t} = \omega u_{\text{peak}} \cos(\omega t) = \frac{2\pi^2 f \dot{V}_E}{A_{\text{mouth}}} \cos(2\pi f t)$$
 
-在每个时间步分别累计口部流入和流出的体积，两种方案在首个周期都得到约 `0.60 L` 呼出量和 `0.60 L` 吸入量，与第 1 节的积分一致。默认方案仍有 `152` 步未通过逐步检查。指定的边界流量得到满足，并不能保证同一步内压力与速度的耦合迭代已经收敛。
+在过零换向时刻 $t = k T_{\text{resp}}/2$，即 $2.5\text{ s}$ 由呼转吸及 $5.0\text{ s}$ 由吸转呼处，口部瞬时速度虽穿过零点，但速度时间导数幅值 $\lvert \partial u_n / \partial t \rvert$ 恰好达到周期极值 $\omega u_{\text{peak}} \approx 0.1895\text{ m/s}^2$，对应流量变化率极值 $4.737 \times 10^{-4}\text{ m}^3/\text{s}^2$。与此同时，`T` 与 `CO2` 的 `inletOutlet` 边界在 Dirichlet 高温高浓度呼气值与 Neumann 零梯度出流之间发生跳变，叠加 `p_rgh` 的 `fixedFluxPressure` 边界按瞬时惯性加速度 $\rho \partial \mathbf{u}/\partial t$ 与局部浮力跳变更新法向压力梯度，极易在压力泊松方程中诱发压力与速度耦合振荡。
+
+若报告提示部分时间步未达标，先核对口部面数与通量方向。需要抑制换向期压力振荡并满足全步收敛时，先[构建可选库](../packages/butterfly-solvers/README.md)，在 `BF Run Carbonfly` 中将 `_numerics_` 设为 `transient-robust`，换用新目录重算。`transient-robust` 通过四项协同机制增强耦合稳定性。第一，保留速度对流 `bounded Gauss limitedLinearV 0.5` 与梯度限制器 `cellLimited Gauss linear 0.5`，同时将速度方程松弛因子由 `0.7` 降至 `0.5`，阻尼 PIMPLE 外校正中的压力速度振荡。第二，将湍流输运 `div(phi,k)` 与 `div(phi,epsilon)` 切换为一阶有界迎风 `bounded Gauss upwind`，防止换向区出现色散下冲。第三，将壁面耗散率边界替换为 `libbfCarbonflySteady.so` 提供的 `cfSmoothEpsilonWallFunction`，在 $y^+ \in [y^+_{\text{lam}} - 2,\ y^+_{\text{lam}} + 2]$ 过渡带内以 $C^1$ 连续三次 Hermite 权函数 $w(x) = x^2(3 - 2x)$ 平滑衔接黏性底层与对数律层的生成项 $G$ 与耗散率 $\varepsilon$，消除近壁流动换向跨越 $y^+_{\text{lam}}$ 时的阶跃扰动。第四，将 `p_rgh` 的外校正收敛判定阈值收紧至 `2e-6`，配合 GAMG 线性求解容差 `1e-9` 与每步最多 `50` 轮外校正，使末轮压力修正后的首个初始残差稳定低于 `1e-5` 的逐步审计门槛。
+
+在重新划分的 `25,256` 单元网格上，以 `8` 个进程从静止初场计算首个 `5 s` 周期，时间步上限为 `0.005 s`。默认方案 `transient-v13` 通过 `1,000` 步中的 `848` 步，未达标步集中出现在 `2.5 s` 过零换向后的吸气阶段，超限分量为 `p_rgh`。`transient-robust` 方案的 `1,000` 步全部通过。该组对照仅覆盖首个呼吸周期。
+
+在每个时间步分别累计口部流入和流出的体积，两种方案在首个周期都得到约 `0.60 L` 呼出量和 `0.60 L` 吸入量，与第 1 节的潮气量积分一致。默认方案仍有 `152` 步未通过逐步检查。这表明边界指定的总流量得到满足，并不能等价于同一步内压力泊松方程与动量方程的耦合迭代已充分收敛。
 
 若关心吸回的空气，令 $q_f$ 为口部各面朝流体域外的体积流率，$q_f^+=\max(q_f,0)$。以对应面的 CO₂ 体积浓度 $C_f$ 和实际步长 $\Delta t_n$ 计算吸入体积加权平均值，
 
@@ -186,13 +198,13 @@ $$\overline C_{\mathrm{inh}}=\frac{\sum_n\Delta t_n\sum_f q_{f,n}^{+}C_{f,n}}{\s
 
 这项计算需要口部各面的通量和浓度。头顶测点记录气团经过的时刻，不能代替吸入浓度。
 
-另用早期采用线性迎风的强化方案作对照。两版强化方案都逐步达标，但按吸入体积加权的口部 CO₂ 浓度相差约 40 ppm。周期末，两版均有少量单元低于 400 ppm 的送风浓度，最低约 382 ppm。用于近场分析前还需检查浓度范围、网格和时间步敏感性。
+另用早期采用线性迎风的强化方案作对照。两版强化方案都逐步达标，但按吸入体积加权的口部 CO₂ 浓度相差约 `40 ppm`。周期末，两版均有少量单元低于 `400 ppm` 的送风浓度，最低约 `382 ppm`。用于近场分析前还需检查浓度范围、网格和时间步敏感性。
 
-将 `_manikin_mesh_` 设为 `fine`，开启 `_run_mesh_` 重新划网，可将人体和口部的加密等级分别提高至至少 `(5 7)` 和 `(6 8)`。本例口部面数由 4 增至 126。该加密网格只核对了首步，尚不能据此判定网格无关性。
+针对口部毫米级几何的贴体保真需求，在 `BF Run Carbonfly` 中将 `_manikin_mesh_` 设为 `fine` 并开启 `_run_mesh_` 重新划网，写出器会在模型副本上自动将人体躯干和口部的 `snappyHexMesh` 加密等级分别提高至至少 `(5, 7)` 与 `(6, 8)`，对应最小单元边长约 `1.09 mm`。本例口部补丁面数由此从 `4` 增至 `126`，清晰刻画口部矩形轮廓与唇缘。该加密网格目前仅核对了首步可解性，尚不能据此判定网格无关性。
 
-### 早期算例中两分钟的稀释过程
+### 早期归档算例中两分钟的稀释过程
 
-下文的时序、切片与舒适度图沿用早期设置，供学习后处理和相位判读。该次计算采用不同的时间步控制，未按当前方案逐步核验。
+下文的 `120 s` 时序、垂直切片与舒适度图件取自早期归档计算，用于阐释多周期稀释趋势、气团上移相位差与解耦后处理流程。该归档计算采用与当前默认 `transient-v13` 不同的自适应时间步上限，且未执行当前逐步收敛审计。
 
 求解器在 `maxCo = 1.0` 上限下推进 `1,985` 个自适应步抵达 $t = 119.969\text{ s}$，耗时 `906.98 s`。步长位于 `0.0240 s` 至 `0.1783 s` 之间，末步为 `0.0650 s`。全程最大库朗数 `1.145`，末步平均库朗数 `0.0447`，最大库朗数 `0.9604`。
 

@@ -2,7 +2,7 @@
 
 分体空调开机三分钟后，本例房间的平均气温下降了 `6.25 °C`，CO₂ 浓度却上升了约 `21 ppm`。这两个变化可以同时发生。柜机从下部吸入室内空气，把它冷却后从上部送回。空气每经过一次柜机都会与冷端换热，呼出的 CO₂ 也随之回到房间。
 
-在 Grasshopper 案例 [`06_split_ac_recirc_transient.gh`](../examples/grasshopper/carbonfly/06_split_ac_recirc_transient.gh) 中，送风温度固定，送风浓度来自回风。先核对设备两端的温度和组分，再把门底缝、口部和室内空气质量变化放到同一份收支中。开篇数据来自第 4 节的早期计算。
+在 Grasshopper 案例 [`06_split_ac_recirc_transient.gh`](../examples/grasshopper/carbonfly/06_split_ac_recirc_transient.gh) 中，分体空调送风端固定冷温，送风二氧化碳质量分数由回风端实时通量加权映射。本文先建立设备两端的质量、能量与组分耦合方程，再结合门底泄压缝、正弦呼吸口部与变密度蓄积项完成全室收支核算。第 4 节与第 6 节的 `180 s` 时序与流场切片数据取自早期归档计算，其与当前默认时间步和静水压出口设定的差异在对应章节明确界定。
 
 该算例对齐德国亚琛工业大学能源效率与可持续建筑研究所开源项目 [`RWTH-E3D/carbonfly`](https://github.com/RWTH-E3D/carbonfly) 的分体式空调回流与动态呼吸配置，英文机构全称为 RWTH Aachen University, Institute of Energy Efficiency and Sustainable Building (E3D)。
 
@@ -14,7 +14,7 @@
 
 计算域为单室房间，尺寸为 $4.0\text{ m} \times 4.0\text{ m} \times 3.0\text{ m}$，包络毛容积为 $48.0000\text{ m}^3$。
 
-南墙 $y = 0\text{ m}$ 贴近地板处设有门底泄压缝 `door_bottom_gap`，宽 $1.20\text{ m}$、高 $0.15\text{ m}$，占据 $x \in [0.1, 1.3]\text{ m}$ 与 $z \in [0.0, 0.15]\text{ m}$。该缝隙面积为 $0.180\text{ m}^2$，作为零表压参考锚点，满足 $p _ {\text{rgh}} = 0\text{ Pa}$。
+南墙 $y = 0\text{ m}$ 贴近地板处设有门底泄压缝 `door_bottom_gap`，宽 $1.20\text{ m}$、高 $0.15\text{ m}$，占据 $x \in [0.1, 1.3]\text{ m}$ 与 $z \in [0.0, 0.15]\text{ m}$。该缝隙名义面积为 $0.180\text{ m}^2$，作为室内压力参考出口。早期归档计算对该缝隙施加均匀零表压 $p_{\text{rgh}} = 0\text{ Pa}$，当前默认瞬态方案 `transient-v13` 则施加静水压参考边界 `prghUniformDensityHydrostaticPressure` 并保持参考表压 $p_{\text{ref}} = 0\text{ Pa}$。
 
 房间南侧偏东放置落地式分体空调室内柜机 `ac`，空间范围为 $x \in [2.5, 3.1]\text{ m}$、 $y \in [0.2, 0.5]\text{ m}$、 $z \in [0.0, 2.0]\text{ m}$。柜机距南墙预留 $0.20\text{ m}$ 背面间隙，扣除固体体积 $0.3600\text{ m}^3$。
 
@@ -48,13 +48,27 @@ $$\frac{\partial (\rho Y_{\text{CO}_2})}{\partial t} + \nabla \cdot (\rho \mathb
 
 按二元气体摩尔质量关系换算，初始背景 $800\text{ ppm}$ 对应 $Y _ {\text{CO} _ 2,0} = 1.21504 \times 10^{-3}$，呼气 $46{,}667\text{ ppm}$ 对应 $Y _ {\text{CO} _ 2,\text{exh}} = 6.92294 \times 10^{-2}$。
 
-分体空调内循环耦合体现在 `ac_supply` 与 `ac_return` 配对边界上。对于温度，`ac_supply` 相对初始室温施加制冷温降 $-10.0\text{ K}$，维持恒定送风温度 $18.0\ ^\circ\text{C}$，即 $291.15\text{ K}$。
+分体空调内循环耦合体现在送风面 `ac_supply` 即 $\Gamma_{\text{sup}}$ 与回风面 `ac_return` 即 $\Gamma_{\text{ret}}$ 成对边界上。因计算域存在独立压力参考出口 `door_bottom_gap`，在 `standard` 与 `transient-v13` 方案下，送回风速度均施加固定法向速度 $\mathbf{u}_{\text{sup}} = (0, +0.8, 0)\text{ m/s}$ 与 $\mathbf{u}_{\text{ret}} = (0, -0.8, 0)\text{ m/s}$，按相等名义面积 $0.240\text{ m}^2$ 匹配名义循环体积流量 $\dot{V}_{\text{AC}} = 0.192\text{ m}^3/\text{s}$，两端压力场 `p_rgh` 均采用 `fixedFluxPressure`。选用 `transient-robust` 方案时，写出器对垂直于法向的配对风口自动切换为 `flowRateInletVelocity`，直接按实际离散补丁面积施加 $+0.192\text{ m}^3/\text{s}$ 与 $-0.192\text{ m}^3/\text{s}$ 体积流量。
 
-对 `CO2` 与 `air`，`ac_supply` 采用 `outletMappedUniformInlet` 边界。每个时间步先从 `ac_return` 读取按质量通量加权的组分质量分数，再将这个平均值均匀赋给送风口。由此得到的送风成分随回风变化，组分质量流率还要乘以送风口的实际质量流率。
+对于温度场，回风面 `ac_return` 采用 `inletOutlet` 边界，正常抽吸出流时为齐次 Neumann 零梯度条件。送风面 `ac_supply` 在默认原生映射模式下相对初始室温 $T_0 = 301.15\text{ K}$ 施加设定温降 $\Delta T_{\text{set}} = -10.0\text{ K}$，维持恒定送风冷温 $T_{\text{sup}} = 291.15\text{ K}$ 即 $18.0\ ^\circ\text{C}$。该边界条件等效于盘管对循环空气施加瞬时显热制冷功率，其量值随回风通量加权均温 $\bar{T}_{\text{ret}}(t)$ 的下降而动态衰减。
 
-$$Y_{\text{CO}_2,\text{sup}}(t) = \frac{\sum_{f \in \Gamma_{\text{ret}}} \phi_f \thinspace Y_{\text{CO}_2,f}(t)}{\sum_{f \in \Gamma_{\text{ret}}} \phi_f}$$
+$$\dot{Q}_{\text{cool}}(t) = \dot{m}_{\text{AC}}(t)\, c_p \left(\bar{T}_{\text{ret}}(t) - T_{\text{sup}}\right), \qquad \bar{T}_{\text{ret}}(t) = \frac{\sum_{f \in \Gamma_{\text{ret}}} \phi_f\, T_f(t)}{\sum_{f \in \Gamma_{\text{ret}}} \phi_f}$$
 
-人体嘴部 `occupant_1_mouth` 使用 OpenFOAM v13 原生 `flowRateInletVelocity` 与正弦波形函数。振幅取 $\dot{V} _ {\text{peak}} = \pi \dot{V} _ E = 3.770 \times 10^{-4}\text{ m}^3/\text{s}$。每个 5 秒周期先呼出 0.60 L，再吸入等体积空气。吸气时温度和组分通过 `inletOutlet` 切换到零梯度。
+式中 $\phi_f = \rho_f \mathbf{u}_f \cdot \mathbf{S}_f$ 为沿流体域外法向为正的边界面质量通量，干空气定压比热容 $c_p = 1005\text{ J/(kg}\cdot\text{K)}$。若在模型属性中关闭原生映射模式，写出器可改由 `codedFixedValue` 按回风面面积加权均温叠加 $\Delta T_{\text{set}}$ 计算送风温度。
+
+对于组分场 `CO2` 与 `air`，在默认无过滤条件下过滤效率 $\eta_{\text{filt}} = 0$，`ac_return` 采用 `inletOutlet` 零梯度出流，`ac_supply` 采用 OpenFOAM v13 原生 `outletMappedUniformInlet` 边界。每个时间步由求解器计算回风面上的质量通量加权平均组分质量分数，并将其均匀赋给送风面。
+
+$$Y_{\text{CO}_2,\text{sup}}(t) = \frac{\sum_{f \in \Gamma_{\text{ret}}} \phi_f\, Y_{\text{CO}_2,f}(t)}{\sum_{f \in \Gamma_{\text{ret}}} \phi_f}, \qquad Y_{\text{air},\text{sup}}(t) = \frac{\sum_{f \in \Gamma_{\text{ret}}} \phi_f\, Y_{\text{air},f}(t)}{\sum_{f \in \Gamma_{\text{ret}}} \phi_f}$$
+
+当设定非零过滤效率或关闭原生映射时，写出器退回面积加权的 `codedFixedValue` 映射并乘以穿透系数 $1 - \eta_{\text{filt}}$。
+
+在可压缩理想气体框架下，该边界配对存在一项关键的变密度质量通量平衡细节。分体空调两端约束的是相等的**体积流量** $\dot{V}_{\text{sup}} = \dot{V}_{\text{ret}} = \dot{V}_{\text{AC}}$，而非相等的质量流量。由于低温送风空气密度 $\rho_{\text{sup}}$ 高于较暖回风空气平均密度 $\bar{\rho}_{\text{ret}}(t)$，理想气体状态方程导致送风质量流率绝对值恒高于回风抽吸质量流率。
+
+$$\frac{\lvert \dot{m}_{\text{sup}} \rvert}{\dot{m}_{\text{ret}}(t)} = \frac{\rho_{\text{sup}} \dot{V}_{\text{sup}}}{\bar{\rho}_{\text{ret}}(t) \dot{V}_{\text{ret}}} \approx \frac{\bar{T}_{\text{ret}}(t)}{T_{\text{sup}}} > 1$$
+
+因此，尽管空调盘管内部既不产生也不去除二氧化碳，送回风质量分数严格相等 $Y_{\text{CO}_2,\text{sup}}(t) = \bar{Y}_{\text{CO}_2,\text{ret}}(t)$，但温差引起的总质量通量差 $\Delta \dot{m}_{\text{AC}}(t) = \lvert \dot{m}_{\text{sup}} \rvert - \dot{m}_{\text{ret}}(t) > 0$ 会伴随一股以回风浓度计的净二氧化碳质量通量 $\Delta \dot{m}_{\text{AC}}(t)\,\bar{Y}_{\text{CO}_2,\text{ret}}(t)$ 进入控制体。该项净质量注入与室内降温密度收缩 $V_{\text{fluid}}\,\mathrm{d}\bar{\rho}/\mathrm{d}t$ 及门底泄压缝 `door_bottom_gap` 的进排气通量共同闭环，核算全室质量与组分收支时必须将三者联立计入。
+
+人体嘴部 `occupant_1_mouth` 使用 OpenFOAM v13 原生 `flowRateInletVelocity` 与正弦波形函数，周期 $T_{\text{resp}} = 5.0\text{ s}$，振幅 $\dot{V}_{\text{peak}} = \pi \dot{V}_E = 3.770 \times 10^{-4}\text{ m}^3/\text{s}$，单次呼吸潮气量 $V_T = \dot{V}_E / f = 0.60\text{ L}$。温度与组分场通过 `inletOutlet` 按流向切换，呼气半周期 $\phi_f < 0$ 给定 $36.9\ ^\circ\text{C}$ 与 $46{,}667\text{ ppm}$，吸气半周期 $\phi_f \ge 0$ 自动切换为零梯度出流。
 
 $$\dot{V}_{\text{mouth}}(t) = \pi \dot{V}_E \sin(2\pi f t) = 3.770 \times 10^{-4} \sin(0.4\pi t)\ \text{m}^3/\text{s}$$
 
@@ -101,7 +115,7 @@ $$\frac{\mathrm{d}C}{\mathrm{d}t} = \frac{\dot{V}_E \left(C_{\text{exh}} - C(t)\
 
 底部泳道由 `BF Carbonfly Manikin` 节点 `Dynamic Manikin` 生成坐姿动态呼吸人体。`Construct Point` 节点 `Occupant Base` 以 `(2.80, 3.10, 0.20)` 接入 `_base_pt_`。
 
-其余十四项参数沿端口对齐接入，含名称 `occupant_1`、肩宽 `0.40`、身高 `1.055`、头顶至嘴距 `0.17`、活动等级 `heavy`、分钟通气量 `7.2`、嘴部放大倍数 `10.0`、朝向角 `180.0`、体表温度 `34.4`、呼气温度 `36.9`、呼气浓度 `46667`、`Sinusoidal Breath` 为 `True`、呼吸频率 `12.0` 与体重 `75.0`。其中 `_activity_ = heavy` 仅决定未缩放的基准嘴部开口面积（$2.5 \times 10^{-4}\text{ m}^2$），与 `_mouth_scale_ = 10.0` 配合便于在 `0.28 m` 背景网格下捕捉口部面片，实际呼气流量由 `_breath_rate_ = 7.2` 独立指定，并不代表重体力代谢。
+其余十四项参数沿端口对齐接入，含名称 `occupant_1`、肩宽 `0.40`、身高 `1.055`、头顶至嘴距 `0.17`、活动等级 `heavy`、分钟通气量 `7.2`、嘴部放大倍数 `10.0`、朝向角 `180.0`、体表温度 `34.4`、呼气温度 `36.9`、呼气浓度 `46667`、`Sinusoidal Breath` 为 `True`、呼吸频率 `12.0` 与体重 `75.0`。其中 `_activity_ = heavy` 仅决定未缩放的基准嘴部开口面积 $2.5 \times 10^{-4}\text{ m}^2$，与 `_mouth_scale_ = 10.0` 配合以便在 `0.28 m` 背景网格下捕捉口部面片，实际呼气流量由 `_breath_rate_ = 7.2` 独立指定，与重体力代谢无关。
 
 该组件输出九片水密躯干壁面，总面积 $1.4235\text{ m}^2$，加密等级 `2` 至 `3`。同时输出放大至 $0.0612 \times 0.0408\text{ m}$ 的嘴部补丁，面积 $0.0025\text{ m}^2$，加密等级 `4` 至 `5`。
 
@@ -183,11 +197,11 @@ $$\frac{\mathrm{d}C}{\mathrm{d}t} = \frac{\dot{V}_E \left(C_{\text{exh}} - C(t)\
 
 将 `Write Case` 与 `Run Solver` 依次设为 `True` 并保持 `Run Mesh` 与 `Stage ext4` 开启，即可执行建网与 `0` 至 `180 s` 瞬态求解。右侧 `BF Check Mesh` 与 `BF Load Mesh` 从 `case_dir` 读入网格并核查 24 个有效补丁。
 
-分体空调的回风浓度重新参与送风。本例有室内呼气源，不能使用无源闭式循环的 `transient-excess`。默认 `transient-v13` 与可选的 [`transient-robust`](Case-Carbonfly-05-Dynamic-Respiration.md) 均将步长限制在 0.001 秒以内，目标最大库朗数为 0.5。强化方案在本例核对了前 10 步。
+分体空调的回风浓度重新参与送风。本例包含室内人体呼气源，不能选用面向无源闭式循环的 `transient-excess`。当前默认 `transient-v13` 与可选的 [`transient-robust`](Case-Carbonfly-05-Dynamic-Respiration.md) 在检测到回流送风角色时，自动将初始步长与最大时间步限制在 `0.001 s` 以内、目标最大库朗数限制在 `0.5` 以内，并对 `door_bottom_gap` 施加静水压参考边界。强化方案 `transient-robust` 已在本例核对前 `10` 步的可解性与收敛性。
 
-下文的 180 秒时序和图件来自早期算例。四核并行瞬态求解经 `4,563` 步推进至 $t = 179.960\text{ s}$，纯求解耗时 `3,006 s`，全流程耗时 `3,148.26 s`。
+下文的 `180 s` 时序、边界通量与切片图件来自早期归档算例。该次四核并行瞬态求解经 `4,563` 步推进至 $t = 179.960\text{ s}$，纯求解耗时 `3,006 s`，全流程耗时 `3,148.26 s`。
 
-早期计算放宽了库朗数限制，最大时间步为 0.1177 秒，局部峰值库朗数达到 30.09。全室平均库朗数较低时，风口与嘴部附近仍可能存在时间离散误差。需要研究回流温度或呼吸脉冲时，应缩短步长，再比较送回风通量与同一相位的浓度。
+早期归档计算采用了较宽松的库朗数控制，最大时间步达 `0.1177 s`，局部峰值库朗数达 `30.09`。全室平均库朗数较低时，风口射流唇缘与嘴部近场仍可能积累时间离散误差。若需精确解析回流瞬态热响应或单次呼吸脉冲，应采用当前默认 `0.001 s` 步长上限重算，并同步核对送回风通量与同相位浓度。
 
 末步第二轮 PIMPLE 外迭代的各场终残差均保持较低量级，其中 `Ux = 3.07e-07`、`Uy = 3.03e-08`、`Uz = 1.85e-07`、`CO2 = 9.27e-07`、`h = 2.04e-07`、`p_rgh = 9.87e-07`、`G = 8.82e-05`、`k = 4.34e-07`、`epsilon = 4.57e-08`。末步全局连续性误差为 `3.50e-11`，累计连续性误差为 `-2.30e-05`。
 
@@ -204,17 +218,15 @@ $$\frac{\mathrm{d}C}{\mathrm{d}t} = \frac{\dot{V}_E \left(C_{\text{exh}} - C(t)\
 | `175.00` | `21.71` | `-3.71` | `822.69` | `822.71` | `-0.229455` | `+0.226598` | `+0.001155` |
 | `179.96` | `21.67` | `-3.67` | `823.29` | `823.30` | `-0.229455` | `+0.226629` | `+0.001182` |
 
-先看同一行的两列 CO₂。`29.98 s` 至 `179.96 s` 的记录中，送回风通量加权浓度相差不超过 `0.017 ppm`，说明 `outletMappedUniformInlet` 把回风的组分变化传给了送风。再看旁边的质量流率。若两端流率不同，即使质量分数 $Y$ 相等，单位时间通过的 CO₂ 质量 $\dot mY$ 仍然不同。
+先核对同一行的两列二氧化碳浓度。`29.98 s` 至 `179.96 s` 的记录中，送回风通量加权浓度相差不超过 `0.017 ppm`，说明 `outletMappedUniformInlet` 已将回风组分变化准确传回送风端。再核对旁边的质量流率。在等体积流量 $0.192\text{ m}^3/\text{s}$ 条件下，低温高密度送风流入 `-0.229453` 至 `-0.229455 kg/s` 始终高于较暖低密度回风流出 `+0.223654` 至 `+0.226629 kg/s`。以 `29.98 s` 为例，质量流率比值为 $0.229453 / 0.223654 = 1.0259$，与绝对温比 $\bar{T}_{\text{ret}}/T_{\text{sup}} = 298.74 / 291.15 = 1.0261$ 吻合；至 `179.96 s`，质量流率比降至 $0.229455 / 0.226629 = 1.0125$，同样与绝对温比 $294.82 / 291.15 = 1.0126$ 一致。这直接印证了第 1 节推导的变密度质量通量差关系，即两端质量分数相等时，通过空调的二氧化碳质量流率仍按 $\Delta\dot{m}_{\text{AC}}\,\bar{Y}_{\text{CO}_2,\text{ret}}$ 随密度差产生微量差额。
 
-温度的变化不同。`ac_supply` 始终送出 `18.00 °C` 的空气，回风温度从 `28.00 °C` 逐渐降至 `21.67 °C`，两端温差的绝对值从 `10.00 K` 缩小到 `3.67 K`。这正是固定送风温度与回风组分映射同时生效时应观察到的两种响应。
+温度的变化呈现明显的盘管制冷特征。`ac_supply` 始终维持 `18.00 °C` 恒定送风温度，回风温度从 `28.00 °C` 逐渐降至 `21.67 °C`，两端温差绝对值由 `10.00 K` 缩窄至 `3.67 K`，对应显热制冷功率从 `29.98 s` 的约 `1.71 kW` 衰减至末帧的约 `0.84 kW`。
 
-门底缝 `door_bottom_gap` 在三分钟内完成了流向反转。在等体积流量 $0.192\text{ m}^3/\text{s}$ 条件下，低温高密度送风流入 `-0.229455 kg/s` 始终高于高温低密度回风流出 `+0.223654` 至 `+0.226629 kg/s`。
+门底缝 `door_bottom_gap` 在三分钟内完成了由补气向泄压的流向反转。前期 `0` 至 `120 s` 全室空气快速降温，平均密度由 `1.1569` 升至 `1.1786 kg/m³`，`29.98 s` 处室内质量蓄积速率 `+0.0116 kg/s` 高于送回风质量流率净差 `+0.00580 kg/s`，因此门底缝向室内补入空气，流量由 `-0.005767` 收敛至 `-0.000147 kg/s`。
 
-前期 `0` 至 `120 s` 全室密度由 `1.1569` 升至 `1.1786 kg/m³`，`29.98 s` 质量蓄积速率 `+0.0116 kg/s` 高于送回风净注入，门底缝向室内补气，由 `-0.005767` 收敛至 `-0.000147 kg/s`。
+后期 `120` 至 `180 s` 降温趋缓，室内质量蓄积速率降至 `+0.00162 kg/s`，低于同期送回风质量流率净差 `+0.00283 kg/s`。门底缝由此反转为向外泄压，末帧流出 `+0.001182 kg/s`，占循环质量流量的 `0.515%`。
 
-后期 `120` 至 `180 s` 密度蓄积速率降至 `+0.00162 kg/s`，低于送回风质量差 `+0.00283 kg/s`。门底缝反转为向外泄压，末帧为 `+0.001182 kg/s`，占循环质量流量的 `0.515%`。
-
-在末段 `175.00 s` 至 `179.96 s` 内，取全部开放边界流入质量流率的代数和，包含口部的周期变化。区间平均净流入约为 `0.001663 kg/s`。由同一时段的体积平均密度变化计算，$V_{\mathrm{fluid}}\Delta\bar\rho/\Delta t$ 约为 `0.001662 kg/s`。按所列精度，两者相差约 $10^{-6}\ \mathrm{kg/s}$。这说明门缝流量应与室内质量变化一起核算。
+在末段 `175.00 s` 至 `179.96 s` 内，取全部开放边界流入质量流率的代数和并计入口部周期变化，区间平均净流入约为 `0.001663 kg/s`。由同一时段的体积平均密度变化计算，$V_{\mathrm{fluid}}\Delta\bar\rho/\Delta t$ 约为 `0.001662 kg/s`，在所列精度下两者仅差约 $10^{-6}\text{ kg/s}$，证实全室瞬态质量守恒闭合。
 
 ### 全室降温与无新风二氧化碳累积对照
 

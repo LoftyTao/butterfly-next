@@ -20,13 +20,13 @@
 
 初始时刻 $t = 0\text{ s}$ 室内空气静止，气温 $T_0 = 26.85\text{ °C}$、即 $300.0\text{ K}$， $\text{CO} _ 2$ 浓度 $1,000\text{ ppm}$，对应 $Y _ {\text{CO} _ 2,0} = 1.5186 \times 10^{-3}$。六面围护壁面维持 $22.0\text{ °C}$ 恒温无滑移。南窗采用无外加风压的动态开口 `OpeningBC`，室外气温 $12.0\text{ °C}$、即 $285.15\text{ K}$，室外 $\text{CO} _ 2$ 为 $400\text{ ppm}$，对应 $Y _ {\text{CO} _ 2,\text{out}} = 6.0765 \times 10^{-4}$。
 
-当前默认方案对窗面速度采用 `pressureInletOutletVelocity`，对压力采用 `prghUniformDensityHydrostaticPressure`，按室外空气密度给出随高度变化的静压。温度与组分采用 `inletOutlet`，各网格面按瞬时通量方向切换进流与出流。施加非零窗风压或总压时，默认改用 `standard`。
+当前默认方案在无外加风压时启用 `transient-v13` 数值配置，并针对静室自然通风同步开启 `hydrostaticInitialisation` 静水压场初始化，对初始静压场 `0/ph_rgh` 执行 `5` 轮校正。窗面速度采用 `pressureInletOutletVelocity` 且初值为 `(0, 0, 0)`，局部通量向外即 $\phi_f > 0$ 时按零法向梯度外推速度，局部通量向内即 $\phi_f < 0$ 时将切向速度置零并由面通量反算入流法向速度。窗面修正压力 `p_rgh` 采用 `prghUniformDensityHydrostaticPressure`，由室外理想气体混合物常数 $R _ {\text{mix,out}} = 8314.462618\,[(1 - Y _ {\text{CO} _ 2,\text{out}})/M _ {\text{air}} + Y _ {\text{CO} _ 2,\text{out}}/M _ {\text{CO} _ 2}]$ 与参考绝压共同确定室外冷空气柱密度 $\rho _ {\text{ref}} = (p _ {\text{ref}} + p _ {\text{gauge}})/(R _ {\text{mix,out}} T _ {\text{out}}) \approx 1.222\text{ kg/m}^3$，从而沿窗高方向施加连续的静水压分布。温度、`CO2`、`air` 及湍流场 `k`、`epsilon` 均采用 `inletOutlet`，出流面沿用零法向梯度携出室内空气属性，入流面自动切换为室外定值 $12.0\text{ °C}$ 与 $400\text{ ppm}$。辐射场 `G` 在固壁与人体表面采用发射率 $0.98$ 的 `MarshakRadiation`，在开放窗面则取黑体近似发射率 $1.0$。当窗面施加非零外加风压或总压时，写出器自动回退至 `standard` 配置，窗面 `p_rgh` 改用 `totalPressure` 并以 `p0` 施加风压。
 
-人体九面躯干维持 $34.7\text{ °C}$、即 $307.85\text{ K}$ 恒温。嘴部选用 `heavy` 活动等级对应较大的未缩放基准面积 $2.5 \times 10^{-4}\text{ m}^2$ 并经十倍放大至 $25.0\text{ cm}^2$（便于体网格稳定解析口腔射流），同时将分钟通气量显式覆写为静息典型值 $7.2\text{ L/min}$ 保持守恒，对应名义连续呼气流速 $0.048\text{ m/s}$；下游热舒适评估另按办公静坐代谢率 `met = 1.2` 独立设定。本例按恒定流量呼出 $36.0\text{ °C}$、 $46,000\text{ ppm}$ 气体，按干空气摩尔质量 $M _ {\text{air}} = 28.9647\text{ g/mol}$（近似 $28.97\text{ g/mol}$）与二氧化碳摩尔质量 $M _ {\text{CO} _ 2} = 44.01\text{ g/mol}$ 代入质量分数换算式 $Y _ {\text{CO} _ 2} = x _ {\text{CO} _ 2} M _ {\text{CO} _ 2} / [x _ {\text{CO} _ 2} M _ {\text{CO} _ 2} + (1 - x _ {\text{CO} _ 2}) M _ {\text{air}}]$，得精确质量分数 $Y _ {\text{CO} _ 2} = 0.068263$。
+人体九面躯干维持 $34.7\text{ °C}$、即 $307.85\text{ K}$ 恒温。嘴部选用 `heavy` 活动等级对应较大的未缩放基准面积 $2.5 \times 10^{-4}\text{ m}^2$ 并经十倍放大至 $25.0\text{ cm}^2$，以便体网格稳定解析口腔射流。同时将分钟通气量显式覆写为静息典型值 $7.2\text{ L/min}$ 保持体积流量守恒，对应名义连续呼气流速 $0.048\text{ m/s}$，下游热舒适评估另按办公静坐代谢率 `met = 1.2` 独立设定。本例按恒定流量呼出 $36.0\text{ °C}$、 $46,000\text{ ppm}$ 气体，按干空气摩尔质量 $M _ {\text{air}} = 28.9647\text{ g/mol}$ 与二氧化碳摩尔质量 $M _ {\text{CO} _ 2} = 44.01\text{ g/mol}$ 代入质量分数换算式 $Y _ {\text{CO} _ 2} = x _ {\text{CO} _ 2} M _ {\text{CO} _ 2} / [x _ {\text{CO} _ 2} M _ {\text{CO} _ 2} + (1 - x _ {\text{CO} _ 2}) M _ {\text{air}}]$，得精确质量分数 $Y _ {\text{CO} _ 2} = 0.068263$。
 
-### 1.2 控制方程与热压公式
+### 1.2 控制方程与热压中性面机理
 
-空气建模为干空气 $M _ {\text{air}} = 28.9647\text{ g/mol}$ 与二氧化碳 $M _ {\text{CO} _ 2} = 44.01\text{ g/mol}$ 的可压缩理想混合气体，参考绝对压力取 Carbonfly 默认值 $p _ {\text{ref}} = 100,000\text{ Pa}$（以 $1\text{ bar}$ 为工程基准，区别于海平面标准大气压 $101,325\text{ Pa}$），黏度遵循 Sutherland 定律。OpenFOAM Foundation v13 瞬态 `multicomponentFluid` 在 PIMPLE 框架下联立求解质量、动量、显焓、二氧化碳质量分数与 P1 辐射方程。
+空气建模为干空气 $M _ {\text{air}} = 28.9647\text{ g/mol}$ 与二氧化碳 $M _ {\text{CO} _ 2} = 44.01\text{ g/mol}$ 的可压缩理想混合气体，参考绝对压力取 Carbonfly 默认工程基准 $p _ {\text{ref}} = 100,000\text{ Pa}$，区别于海平面标准大气压 $101,325\text{ Pa}$，分子黏度遵循 Sutherland 定律。OpenFOAM Foundation v13 瞬态 `multicomponentFluid` 在 PIMPLE 框架下联立求解质量、动量、显焓、二氧化碳质量分数与 P1 辐射方程。
 
 $$\frac{\partial \rho}{\partial t} + \nabla \cdot (\rho \mathbf{u}) = 0$$
 
@@ -36,17 +36,27 @@ $$\frac{\partial (\rho h)}{\partial t} + \nabla \cdot (\rho \mathbf{u} h) = \nab
 
 $$\frac{\partial (\rho Y_{\text{CO}_2})}{\partial t} + \nabla \cdot (\rho \mathbf{u} Y_{\text{CO}_2}) = \nabla \cdot \left[\left(\rho D_{\text{CO}_2} + \frac{\mu_t}{Sc_t}\right)\nabla Y_{\text{CO}_2}\right]$$
 
-式中 $p _ {\text{rgh}} = p - \rho \mathbf{g} \cdot \mathbf{x}$， $\mathbf{g} = (0, 0, -9.81)\text{ m/s}^2$。湍流选用 RNG $k\text{-}\varepsilon$ 模型， $Pr_t = 0.85$， $Sc_t = 0.7$。P1 辐射表面发射率与介质吸收率均沿用 Carbonfly 默认简化参数 $0.98$（用于室内灰体表面热辐射耦合近似，不代表干燥洁净空气的真实红外吸收系数），辐射源项为 $S _ {\text{rad}} = \kappa (G - 4\sigma T^4)$。体积浓度 $\text{ppmv}$ 与质量分数 $Y _ {\text{CO} _ 2}$ 换算如下。
+$$-\nabla \cdot \left(\frac{1}{3\kappa}\nabla G\right) = \kappa \left(4\sigma T^4 - G\right)$$
+
+各方程量纲严格自洽。连续性与组分方程各项单位均为 $\text{kg/(m}^3\cdot\text{s)}$，组分扩散项中 $\rho D _ {\text{CO} _ 2}$ 与 $\mu_t / Sc_t$ 均具有动力扩散率量纲 $\text{kg/(m}\cdot\text{s)}$。动量方程各项单位为 $\text{N/m}^3$，修正压力定义为 $p _ {\text{rgh}} = p - \rho \mathbf{g} \cdot \mathbf{x}$，其中 $\mathbf{g} = (0, 0, -9.81)\text{ m/s}^2$，由梯度恒等式 $-\nabla p _ {\text{rgh}} - (\mathbf{g} \cdot \mathbf{x}) \nabla \rho = -\nabla p + \rho \mathbf{g}$ 可知浮力体源已精确并入压力与密度梯度项。显焓与辐射方程各项单位均为 $\text{W/m}^3$，式中显焓 $h$ 单位为 $\text{J/kg}$，层流动力热扩散系数 $\alpha = \lambda / c_p$ 与湍流项 $\mu_t / Pr_t$ 同为 $\text{kg/(m}\cdot\text{s)}$。求解器内部同时保留动能输运、压力功与重力功项，但在室内低马赫数流动即 $\text{Ma} < 3 \times 10^{-3}$ 下量级可忽略。湍流选用 RNG $k\text{-}\varepsilon$ 模型，$Pr_t = 0.85$，$Sc_t = 0.7$。P1 辐射关闭介质散射，表面发射率与介质吸收系数 $\kappa$ 均沿用 Carbonfly 默认简化数值 $0.98$，其中 $\kappa = 0.98\text{ m}^{-1}$ 用于室内灰体辐射耦合近似，不代表干燥洁净空气的真实红外吸收系数，入射辐射强度 $G$ 单位为 $\text{W/m}^2$，辐射热源项为 $S _ {\text{rad}} = \kappa (G - 4\sigma T^4)$，Stefan-Boltzmann 常数 $\sigma = 5.670374419 \times 10^{-8}\text{ W/(m}^2\cdot\text{K}^4)$。体积浓度 $\text{ppmv}$ 与质量分数 $Y _ {\text{CO} _ 2}$ 换算如下。
 
 $$Y_{\text{CO}_2} = \frac{x_{\text{CO}_2} M_{\text{CO}_2}}{x_{\text{CO}_2} M_{\text{CO}_2} + (1 - x_{\text{CO}_2}) M_{\text{air}}}, \qquad x_{\text{CO}_2} = C_{\text{ppm}} \times 10^{-6}$$
 
-无风纯热压工况下，经典单侧开窗理论 Warren (1977)、Linden (1999) 与 Caciolo et al. (2011) 给出中性面位于窗高几何中点 $z _ {\text{mid}} = 1.70\text{ m}$ 附近，单向换气风量公式如下。
+无风纯热压工况下，室外冷空气密度 $\rho _ {\text{out}}$ 高于室内暖空气密度 $\rho _ {\text{in}}$，两者静水压梯度之差在窗高 $H_w$ 方向建立线性跨窗静压分布。设中性面高程为 $z_n$，该处室内外静压相等，则任意高度 $z$ 处的跨窗压差满足下式。
+
+$$\Delta p(z) = p_{\text{ext}}(z) - p_{\text{int}}(z) = -(\rho_{\text{out}} - \rho_{\text{in}}) g (z - z_n)$$
+
+中性面以下即 $z < z_n$ 时 $\Delta p(z) > 0$，冷空气在负浮力驱动下自窗台区域涌入房间。中性面以上即 $z > z_n$ 时 $\Delta p(z) < 0$，室内较暖空气受正浮力抬升经窗楣区域外溢。经典单侧开窗理论 Warren (1977)、Linden (1999) 与 Caciolo et al. (2011) 指出均匀温差下中性面位于窗高几何中点 $z _ {\text{mid}} = 1.70\text{ m}$ 附近，单向换气风量公式如下。
 
 $$Q_{\text{theory}} = \frac{1}{3} C_d A_w \sqrt{\frac{g H_w \Delta T}{T_{\text{avg}}}}$$
 
-式中 $C_d \approx 0.61$ 为锐缘矩形窗孔流量系数， $\Delta T = T _ {\text{room}} - T _ {\text{out}}$， $T _ {\text{avg}}$ 为室内外绝对平均温度。Maas (1995) 博士论文基于单侧开窗实测换气实验拟合得到经验关系式 $Q _ {\text{Maas}} = 0.5 A_w \sqrt{0.0056 u^2 + 0.0037 H_w \Delta T + 0.012}$（单位 $\text{m}^3/\text{s}$，乘以 $3600$ 折合 $\text{m}^3/\text{h}$），其中 $u$ 为室外未受扰动来流风速（单位 $\text{m/s}$，本算例无主导风压取 $u = 0$），三项经验系数 $0.0056$、 $0.0037$ 与 $0.012$ 分别对应风压驱动项、热压浮力项与室外微风脉动底噪项。
+式中 $C_d \approx 0.61$ 为锐缘矩形窗孔流量系数， $\Delta T = T _ {\text{room}} - T _ {\text{out}}$， $T _ {\text{avg}}$ 为室内外绝对平均温度。Maas (1995) 博士论文基于单侧开窗实测换气实验拟合得到经验关系式 $Q _ {\text{Maas}} = 0.5 A_w \sqrt{0.0056 u^2 + 0.0037 H_w \Delta T + 0.012}$，单位为 $\text{m}^3/\text{s}$，乘以 $3600$ 折合 $\text{m}^3/\text{h}$，该式已内置于 `butterfly_carbonfly.physiology.air_exchange_rate_maas1995`。式中 $u$ 为室外未受扰动来流风速，单位为 $\text{m/s}$，本算例无主导风压取 $u = 0$，三项经验系数 $0.0056$、 $0.0037$ 与 $0.012$ 分别对应风压驱动项、热压浮力项与室外微风脉动底噪项。
 
-公式给出的是单向体积流量。用计算结果对照时，只累计进入房间的网格面。若读取的是质量通量 $\phi_f$，需用各面的密度 $\rho_f$ 换算，$Q_{\mathrm{in}}=\sum_{\phi_f<0}(-\phi_f/\rho_f)$。把进流量和出流量的绝对值相加，会把一次空气交换计入两次。
+由于 OpenFOAM 边界面法向指向计算域外侧，面质量通量 $\phi_f < 0$ 表示室外进流， $\phi_f > 0$ 表示室内出流。评价单一双向窗面的真实换气能力时，必须严格区分窗面双向绝对进出质量流量与净质量差。
+
+$$\dot{m}_{\text{in}} = \sum_{\phi_f < 0} (-\phi_f), \qquad \dot{m}_{\text{out}} = \sum_{\phi_f > 0} \phi_f, \qquad \frac{d}{dt}\int_{V_{\text{air}}} \rho\, dV = \dot{m}_{\text{in}} - \dot{m}_{\text{out}} + \dot{m}_{\text{mouth}}$$
+
+式中绝对进流 $\dot{m} _ {\text{in}}$ 与按面密度折算的单向进风体积流量 $Q _ {\text{in}} = \sum _ {\phi_f < 0}(-\phi_f / \rho_f)$ 表征空气置换能力，可与上述单向理论风量直接对照。若把绝对进流与出流直接相加，会将一次空气交换计入两次。若仅对全窗通量做代数求和得到微小净差 $\dot{m} _ {\text{in}} - \dot{m} _ {\text{out}}$，进出两股主流彼此抵消，余量仅反映可压缩室内空气降温增密时的质量蓄积率与呼气源贡献。
 
 ## 2. 南向动态窗与人体搭建
 
@@ -70,7 +80,7 @@ $$Q_{\text{theory}} = \frac{1}{3} C_d A_w \sqrt{\frac{g H_w \Delta T}{T_{\text{a
 
 中部泳道配置动态窗。`BF Boundary Condition` 的 `_bc_type_` 设为 `OpeningBC`，滑块 `Outdoor T (C)` 当前值 `12.0`、范围 `0.0` 至 `26.0` 接入 `temperature_c_`，`pressure_` 设为 `0.0`，`co2_ppm_` 设为 `400`。输出与 `Dynamic Window` 曲面、`_name_ = window`、`_type_ = Opening` 及 `2` 至 `3` 级加密连入 `BF Face`。
 
-底部泳道调用 `BF Carbonfly Manikin`。`Construct Point` 坐标 `2.0`、`2.2`、`0.2` 接入 `_base_pt_`。其余输入依次为 `occupant_1`、肩宽 `0.34`、高度 `1.08`、头顶至嘴距 `0.17`、活动等级 `heavy`、通气量 `7.2`、放大倍率 `10.0`、方位角 `180.0`、体表温度 `34.7`、呼气温度 `36.0`、呼气浓度 `46000`、`Sinusoidal Breath = False` 与体重 `60.0`。其中 `heavy` 等级提供较大的基准口腔面积 $2.5 \times 10^{-4}\text{ m}^2$（放大十倍后达 $25.0\text{ cm}^2$，便于网格稳定捕捉口腔射流），通气量则显式覆写为静息值 `7.2 L/min` 并据此折算呼气流速，下游热舒适另按办公静坐 `met = 1.2` 评估。保持 `Sinusoidal Breath = False` 时，室内气流和温度仍随时间变化，嘴部不随呼吸频率换向。
+底部泳道调用 `BF Carbonfly Manikin`。`Construct Point` 坐标 `2.0`、`2.2`、`0.2` 接入 `_base_pt_`。其余输入依次为 `occupant_1`、肩宽 `0.34`、高度 `1.08`、头顶至嘴距 `0.17`、活动等级 `heavy`、通气量 `7.2`、放大倍率 `10.0`、方位角 `180.0`、体表温度 `34.7`、呼气温度 `36.0`、呼气浓度 `46000`、`Sinusoidal Breath = False` 与体重 `60.0`。其中 `heavy` 等级提供较大的基准口腔面积 $2.5 \times 10^{-4}\text{ m}^2$，放大十倍后达 $25.0\text{ cm}^2$ 便于网格稳定捕捉口腔射流。通气量显式覆写为静息值 `7.2 L/min` 并据此折算呼气流速，下游热舒适另按办公静坐 `met = 1.2` 评估。保持 `Sinusoidal Breath = False` 时，室内气流和温度仍随时间变化，嘴部不随呼吸频率换向。
 
 九片体表恒温壁面加密层级为 `2` 至 `3`，一片嘴部呼吸面加密层级为 `4` 至 `5`。按 Du Bois (1916) 公式参考体表面积为 $1.220\text{ m}^2$，几何体表面积 $1.2147\text{ m}^2$，放大后嘴部面积 $25.0\text{ cm}^2$。三条泳道经 `Merge` 汇集为 `All Faces`。
 
@@ -88,7 +98,7 @@ $$Q_{\text{theory}} = \frac{1}{3} C_d A_w \sqrt{\frac{g H_w \Delta T}{T_{\text{a
 
 ### 3.1 背景网格与瞬态属性
 
-`BF Auto Mesh` 接收 `Mesh Envelope`、`cell_size_ = 0.28` 及 `Inside Point` 坐标 `(0.6, 2.1, 1.5)`（位于西侧开阔自由流体域内部，远离人体与全部围护壁面，供 `snappyHexMesh` 保留室内空气域）。六向各扩展两层单元，生成覆盖 $[-0.56, 4.06] \times [-0.56, 4.06] \times [-0.56, 3.56]\text{ m}^3$ 的 `17` 乘 `17` 乘 `15` 背景网格域。`BF SnappyHexMesh Settings` 设 `_n_procs_ = 4`。
+`BF Auto Mesh` 接收 `Mesh Envelope`、`cell_size_ = 0.28` 及 `Inside Point` 坐标 `(0.6, 2.1, 1.5)`。该种子点位于西侧开阔自由流体域内部，远离人体与全部围护壁面，供 `snappyHexMesh` 保留室内空气域。六向各扩展两层单元，生成覆盖 $[-0.56, 4.06] \times [-0.56, 4.06] \times [-0.56, 3.56]\text{ m}^3$ 的 `17` 乘 `17` 乘 `15` 背景网格域。`BF SnappyHexMesh Settings` 设 `_n_procs_ = 4`。
 
 `BF Model` 接收展平的 `All Faces` 与 `mesh_settings`，`_study_type_` 设为 `indoor`，`_name_` 设为 `03a_simple_nat_vent_human_lod0_transient`，规范化标识为 `bf_03a_simple_nat_vent_human_lod0_transient`。
 
@@ -142,7 +152,7 @@ ParaView 无头渲染的 $X = 2.0\text{ m}$ 剖面图中，核心区保持 $0.28
 
 `BF Validate Model` 检查补丁和属性。保留 `Run Mesh` 与 `Stage ext4`，打开 `Write Case`，在 `BF Run Carbonfly` 的 `report` 中核对方案后再打开 `Run Solver`。建网后确认 `window` 覆盖整个窗洞。这里不预先将窗面切成上下两块，分带统计在取得结果后进行。
 
-当前静水压开口方案已检查启动阶段。下文的 300 秒时序、窗面通量和图件取自早期算例，采用零参考总压开口与 15 bpm 正弦呼吸。压力边界和呼吸模式都会影响交换流量，比较两次计算时需先统一这两个条件。
+当前静水压开口方案即 `transient-v13` 已检查启动阶段，其窗面 `p_rgh` 采用 `prghUniformDensityHydrostaticPressure` 并对恒定呼气嘴部输出 `flowRateInletVelocity`。下文的 300 秒时序、窗面通量和图件取自早期算例，对应 `standard` 压力配置与 `15 bpm` 正弦呼吸，窗面 `p_rgh` 施加零参考 `totalPressure`。由于 `totalPressure` 与 `prghUniformDensityHydrostaticPressure` 沿窗高建立的静压差分布不同，且正弦呼吸与恒定呼气改变口部瞬时通量，跨算例对比交换流量时须先统一压力边界与呼吸模式。
 
 早期求解推进 `8,109` 个自适应时间步至 $t = 299.983\text{ s}$，求解器耗时 `1,425.26 s`，全流程耗时 `1,468.87 s`。步长在 `0.0267 s` 至 `0.0891 s` 之间调节，末步 `0.0368 s`。全程最大 Courant 数 `1.350`，末步平均 `0.0177`、最大 `0.9994`。末步各方程初始与终残差如下。
 
@@ -167,7 +177,7 @@ ParaView 无头渲染的 $X = 2.0\text{ m}$ 剖面图中，核心区保持 $0.28
 | `150.00 s` | `22.19 °C` | `940.4 ppm` | `346.8 m³/h` | `1.612 m` | `22.56 °C` | `959.6 ppm` | `21.83 °C` | `60.74%` |
 | `299.98 s` | `21.47 °C` | `807.4 ppm` | `301.7 m³/h` | `1.679 m` | `21.78 °C` | `834.1 ppm` | `21.06 °C` | `91.02%` |
 
-前 `50 s`，室内平均气温由 `26.85 °C` 降至 `24.19 °C`。进风质量流率大于出风，差值占比从 `50.01 s` 的 `4.57%` 降至 `150.00 s` 的 `1.39%`，末帧为 `0.46%`。在室内降温、空气密度上升的阶段，需要把室内空气的质量变化也计入收支。
+前 `50 s`，室内平均气温由 `26.85 °C` 降至 `24.19 °C`。进风绝对质量流量持续大于出风，净质量差占比 $(\dot{m} _ {\text{in}} - \dot{m} _ {\text{out}})/\dot{m} _ {\text{in}}$ 从 `50.01 s` 的 `4.57%` 降至 `150.00 s` 的 `1.39%`，末帧收敛至 `0.46%`。这一单调衰减由室内空气降温增密驱动，按理想气体状态方程估算冷却期 $d(\bar{\rho} V _ {\text{air}})/dt > 0$，因此在可压缩瞬态质量守恒中必须把室内空气质量蓄积计入收支。
 
 所列时刻中，`150 s` 的窗面进风量最大，为 `346.8 m³/h`，折合 `9.45 ACH`。到末帧，室内外温差缩小至 `9.47 K`，进风量降为 `301.7 m³/h`，折合 `8.22 ACH`。相应中性面高度在 `1.61 m` 至 `1.68 m` 之间。
 
@@ -210,12 +220,12 @@ ParaView 无头渲染的 $X = 2.0\text{ m}$ 剖面图中，核心区保持 $0.28
 | Maas 1995 无风经验公式 | `0.1950 m³/s` / `702.2 m³/h` |
 | 本算例等效流量系数 $C _ {d,\text{eff}}$ | `0.242` |
 
-末帧的进流与出流分别为 `0.10082 kg/s` 和 `0.10036 kg/s`，相减只剩 `0.00046 kg/s`。用进流各面换算出的 `301.7 m³/h` 才能与第 1 节的单向风量对照。这一帧口部的瞬时质量流率为 $10^{-5}\ \mathrm{kg/s}$ 量级。
+末帧的窗面绝对进流与绝对出流分别为 $\dot{m} _ {\text{in}} = 0.10082\text{ kg/s}$ 和 $\dot{m} _ {\text{out}} = 0.10036\text{ kg/s}$，代数相减得到的净质量差仅为 `0.00046 kg/s`，而口部该帧瞬时质量流率位于 $10^{-5}\text{ kg/s}$ 量级。只有按进流网格面逐面换算得到的单向体积风量 `301.7 m³/h` 才能与第 1 节的热压理论和经验公式对照。
 
-中性面与窗高中点只差 `0.021 m`，但进风量仅为经典孔口公式 `761.7 m³/h` 的约 `40%`，也低于 Maas 经验值 `702.2 m³/h`。流向翻转的位置接近，压差驱动的流速却可能相差很大。按这次计算反推的 $C_{d,\mathrm{eff}}=0.242$ 只描述该工况。复算时可固定网格和呼吸方式，分别检查引入室外静压分布前后的分带流量。
+中性面高程 `1.679 m` 与窗高中点 `1.700 m` 仅差 `0.021 m`，但该早期算例的进风量仅为经典孔口公式 `761.7 m³/h` 的约 `40%`，也低于 Maas 经验值 `702.2 m³/h`。其原因在于早期算例将窗面直接置于外墙平面并对 `p_rgh` 施加零参考 `totalPressure`，虽借助入流面与出流面的局部密度差维持了近中点的流向翻转，但未在整扇窗高上施加连续的室外冷空气柱静压梯度，从而弱化了实际驱动压差。由此反推的等效流量系数 $C _ {d,\text{eff}} = 0.242$ 仅表征该边界设定下的数值工况，复算时可固定网格和呼吸模式，对比 `prghUniformDensityHydrostaticPressure` 静水压开口前后的分带通量差异。
 
 > [!NOTE]
-> 早期算例将南窗直接置于外墙平面，窗面采用 `totalPressure`，未显式给出室外冷空气柱的静压变化。当前默认方案在窗面引入静水压分布。需要同时求解窗外来流和窗扇绕流时，见[单侧平开窗与室外包围盒](Case-Carbonfly-03c-Nat-Vent-BoundingBox.md)。
+> 早期 300 秒归档算例在南墙窗面采用零参考 `totalPressure`，未显式施加室外冷空气柱的连续静水压分布。当前默认 `transient-v13` 方案已在零风压窗面改用 `prghUniformDensityHydrostaticPressure` 并启用静水压场初始化。若需同时解析室外来流、窗扇绕流与缩脉效应，见[单侧平开窗与室外包围盒](Case-Carbonfly-03c-Nat-Vent-BoundingBox.md)。
 
 ## 5. 南窗至人体的纵剖面采样
 
@@ -225,7 +235,7 @@ ParaView 无头渲染的 $X = 2.0\text{ m}$ 剖面图中，核心区保持 $0.28
 
 `solution` 与 `probe_cloud` 共同接入 `BF Probe Series`，开启 `Run Post` 执行多时刻采样。`List Item` 配合 `Frame Index` 滑块 `0` 至 `60` 回放各时刻帧。落入人体内部的 `8` 个采样点位于 $y = 2.260\text{ m}$、 $z \in [0.312, 1.188]\text{ m}$，原位保留置空，其余 `568` 个流体点返回有效值。
 
-下方两条支路共享 `LB Color Range` 索引 `0`（Ladybug 默认 `Original` 蓝绿黄红渐变色带）与 `LB Legend Parameters`。`BF Load Probe Result` 通过 `CFD Field` 切换 `CO2 (mass frac)`、`Air Temp (C)` 与 `Velocity (U)`，`color_mode_` 设为 `1`（该端口枚举为 `0` 单元常色、`1` 连续平滑插值、`2` 格心点保留、`3` 邻域平滑显示）。
+下方两条支路共享 `LB Color Range` 索引 `0` 与 `LB Legend Parameters`，索引 `0` 对应 Ladybug 默认 `Original` 蓝绿黄红渐变色带。`BF Load Probe Result` 通过 `CFD Field` 切换 `CO2 (mass frac)`、`Air Temp (C)` 与 `Velocity (U)`，`color_mode_` 设为 `1`，其中 `0` 为单元常色、`1` 为连续平滑插值、`2` 为格心点保留、`3` 为邻域平滑显示。
 
 `BF Carbonfly IAQ Comfort` 设 `co2_unit_ = mass_fraction`，经 `IAQ Standard` 切换七套国际标准，基于室外 `400 ppm`、相对湿度 `50.0%`、代谢率 `1.2 met`、服装热阻 `0.5 clo` 与 `sitting` 参数计算 Gagge 双节点 `SET`、`PMV`、`T_skin` 与 `T_core`。最右侧 `Stream Filter` 与 `LB Preview VisualizationSet` 切换显示图层。
 
@@ -276,10 +286,7 @@ Gagge 双节点 `SET` 切片中，全切片均值 `21.06 °C`、`PMV = -0.29`，
 ### 6.2 计算假设与边界限制
 
 > [!NOTE]
-> 本算例基于 `0.28 m` 背景网格与局部加密组成的 `22,883` 单元网格完成五分钟瞬态计算，未开展网格独立性检验，且未生成棱柱边界层，壁面对流换热由标准壁面函数估算。
-
-> [!NOTE]
-> 动态窗 `OpeningBC` 直接布置于单室南墙外表面，未附加室外空气缓冲区，窗面施加零风压且不含室外主导风速脉动渗透效应。
+> 本算例基于 `0.28 m` 背景网格与局部加密组成的 `22,883` 单元网格完成五分钟瞬态计算，未开展网格独立性检验，且未生成棱柱边界层，壁面对流换热由标准壁面函数估算。动态窗 `OpeningBC` 直接布置于单室南墙外表面，未附加室外空气缓冲区，窗面施加零风压，因此不计室外主导风速脉动与窗扇三维绕流阻力。
 
 ## 参考文献
 

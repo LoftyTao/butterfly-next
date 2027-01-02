@@ -24,33 +24,51 @@
 
 街谷地基 `street` 占据 $x \in [60.0, 70.0]\text{ m}$、 $y \in [100, 150]\text{ m}$、 $z \in [-2.0, 0.0]\text{ m}$，总深 `2.00 m`。上层为 `0.10 m` 厚 `Hamstad5Brick`，法向分 `10` 层双向加密；下层为 `1.90 m` 厚 `Soil` 土壤基层，分 `12` 层向上加密。地基底面施加零梯度绝热隔湿条件。
 
-三块多孔固体初始均匀温度设为 $T _ {s,0} = 300.0\text{ K}$，合 `26.85 °C`，初始毛细压力 $p _ {c,0} = -1.0 \times 10^7\text{ Pa}$（即 $-10\text{ MPa}$）。按 Kelvin 方程 $\text{RH} = \exp\left(\frac{p_c}{\rho_l R_v T}\right)$ 换算（取液态水密度 $\rho_l = 1000\text{ kg/m}^3$、水汽气体常数 $R_v = 461.5\text{ J/(kg}\cdot\text{K)}$ 与初始温度 $T = 300.0\text{ K}$），该毛细压力对应约 `93%` 的孔隙初始相对湿度，代表温和潮湿的多孔介质初始含湿状态。各固体表面短波反照率均为 `0.4`，长波发射率均为 `0.9`。干态热物性参数列于下表，非饱和持水曲线 $w_s(p_c)$、液态导湿率 $K_l(p_c)$ 与蒸汽渗透率 $\delta_v(p_c)$ 由求解器内置材料模型实时计算。
+三块多孔固体初始均匀温度设为 $T_{s,0} = 300.0\text{ K}$，合 `26.85 °C`，初始毛细压力 $p_{c,0} = -1.0 \times 10^7\text{ Pa}$，即 `-10 MPa`。按 Kelvin 液气平衡方程 $\phi = \exp\left(\frac{p_c}{\rho_l R_v T_s}\right)$ 换算，取液态水密度 $\rho_l = 1000\text{ kg/m}^3$、水汽气体常数 $R_v = 8314.51/18.01534 \approx 461.52\text{ J/(kg}\cdot\text{K)}$ 与初始温度 $T_{s,0} = 300.0\text{ K}$，该毛细压力对应约 `93%` 的孔隙初始相对湿度，代表温和潮湿的多孔介质初始含湿状态。各固体表面短波反照率均为 `0.4`，长波发射率均为 `0.9`。干态热物性参数列于下表，其中 `Hamstad5Brick` 与 `Soil` 的导热含湿线性斜率 $\lambda_2$ 均取 `0`，非饱和持水曲线 $w_s(p_c)$、液态导湿率 $K_l(p_c)$ 与水汽渗透率 $\delta_v(p_c, T_s)$ 由求解器内置材料模型在每步实时更新。
 
-| 多孔材料模型 | 所属区域与厚度 | 干密度 $\rho$ | 比热容 $c_p$ | 干导热系数 $\lambda_1$ | 法向网格层数 |
+| 多孔材料模型 | 所属区域与厚度 | 干密度 $\rho_0$ | 干比热容 $c_{p,0}$ | 干导热系数 $\lambda_1$ | 法向网格层数 |
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | `Hamstad5Brick` | `leeward` 与 `windward` `0.09 m` | `1,600 kg/m³` | `1,000 J/(kg K)` | `0.682 W/(m K)` | `10` |
 | `Hamstad5Brick` | `street` 上层 `0.10 m` | `1,600 kg/m³` | `1,000 J/(kg K)` | `0.682 W/(m K)` | `10` |
 | `Soil` | `street` 下层 `1.90 m` | `1,150 kg/m³` | `650 J/(kg K)` | `1.500 W/(m K)` | `12` |
 
-### 1.2 流体、辐射与多孔固体耦合方程
+### 1.2 流体、辐射与多孔固体 HAM 耦合方程
 
-在流体域 `air` 中，`bfUrbanHAM` 在每个逐时宏观步内求解稳态可压缩浮力 RANS 质量、动量、显焓 $h$、比湿 $w$ 与标准 $k\text{-}\varepsilon$ 湍流方程。热物性采用 `incompressiblePerfectGas`，参考压力 $p _ {\text{ref}} = 10^5\text{ Pa}$。
+在流体域 `air` 中，`bfUrbanHAM` 采用 `heRhoThermo`、`incompressiblePerfectGas` 与标准 $k\text{-}\varepsilon$ 湍流模型，在每个宏观气象小时步内求解稳态浮力 RANS 质量、动量、显焓 $h$ 与比湿 $w$ 输运方程。参考压力 $p_{\text{ref}} = 10^5\text{ Pa}$，入口施加风向 `270°` 正西风对数律剖面，参考高度 $Z_{\text{ref}} = 10.0\text{ m}$ 处风速 $U_{\text{ref}} = 5.0\text{ m/s}$，粗糙长度 $z_0 = 0.03\text{ m}$，入口气温与比湿随苏黎世夏季 `24` 小时参考气象序列逐时更新。
 
-入口施加风向 `270°` 正西风对数律剖面，参考高度 $Z _ {\text{ref}} = 10.0\text{ m}$ 处风速 $U _ {\text{ref}} = 5.0\text{ m/s}$，粗糙长度 $z_0 = 0.03\text{ m}$。入口气温与比湿随苏黎世夏季 `24` 小时参考气象序列逐时更新。
+$$\nabla \cdot (\rho \mathbf{u} h) + \nabla \cdot \left(\rho \mathbf{u}\frac{\lvert\mathbf{u}\rvert^2}{2}\right) = \nabla \cdot (\alpha_{\text{eff}} \nabla h) + \rho(\mathbf{u}\cdot\mathbf{g}), \qquad \nabla \cdot (\rho \mathbf{u} w) = \nabla \cdot \left(D_{w,\text{eff}}\nabla w\right)$$
 
-长波辐射采用基于视角系数的灰体漫辐射模型 `viewFactorSky`，求解空气域全部边界面净长波辐射通量 $q_r$。短波辐射采用 `directAndDiffuse` 模型，结合太阳光线追踪预计算的直射与天空散射视角系数，求解表面吸收短波通量 $q_s$。
+其中有效动态热扩散率 $\alpha_{\text{eff}} = \mu/\text{Pr} + \alpha_t = \mu/\text{Pr} + \rho\nu_t/\text{Pr}_t$ 与有效动态水汽扩散率 $D_{w,\text{eff}} = \rho D_m + \rho\nu_t/\text{Sc}_t$ 均具有 $\text{kg/(m}\cdot\text{s)}$ 量纲，水汽分子扩散系数 $D_m = 2.5 \times 10^{-5}\text{ m}^2/\text{s}$，湍流施密特数 $\text{Sc}_t = 0.7$。由于稳态有界对流算子 $\nabla\cdot(\rho\mathbf{u}w) - w\nabla\cdot(\rho\mathbf{u})$ 与扩散算子均对常数平移严格不变，本算例启用 `humidity_reference_ = auto` 向 `controlDict` 写入 `humidityReferencePatch inlet`，在组装比湿离散矩阵前先减去该小时均匀入口比湿基准 $w_{\text{ref}}(t_{n+1})$，直接求解相对增量 $\delta w = w - w_{\text{ref}}$。这一基准平移机制避免了在近均匀湿场中因背景平流通量远大于微弱梯度而产生的浮点有效数字截断误差，求解结束后再按 $w = w_{\text{ref}} + \delta w$ 还原物理比湿用于辐射、耦合边界与写盘。
 
-在三块多孔固体域内，求解器以毛细压力 $p_c$ 与固体温度 $T_s$ 为主变量，在自适应固体时间步下推进非稳态耦合传热传湿方程（Janssen 等，2007；Kubilay 等，2018）。
+长波辐射采用基于视角系数的灰体漫辐射模型 `viewFactorSky`，以表面温度四次方 $T^4$ 与 Swinbank 晴空等效天空温度 $T_{\text{sky}}$ 求解全部粗化边界面净长波辐射通量 $q_r$ $[\text{W/m}^2]$。短波辐射采用 `directAndDiffuse` 模型，结合太阳光线追踪预计算的细面日照可见度、粗面直射系数 `sunViewCoeff`、天空散射系数 `skyViewCoeff` 以及角系数多次反射矩阵，求解表面吸收短波通量 $q_s$ $[\text{W/m}^2]$。
 
-$$\frac{\partial w_s}{\partial p_c}\frac{\partial p_c}{\partial t} = \nabla \cdot \left[\left(K_l + \delta_v \frac{p_v}{\rho_l R_v T_s}\right)\nabla p_c + \delta_v \frac{p_v}{\rho_l R_v T_s^2}\left(\rho_l L_v - p_c\right)\nabla T_s\right]$$
+在三块多孔固体域内，求解器以毛细压力 $p_c < 0$ $[\text{Pa}]$ 与固体温度 $T_s$ $[\text{K}]$ 为连续主变量，推进非稳态热湿耦合偏微分方程（Janssen 等，2007；Kubilay 等，2018）。由 Kelvin 液气平衡方程 $p_v(p_c, T_s) = p_{v,\text{sat}}(T_s)\exp\left(\frac{p_c}{\rho_l R_v T_s}\right)$ 与 Clausius-Clapeyron 饱和蒸气压关系 $\frac{\mathrm{d}p_{v,\text{sat}}}{\mathrm{d}T_s} \approx \frac{L_v p_{v,\text{sat}}}{R_v T_s^2}$ 对水汽分压梯度 $\nabla p_v$ 应用链式法则，可将水汽扩散通量 $-\delta_v\nabla p_v$ 严格分解为毛细压力梯度与温度梯度两项驱动，从而给出源码 `pcEqn.H` 与 `TsEqn.H` 实际离散的耦合方程组。
 
-$$\left(\rho c_p + c_l w_s\right)\frac{\partial T_s}{\partial t} = \nabla \cdot \left(\lambda(w_s)\nabla T_s\right) + \nabla \cdot \left[L_v \delta_v \nabla p_v + c_l T_s K_l \nabla p_c\right]$$
+$$C_m \frac{\partial p_c}{\partial t} = \nabla \cdot \left[\left(K_l + K_v\right)\nabla p_c + K_{pT}\nabla T_s - K_l \rho_l \mathbf{g}\right]$$
 
-流固共轭界面含 `air_to_street`、`air_to_leeward` 与 `air_to_windward`。温度边界采用 `CFDHAMfluidTemperatureCoupledMixed` 与 `CFDHAMsolidTemperatureCoupledMixed`，平衡对流、辐射与导热。
+$$K_v = \delta_v \frac{\partial p_v}{\partial p_c} = \delta_v \frac{p_v}{\rho_l R_v T_s}, \qquad K_{pT} = \delta_v \frac{\partial p_v}{\partial T_s} = \delta_v \frac{p_v}{\rho_l R_v T_s^2}\left(\rho_l L_v - p_c\right)$$
 
-无降水无蒸腾条件下，湿边界采用 `CFDHAMfluidMoistureCoupledImpermeable` 与 `CFDHAMsolidMoistureCoupledImpermeable`，保持界面水汽通量连续。
+$$\left(\rho_0 c_{p,0} + c_l w_s\right)\frac{\partial T_s}{\partial t} = \nabla \cdot \left[\lambda_m(w_s)\nabla T_s\right] + \nabla \cdot \left[\left(c_v(T_s - T_{\text{ref}}) + L_v\right)\left(K_v \nabla p_c + K_{pT}\nabla T_s\right)\right] + \nabla \cdot \left[c_l(T_s - T_{\text{ref}})K_l\left(\nabla p_c - \rho_l \mathbf{g}\right)\right]$$
 
-$$-\lambda(w_s)\frac{\partial T_s}{\partial n}\bigg|_{\text{wall}} = h_c \left(T_{\text{air}} - T_s\right) + q_r + q_s$$
+湿分方程中各项统一于 $\text{kg/(m}^3\cdot\text{s)}$ 量纲。比湿容 $C_m = \partial w_s / \partial p_c$ 对应源码场 `Crel`，量纲为 $\text{kg/(m}^3\cdot\text{Pa)} = \text{s}^2/\text{m}^2$，刻画单位毛细压力变化引起的体积含湿量储水斜率。液态导湿率 $K_l(p_c)$ 对应 `Krel`，水汽渗透率 $\delta_v(p_c, T_s)$ 与等温水汽导湿系数 $K_v$ 的量纲均为 $\text{s} = \text{kg/(m}\cdot\text{s}\cdot\text{Pa)}$，而热驱动水汽扩散系数 $K_{pT}$ 对应 `K_pt`，量纲为 $\text{kg/(m}\cdot\text{s}\cdot\text{K)}$。末项 $-\nabla\cdot(K_l\rho_l\mathbf{g})$ 表达重力势梯度驱动的液态水垂向下渗通量，重力加速度取 $\mathbf{g} = (0,\thinspace 0,\thinspace -9.81)\text{ m/s}^2$。
+
+热量方程中各项统一于 $\text{W/m}^3$ 量纲。左端总体积热容 $\rho_0 c_{p,0} + c_l w_s$ $[\text{J/(m}^3\cdot\text{K)}]$ 计入干骨架与孔隙液态水储热，其中液态水比热容 $c_l = 4182\text{ J/(kg}\cdot\text{K)}$。右端首项为含湿有效热传导项，有效导热系数按 $\lambda_m(w_s) = \lambda_1 + \lambda_2 w_s$ $[\text{W/(m}\cdot\text{K)}]$ 计算。第二项代表水汽扩散携入的相变潜热与水汽显焓输运，其中汽化潜热 $L_v = 2.5 \times 10^6\text{ J/kg}$、水汽比热容 $c_v = 1880\text{ J/(kg}\cdot\text{K)}$、参考温度 $T_{\text{ref}} = 273.15\text{ K}$。第三项代表液态水在毛细梯度与重力共同驱动下产生的显焓平流输运。
+
+流固共轭界面含 `air_to_street`、`air_to_leeward` 与 `air_to_windward`。温度边界配对采用 `CFDHAMfluidTemperatureCoupledMixed` 与 `CFDHAMsolidTemperatureCoupledMixed`，前者将固体表温 $T_s$ 以 Dirichlet 方式映射至空气侧壁面，后者在固体侧以 Robin 混合条件平衡对流换热、长短波辐射与固体导热。取沿界面指向固体内部的方向为 $n_{\text{in}}$，并记空气近壁首层对流换热系数 $h_c = (\mu/\text{Pr} + \alpha_t)c_p\delta_f$，其中 $\delta_f$ 为空气侧近壁面中心到首层单元中心的法向距离倒数，则不透湿表面热平衡写为下式。
+
+$$-\lambda_m(w_s)\frac{\partial T_s}{\partial n_{\text{in}}}\bigg|_{\text{wall}} = h_c \left(T_{c,\text{air}} - T_s\right) + q_r + q_s$$
+
+湿分边界配对采用 `CFDHAMfluidMoistureCoupledImpermeable` 与 `CFDHAMsolidMoistureCoupledImpermeable`，二者在源码中均将混合边界权重与法向梯度置零，从而在流固界面封闭直接水汽交换，仅允许固体内部在毛细压力、温度梯度与重力共同作用下发生水分重分布。两侧砖墙室内背面则通过 `CFDHAMsolidTemperatureTransferCoeffInterior` 施加等效换热系数 $h_{\text{in}} = 0.405\text{ W/(m}^2\cdot\text{K)}$ 的对流热边界与零梯度隔湿边界。
+
+### 1.3 双时间尺度顺序耦合与跨步反馈时序
+
+街谷空气对流特征驻留时间处于秒至十秒量级，而砖墙与地下土壤多孔热湿扩散特征时间处于小时至日量级。利用这一显著时间尺度分离，`bfUrbanHAM` 在每个宏观气象小时步 $[t_n, t_{n+1}]$ 内执行严格的三阶段顺序算子分裂，其中 $\Delta t = 3600\text{ s}$。
+
+第一阶段为空气域准稳态流场与辐射求解。进入循环后，求解器先将宏观时间推进至 $t_{n+1}$，经 `CFDHAMfluidTemperatureCoupledMixed` 从固体域读取上一小时末的固体表面温度 $T_s(t_n)$ 作为空气壁面定温边界，并在 `inlet` 按 $t_{n+1}$ 时刻查表更新 `Tambient` 与 `wambient`。对于首小时 $[0,\thinspace 3600]\text{ s}$，该固体表温即初始均匀温度 $T_{s,0} = 300.0\text{ K}$。随后空气域完成稳态 SIMPLE 迭代，并在迭代结束后立即调用 `viewFactorSky` 与 `directAndDiffuse` 求解该时刻的长短波辐射通量 $q_r$ 与 $q_s$。
+
+第二阶段为多孔固体域自适应子步积分。求解器暂存空气域温度边界快照后，将固体内部时钟回拨至 $t_n$，固定第一阶段提取的空气近壁单元温度 $T_{c,\text{air}}$ 与对流换热系数 $h_c$，逐个对 `street`、`leeward` 与 `windward` 执行自适应子步推进直至 $t_{n+1}$。初始子步长按 $\Delta t_s = 3600 \times 0.001666667 \approx 6.0\text{ s}$ 启动，收敛顺利时按 `1.2` 倍渐增至 `maxDeltaT = 30.0 s`，若内迭代未收敛或 $p_c \ge 0$ 则按 `0.5` 倍回退步长重算。每个子步内执行 Picard 非线性内迭代，交替求解 `pcEqn`、`TsEqn` 并刷新材料物性，直至连续两次内迭代满足 $\max\lvert\Delta w_s\rvert < 0.01\text{ kg/m}^3$ 且 $\max\lvert\Delta T_s\rvert < 0.01\text{ K}$。此外，固体内部时间每推进 `600 s`，求解器会基于更新后的固体表面温度刷新一次 `viewFactorSky` 长波辐射通量。
+
+第三阶段为同步写盘与跨小时反馈。全部固体域积分至 $t_{n+1}$ 后，求解器恢复第一阶段的空气边界温度快照，并将空气场与固体场统一写出至 $t_{n+1}$ 时间目录。由此产生一个关键的时序特征，即首小时 `t = 3600 s` 写盘帧中的空气温度场仍反映初始 `300.0 K` 固体表温下的稳态流场，而固体表层此时已完成整个首小时的对流与长波辐射冷却；自第 `2` 小时 $[3600,\thinspace 7200]\text{ s}$ 起，冷却后的固体表面温度才会通过第一阶段映射反馈至空气壁面，进而改变第 `2` 小时及后续时刻的街谷空气温场与热浮力结构。
 
 ## 2. 原生街谷参数化建模
 
@@ -64,7 +82,7 @@ $$-\lambda(w_s)\frac{\partial T_s}{\partial n}\bigg|_{\text{wall}} = h_c \left(T
 
 左下支路的两枚 `Construct Point` 定义角点 `(0, 0, 0)` 与 `(230, 250, 60)`，连入名为 `Air Domain Mesh` 的 `BF BlockMesh Settings`。面板设 `_cell_size_ = 5.0`，输出 `block_mesh` 接入 `BF Model.mesh_settings_`。模型设 `_study_type_ = umcf` 与 `_name_ = 02_streetCanyon_CFDHAM`。
 
-在 `bfUrbanHAM` 街谷教程模式下，`BF BlockMesh Settings` 仅用于向写出器传递空气计算域外包络坐标。空气网格写出器直接采用面向街谷分块的预设单元数 `nx/ny/nz` 与壁面渐变比（如上游 `0.12`、建筑与街谷双向 `2.5` 与 `0.4` 以及下游与高空拉伸的 `8.0`，用于向建筑壁面与地面逐级加密至近壁小尺度首层），画布上传入的 `_cell_size_ = 5.0` 会被这套预设分块参数覆盖，调节网格疏密须通过 `BF UMCF Properties` 上的 `fine_grid_` 开关在标准与加密两套预设之间切换。
+在 `bfUrbanHAM` 街谷教程模式下，`BF BlockMesh Settings` 仅用于向写出器传递空气计算域外包络坐标。空气网格写出器直接采用面向街谷分块的预设单元数 `nx/ny/nz` 与壁面渐变比，上游取 `0.12`，建筑与街谷取双向 `2.5` 与 `0.4`，下游与高空拉伸取 `8.0`，以此向建筑壁面与地面逐级加密至近壁小尺度首层。画布上传入的 `_cell_size_ = 5.0` 会被该套预设分块参数覆盖，调节网格疏密须通过 `BF UMCF Properties` 上的 `fine_grid_` 开关在标准与加密两套预设之间切换。
 
 ### 2.1 四区域轴测与纵剖拓扑对照
 
@@ -107,7 +125,7 @@ $$-\lambda(w_s)\frac{\partial T_s}{\partial n}\bigg|_{\text{wall}} = h_c \left(T
 
 空气域采用粗糙壁面的 `KEpsilon`，`nut_max_coeff_` 输入 `1e6`。`air_scheme_` 选 `standard_second_order`，焓的松弛因子取 `0.72`。将 `humidity_reference_` 设为 `auto` 后，求解器以每小时的入口比湿为基准求解比湿差，热湿耦合和写盘使用实际比湿。
 
-右端 `BF Run UMCF` 接收上游 `model`，由 `Write Case` 与 `Run UMCF` 分别控制 `_write` 与 `run_`。`run_` 需配合 `_write = True` 使用并支持三态控制，取 `0` 或 `False` 仅写出算例目录而不执行求解，取 `1` 或 `True` 写盘并启动带实时残差监控窗口的求解进程，取 `2` 则写盘并在静默后台运行（无终端窗口，适合批处理）。求解后 `case_dir` 接入 `BF Check Mesh`，配合 `region_ = air` 与 `Check Mesh` 开关审计正交性与扭曲度。
+右端 `BF Run UMCF` 接收上游 `model`，由 `Write Case` 与 `Run UMCF` 分别控制 `_write` 与 `run_`。`run_` 需配合 `_write = True` 使用并支持三态控制，取 `0` 或 `False` 仅写出算例目录，取 `1` 或 `True` 写盘并启动带实时残差监控窗口的求解进程，取 `2` 则写盘并在静默后台运行，适合批处理。求解后 `case_dir` 接入 `BF Check Mesh`，配合 `region_ = air` 与 `Check Mesh` 开关审计正交性与扭曲度。
 
 ### 4.1 四区域结构化网格与共轭界面
 
@@ -140,13 +158,13 @@ $$-\lambda(w_s)\frac{\partial T_s}{\partial n}\bigg|_{\text{wall}} = h_c \left(T
 
 ### 4.2 辐射预计算与逐时收敛诊断
 
-建网后管线执行三步辐射预处理。`faceAgglomerate -region air` 读取 `system/air/viewFactorsDict` 中为各补丁设定的自动面聚合上限 `nFacesInCoarsestLevel` 与特征角 `featureAngle = 10°`（远场补丁 `inlet`、`outlet`、`side1`、`side2` 上限各为 `10`，`buildings` 上限为 `100`，`top`、`ground` 及三处耦合界面上限各为 `50`），聚并空气域全部 `10` 个补丁。
+建网后管线执行三步辐射预处理。`faceAgglomerate -region air` 读取 `system/air/viewFactorsDict` 中为各补丁设定的自动面聚合上限 `nFacesInCoarsestLevel` 与特征角 `featureAngle = 10°`，其中远场补丁 `inlet`、`outlet`、`side1`、`side2` 上限各为 `10`，`buildings` 上限为 `100`，`top`、`ground` 及三处耦合界面上限各为 `50`，聚并空气域全部 `10` 个补丁。
 
-在此聚合结果基础上，`viewFactorsGen -region air` 对覆盖全部 `10` 个补丁的 `269` 个长波粗化面元求解长波视角系数矩阵与天空视角系数。`solarRayTracingGen -region air` 仅针对 `ground`、`air_to_street`、`air_to_windward`、`air_to_leeward` 与 `buildings` 五个受照实体补丁自动聚合出的 `200` 个短波粗化面元，沿气象时序表 `constant/sunPosVector` 给出的 `25` 个逐时太阳矢量（对应苏黎世夏季 `24` 小时周期中 `00:00` 至 `24:00` 共 `25` 个整点时段）执行光线追踪，写出 `sunViewCoeff` 与 `skyViewCoeff`。
+在此聚合结果基础上，`viewFactorsGen -region air` 对覆盖全部 `10` 个补丁的 `269` 个长波粗化面元求解长波视角系数矩阵与天空视角系数。`solarRayTracingGen -region air` 仅针对 `ground`、`air_to_street`、`air_to_windward`、`air_to_leeward` 与 `buildings` 五个受照实体补丁自动聚合出的 `200` 个短波粗化面元，沿气象时序表 `constant/sunPosVector` 给出的 `25` 个逐时太阳矢量执行光线追踪，覆盖苏黎世夏季 `24` 小时周期中 `00:00` 至 `24:00` 全部整点时段，写出 `sunViewCoeff` 与 `skyViewCoeff`。
 
-当前画布首小时在第 303 步满足[原热湿耦合街谷的空气域判据](https://github.com/OpenFOAM-BuildingPhysics/urbanMicroclimateFoam-tutorials/blob/1e6d81393103d2cf3d0b5658ca484d986906a591/streetCanyon_CFDHAM/system/air/fvSolution)。修正压力初始残差为 `6.80e-5`，低于 `1e-3`。其余空气方程均低于 `1e-4`，其中湍动能为 `9.81e-5`。比湿在首小时保持均匀，比湿差残差为零。用原始比湿方程核对，所有单元的绝对不平衡量之和与入口水汽流量之比为 `2.48e-14`。将模拟时长延长至 3 小时后，第 2 和第 3 小时分别迭代 196 和 183 次。
+当前 `.gh` 画布默认配置 `Air Iterations = 1000`、`air_scheme_ = standard_second_order`、显焓松弛因子 `0.72`、`nut_max_coeff_ = 1e6` 与 `humidity_reference_ = auto`。在该收紧配置下，首小时空气域于第 `303` 步满足[原热湿耦合街谷的空气域判据](https://github.com/OpenFOAM-BuildingPhysics/urbanMicroclimateFoam-tutorials/blob/1e6d81393103d2cf3d0b5658ca484d986906a591/streetCanyon_CFDHAM/system/air/fvSolution)，修正静压初始残差为 `6.80e-5`，低于 `1e-3` 阈值，其余空气方程均低于 `1e-4`，其中湍动能为 `9.81e-5`。由于所有耦合湿边界均采用不透湿条件，首小时相对比湿增量 $\delta w$ 严格为零；将其还原为物理比湿并代入未松弛原始比湿方程独立核验，全域单元绝对不平衡量积分与入口水汽通量之比仅为 `2.48e-14`。将模拟时长延长至 `3` 小时后，第 `2` 与第 `3` 小时在上一小时流场热启动下分别仅需 `196` 与 `183` 次迭代即达判据。
 
-下表与切片记录原演示结果。该次主求解全流程耗时 `58.97 s`，其中 `bfUrbanHAM` 求解器 CPU 时间 `28.56 s`，墙钟时间 `34 s`。空气域完成 `120` 步稳态 SIMPLE 迭代，各控制方程初始残差列于下表。
+下表空气残差历程、质量通量审计、固体子步记录以及第 `6` 节的纵剖与固体云图，对应单小时空气迭代上限取 `Air Iterations = 120` 且未启用入口比湿平移时的归档对照记录。该对照配置除空气迭代上限在 `120` 步截断与直接求解总比湿外，其余几何、网格、辐射与固体构造参数与当前画布完全一致。该次主求解全流程耗时 `58.97 s`，其中 `bfUrbanHAM` 求解器 CPU 时间 `28.56 s`，墙钟时间 `34 s`。空气域完成 `120` 步稳态 SIMPLE 迭代，各控制方程初始残差列于下表。
 
 | 空气域变量 | 第 1 步残差 | 第 60 步残差 | 第 120 步残差 |
 | :--- | :---: | :---: | :---: |
@@ -210,13 +228,13 @@ $$-\lambda(w_s)\frac{\partial T_s}{\partial n}\bigg|_{\text{wall}} = h_c \left(T
 
 在 `field_T.svg` 中，暖壁面、屋顶与街谷底部形成热边界层。东楼背风侧近尾流风速低、换气慢，出现全切片最高气温 `25.03 °C`。街谷内部均温较来流 `12.62 °C` 升至 `14.49 °C`，行人带升至 `15.02 °C`，最高 `16.10 °C`。
 
-与纯空气算例比较时，有两个初看容易混淆的现象。首小时的空气温度剖面很接近，水汽剖面却已经不同。先从边界条件看水汽，再按求解顺序看温度。
+与[街谷纯空气域 CFD](Case-UMCF-Tutorial-01-StreetCanyon-CFD.md) 对比时，首小时 `t = 3600 s` 写盘帧同时呈现两项特征，即空气温度分布与固定壁温基线高度一致，而空气比湿分布已截然不同。这两项特征分别源于界面湿边界类型切换与第 `1.3` 节阐述的顺序耦合时序。
 
-纯空气算例将壁面水汽含量固定在 `0.008 kg/kg`，空气切片的读数从 `0.007448` 到 `0.007926 kg/kg`。本例将耦合面设为 `CFDHAMfluidMoistureCoupledImpermeable`，其余外立面为 `zeroGradient`。没有降雨和蒸腾时，空气中的 `w` 保持在来流值 `0.007448 kg/kg`。固体内部仍可发生水分迁移。
+水汽分布的差异直接由边界条件决定。纯空气基线将壁面水汽比湿固定在 `0.00800 kg/kg`，从而在空气切片中形成 `0.007448` 至 `0.007926 kg/kg` 的湿羽流；本案例在三处耦合面施加 `CFDHAMfluidMoistureCoupledImpermeable` 与 `CFDHAMsolidMoistureCoupledImpermeable`，并在其余外立面施加 `zeroGradient`，在无降水与无植被蒸腾条件下完全隔绝流固界面水汽通量，故空气域比湿全域保持来流值 `0.007448 kg/kg`，而水分迁移仅发生于固体内部。
 
-温度变化要按小时内的计算顺序来读。第一个小时开始时，`bfUrbanHAM` 先用 `26.85 °C` 的固体初始表温求解空气与辐射，再固定这一轮的换热系数和辐射通量，推进固体热湿方程至 `3600 s`。于是首帧空气切片仍接近固定壁温算例，固体表层却已降温约 `8 K`。
+温度分布的跨步特征则严格遵循第 `1.3` 节的三阶段算子分裂。首小时 $[0,\thinspace 3600]\text{ s}$ 起点，`bfUrbanHAM` 先以初始均匀固体表温 `26.85 °C` 作为空气侧壁面定温边界求解空气流场与辐射，再固定所得近壁对流换热系数 $h_c$ 与空气温度 $T_{c,\text{air}}$ 推进三块固体域至 `3600 s`，并在写盘前恢复空气边界温度快照。因此，首小时写盘帧的空气温度场仍反映初始 `300.0 K` 壁面强迫，而固体表层已完成整个首小时的对流与长波辐射冷却，表温下降约 `8 K`。
 
-要观察这次降温对空气的反馈，将 `Hours` 至少设为 `2`，再从 `times` 中确认 `3600 s` 与 `7200 s` 两帧。比较第二小时的空气剖面时，还需核对该小时的来流温度，避免把气象变化也算作墙体冷却的作用。
+要直接观测这轮墙体与路面冷却向空气域的反馈，需将 `Hours (1-24)` 至少设为 `2`，使求解器在第 `2` 小时 $[3600,\thinspace 7200]\text{ s}$ 起点将已冷却的固体表面温度重新映射至 `air_to_*` 补丁。对比 `3600 s` 与 `7200 s` 两帧空气温度切片时，应同步核对第 `2` 小时的入口环境气温变化，从而将壁面冷却贡献与气象降温区分开来。
 
 ### 6.2 长波辐射遮蔽与固体内部热湿剖面
 
@@ -240,9 +258,9 @@ $$-\lambda(w_s)\frac{\partial T_s}{\partial n}\bigg|_{\text{wall}} = h_c \left(T
 
 进入土壤后，降温波在 $z = -0.175\text{ m}$ 衰减至 `26.80 °C`， $z = -0.364\text{ m}$ 以下直至 `-2.00 m` 保持 `26.85 °C`。该剖面对应 `1` 小时约 `0.25 m` 至 `0.35 m` 的热渗透深度。
 
-在砖层与土壤交界面 $z = -0.10\text{ m}$ 两侧，毛细压力保持连续，由 `-1.0019e+07 Pa` 过渡至 `-1.0002e+07 Pa`。由于两种材料孔隙分布不同，体积含湿量 $w_s$ 由 `Hamstad5Brick` 的 `7.86 kg/m³` 阶跃至 `Soil` 的 `32.36 kg/m³`。
+在砖层与土壤交界面 $z = -0.10\text{ m}$ 两侧，毛细压力由 `-1.0019e+07 Pa` 连续过渡至 `-1.0002e+07 Pa`，而体积含湿量 $w_s$ 由 `Hamstad5Brick` 的 `7.86 kg/m³` 发生物理阶跃至 `Soil` 的 `32.36 kg/m³`。
 
-在材料界面上，比对 $p_c$ 和 $w_s$ 会得到不同的印象。前者描述水分迁移的驱动力，后者由每种材料各自的持湿曲线换算。同一毛细压力下，砖与土壤可以储存不同质量的水。检查界面时，先定位材料发生变化的深度，再看毛细压力与水分通量是否合理。
+这一跨层阶跃源自多孔介质热力学平衡本质。在等温或局部热平衡条件下，孔隙水化学势由基质势决定，满足 $\mu_w - \mu_{w,0} = p_c / \rho_l$，因此紧密接触的不同材料层界面必须保持毛细压力 $p_c$、温度 $T_s$ 以及法向热湿通量连续。然而 `Hamstad5Brick` 采用双峰孔隙径持水曲线且饱和含水量为 `373.5 kg/m³`，`Soil` 采用单峰 van Genuchten 持水曲线且饱和含水量为 `419.0 kg/m³`，两者在同一毛细吸力下保持的液态水体积分数截然不同。正是因为 $w_s(p_c)$ 在材料界面存在固有间断，而 $p_c$ 保持跨界面连续，`bfUrbanHAM` 才选取 $p_c$ 而非 $w_s$ 作为湿分方程的连续主变量。核查多材料层界面结果时，应先定位材料 `cellZone` 切换深度，再分别确认 $p_c$ 连续性与各层持水曲线对应的 $w_s$ 阶跃幅度。
 
 在两侧 `0.09 m` 砖墙中，冷却波在 `1` 小时内贯穿整面墙厚。中轴高度 $z = 4.5\text{ m}$ 处，`leeward` 临街首单元 $x = 59.998\text{ m}$ 降至 `20.11 °C`，室内末单元 $x = 59.912\text{ m}$ 降至 `25.65 °C`，跨墙温差 `5.54 K`。`windward` 临街首单元 $x = 70.002\text{ m}$ 降至 `20.39 °C`，室内侧降至 `25.70 °C`。
 

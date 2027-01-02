@@ -20,15 +20,19 @@
 
 ### 多组分瞬态与箱式平衡方程
 
-OpenFOAM Foundation v13 的 `multicomponentFluid` 求解器将空气与二氧化碳视为二元理想气体，联立 RNG $k\text{-}\varepsilon$ 湍流闭合与 P1 辐射传热求解连续性、动量、总焓、组分 $Y _ {\text{CO} _ 2}$ 与入射辐射强度 $G$。
+OpenFOAM Foundation v13 的 `multicomponentFluid` 求解器在 Carbonfly 默认工程参考绝对压力 $p _ {\text{ref}} = 100{,}000\text{ Pa}$ 下，将空气与二氧化碳视为二元理想气体，联立 RNG $k\text{-}\varepsilon$ 湍流闭合与 P1 辐射传热求解连续性、动量、显焓、组分 $Y _ {\text{CO} _ 2}$ 与入射辐射强度 $G$。
 
 $$\frac{\partial \rho}{\partial t} + \nabla \cdot (\rho \mathbf{u}) = 0$$
 
-$$\frac{\partial (\rho \mathbf{u})}{\partial t} + \nabla \cdot (\rho \mathbf{u}\mathbf{u}) = -\nabla p_{\text{rgh}} - (\mathbf{g} \cdot \mathbf{x})\nabla \rho + \nabla \cdot \boldsymbol{\tau}_{\text{eff}}$$
+$$\frac{\partial (\rho \mathbf{u})}{\partial t} + \nabla \cdot (\rho \mathbf{u}\mathbf{u}) = -\nabla p_{\text{rgh}} - (\mathbf{g} \cdot \mathbf{x})\nabla \rho + \nabla \cdot \left[(\mu + \mu_t)\left(\nabla \mathbf{u} + (\nabla \mathbf{u})^T - \frac{2}{3}(\nabla \cdot \mathbf{u})\mathbf{I}\right)\right]$$
+
+$$\frac{\partial (\rho h)}{\partial t} + \nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot \left[\left(\alpha + \frac{\mu_t}{\text{Pr}_t}\right)\nabla h\right] + \kappa (G - 4\sigma T^4)$$
 
 $$\frac{\partial (\rho Y_{\text{CO}_2})}{\partial t} + \nabla \cdot (\rho \mathbf{u} Y_{\text{CO}_2}) = \nabla \cdot \left[\left(\rho D_{\text{CO}_2} + \frac{\mu_t}{\text{Sc}_t}\right)\nabla Y_{\text{CO}_2}\right]$$
 
-湍流施密特数取 $\text{Sc} _ t = 0.7$，湍流普朗特数取 $\text{Pr} _ t = 0.85$。按 $M _ {\text{air}} = 28.9647\text{ g/mol}$ 与 $M _ {\text{CO} _ 2} = 44.01\text{ g/mol}$ 换算， $400\text{ ppm}$、 $1{,}000\text{ ppm}$ 与 $46{,}000\text{ ppm}$ 分别对应质量分数 $6.0765 \times 10^{-4}$、 $1.5186 \times 10^{-3}$ 与 $6.8263 \times 10^{-2}$。
+$$-\nabla \cdot \left(\frac{1}{3\kappa}\nabla G\right) = \kappa \left(4\sigma T^4 - G\right)$$
+
+连续性与组分方程量纲为 $\text{kg/(m}^3\cdot\text{s)}$，动量方程量纲为 $\text{N/m}^3$，显焓与辐射方程量纲为 $\text{W/m}^3$。显焓层流动力热扩散系数 $\alpha = \lambda / c_p$ 与 $\mu_t / \text{Pr}_t$ 同为 $\text{kg/(m}\cdot\text{s)}$，湍流施密特数 $\text{Sc} _ t = 0.7$，湍流普朗特数 $\text{Pr} _ t = 0.85$，P1 辐射介质吸收系数 $\kappa = 0.98\text{ m}^{-1}$ 与壁面发射率 $0.98$ 沿用 Carbonfly 默认灰体简化设定，Stefan-Boltzmann 常数 $\sigma = 5.670374419 \times 10^{-8}\text{ W/(m}^2\cdot\text{K}^4)$。按 $M _ {\text{air}} = 28.9647\text{ g/mol}$ 与 $M _ {\text{CO} _ 2} = 44.01\text{ g/mol}$ 换算， $400\text{ ppm}$、 $1{,}000\text{ ppm}$ 与 $46{,}000\text{ ppm}$ 分别对应质量分数 $6.0765 \times 10^{-4}$、 $1.5186 \times 10^{-3}$ 与 $6.8263 \times 10^{-2}$。
 
 送风名义流量为 $Q _ {\text{in}} = 0.36 \times 0.05 = 0.018\text{ m}^3/\text{s}$ 即 $64.8\text{ m}^3/\text{h}$。换气次数为 $\text{ACH} = 1.357\text{ h}^{-1}$，名义时间常数 $\tau_n \approx 2{,}653\text{ s}$。双人总呼气流量为 $Q _ {\text{breath}} = 14.4\text{ L/min} = 2.4 \times 10^{-4}\text{ m}^3/\text{s}$。常密度充分混合箱式假设下总进风流量为 $Q _ {\text{tot}} = Q _ {\text{in}} + Q _ {\text{breath}} = 0.01824\text{ m}^3/\text{s}$，稳态平衡浓度如下。
 
@@ -36,17 +40,41 @@ $$C_\infty = \frac{Q_{\text{in}} C_{\text{sup}} + Q_{\text{breath}} C_{\text{exh
 
 本算例初始浓度 $C_0 = 1{,}000.0\text{ ppm}$ 恰好等于理论平衡点 $C _ \infty$。理想混合模型下全室平均浓度恒定保持 $1{,}000.0\text{ ppm}$。因此三维瞬态解对 $1{,}000.0\text{ ppm}$ 的偏离直接反映低温送风密度差、热羽流浮升排污与局部滞留效应。
 
-### 双节点热调节方程
+### 清醒与睡眠双节点热生理微分模型
 
-Gagge et al. (1971, 1986) 双节点模型将人体划分为核心层与皮肤层两个热容节点。方程联立求解血管舒缩血流量 $m _ {\text{bl}}$、排汗蒸发散热 $E _ {\text{rsw}}$、显热散热 $Q _ {\text{sensible}}$ 以及呼吸传热传质。
+`butterfly_carbonfly.comfort` 实现了纯 Python 版本的 Gagge et al. (1971, 1986) 清醒双节点模型 `gagge_two_node` 与 Yan et al. (2022) 睡眠双节点模型 `gagge_two_node_sleep`。模型将人体抽象为核心层与皮肤层两个同心热容节点，皮肤层质量占比记为 $\alpha$，核心层占比为 $1 - \alpha$，两节点瞬态能量平衡方程写为如下常微分方程组。
 
-$$C_{\text{cr}} \frac{d T_{\text{core}}}{dt} = M - W - Q_{\text{res}} - C_{\text{res}} - (5.28 + 1.163\thinspace m_{\text{bl}})(T_{\text{core}} - T_{\text{skin}})$$
+$$C_{\text{cr}} \frac{d T_{\text{core}}}{dt} = S_{\text{cr}} = M - W - Q_{\text{res}} - C_{\text{res}} - (5.28 + 1.163\thinspace m_{\text{bl}})(T_{\text{core}} - T_{\text{skin}})$$
 
-$$C_{\text{sk}} \frac{d T_{\text{skin}}}{dt} = (5.28 + 1.163\thinspace m_{\text{bl}})(T_{\text{core}} - T_{\text{skin}}) - \frac{T_{\text{skin}} - T_{\text{op}}}{R_a + R_{\text{clo}}} - E_{\text{skin}}$$
+$$C_{\text{sk}} \frac{d T_{\text{skin}}}{dt} = S_{\text{sk}} = (5.28 + 1.163\thinspace m_{\text{bl}})(T_{\text{core}} - T_{\text{skin}}) - Q_{\text{sensible}} - E_{\text{skin}}$$
 
-方程中 $C _ {\text{cr}}$ 与 $C _ {\text{sk}}$ 分别为核心层与皮肤层单位体表面积等效热容，单位为 $\text{J/(m}^2\cdot\text{K)}$。$M$ 为代谢产热率，$W$ 为对外机械功，$Q _ {\text{res}}$ 与 $C _ {\text{res}}$ 分别为呼吸潜热与显热散失，$E _ {\text{skin}}$ 为皮肤排汗与扩散总蒸发散热通量，五项热通量单位均为 $\text{W/m}^2$。核皮间综合换热系数 $5.28 + 1.163\thinspace m _ {\text{bl}}$ 单位为 $\text{W/(m}^2\cdot\text{K)}$，其中 $5.28\text{ W/(m}^2\cdot\text{K)}$ 为基础组织导热系数，$m _ {\text{bl}}$ 为皮肤血流量，单位为 $\text{L/(h}\cdot\text{m}^2)$，系数 $1.163\text{ W}\cdot\text{h/(L}\cdot\text{K)}$ 为血液比热容换算因子。$T _ {\text{op}}$ 为操作温度，单位为 $^\circ\text{C}$，$R_a$ 与 $R _ {\text{clo}}$ 分别为外表面空气层综合热阻与服装热阻，单位均为 $\text{m}^2\cdot\text{K/W}$。
+式中热储蓄率 $S _ {\text{cr}}$、$S _ {\text{sk}}$、总代谢产热率 $M$、对外机械功 $W$、呼吸潜热与显热散失 $Q _ {\text{res}}$、$C _ {\text{res}}$、皮肤显热散失 $Q _ {\text{sensible}}$ 及皮肤总蒸发散失 $E _ {\text{skin}}$ 单位均为 $\text{W/m}^2$。核皮间综合导热系数 $5.28 + 1.163\, m _ {\text{bl}}$ 单位为 $\text{W/(m}^2\cdot\text{K)}$，其中基础组织导热为 $5.28\text{ W/(m}^2\cdot\text{K)}$，皮肤血流率 $m _ {\text{bl}}$ 单位为 $\text{L/(h}\cdot\text{m}^2)$，血液比热容换算系数为 $1.163\text{ W}\cdot\text{h/(L}\cdot\text{K)}$。呼吸散热按 $Q _ {\text{res}} = 0.0023\, M(44.0 - p_a)$ 与 $C _ {\text{res}} = 0.0014\, M(34.0 - T_a)$ 计算，饱和水蒸气分压取 $p _ {\text{sat}}(T) = \exp[18.6686 - 4030.183/(T + 235.0)]$，单位为 $\text{torr}$，环境水蒸气分压 $p_a = (\text{RH}/100)\, p _ {\text{sat}}(T_a)$。
 
-清醒坐姿模型默认积分 60 分钟，服装面积系数为 $f _ {a,\text{cl}} = 1 + 0.15 I _ {\text{clo}}$，有效辐射面积比为 $0.70$。卧姿睡眠调用 Yan et al. (2022) 修正模型，采用入睡初期约 $1.10\text{ met}$ 代谢率多项式与核心基准温度 $37.02\thinspace^\circ\text{C}$。被褥厚度 $d _ {\text{quilt}}$ 单位为 cm，修正面积系数为 $f _ {a,\text{cl}} = 0.0308\thinspace d _ {\text{quilt}} + 0.7695$。当 $d _ {\text{quilt}} = 3.0\text{ cm}$ 时 $f _ {a,\text{cl}} = 0.8619$，较清醒坐姿低约 $20$%。对流换热采用 $h_c = 4.4854\thinspace|T _ {\text{skin}} - T_a|^{0.2740}\thinspace v _ {\text{eff}}^{0.1242}$，其中 $h_c$ 单位为 $\text{W/(m}^2\cdot\text{K)}$，$T_a$ 为局部空气干球温度（单位 $^\circ\text{C}$），$v _ {\text{eff}} = \max(|\mathbf{u}|, 0.10)\text{ m/s}$ 为施加低风速下限保护后的有效空气风速，辐射面积因子为 $0.72$。
+按人体组织比热容 $0.97\text{ W}\cdot\text{h/(kg}\cdot\text{K)}$，两节点热容分别为 $TC _ {\text{sk}} = 0.97\,\alpha\, m_b$ 与 $TC _ {\text{cr}} = 0.97\,(1 - \alpha)\, m_b$，单位为 $\text{W}\cdot\text{h/K}$，折合单位体表面积热容 $C _ {\text{sk}} = 3600\, TC _ {\text{sk}} / A_D$ 与 $C _ {\text{cr}} = 3600\, TC _ {\text{cr}} / A_D$，单位 $\text{J/(m}^2\cdot\text{K)}$。代码以 $\Delta t = 1\text{ min}$ 为步长显式推进，单步温升为 $\Delta T _ {\text{sk}} = (S _ {\text{sk}} A_D)/(60\, TC _ {\text{sk}})$ 与 $\Delta T _ {\text{cr}} = (S _ {\text{cr}} A_D)/(60\, TC _ {\text{cr}})$，清醒模式默认积分 `60` 分钟达到标准暴露平衡，默认体重 $m_b = 70.0\text{ kg}$、体表面积 $A_D = 1.8258\text{ m}^2$、代谢换算系数 $1\text{ met} = 58.2\text{ W/m}^2$。
+
+热生理调节由皮肤、核心与平均体温 $T_b = \alpha T _ {\text{skin}} + (1 - \alpha) T _ {\text{core}}$ 相对中性设定点的偏差信号驱动。清醒模式设定 $T _ {\text{sk,n}} = 33.7\thinspace^\circ\text{C}$、$T _ {\text{cr,n}} = 36.8\thinspace^\circ\text{C}$、初值 $\alpha_0 = 0.1$、$T _ {b,\text{n}} = 36.49\thinspace^\circ\text{C}$ 与中性血流率 $m _ {\text{bl,n}} = 6.3\text{ L/(h}\cdot\text{m}^2)$。定义暖冷控制信号 $\text{WSIG} _ {\text{sk}} = \max(T _ {\text{skin}} - T _ {\text{sk,n}}, 0)$、$\text{CSIG} _ {\text{sk}} = \max(T _ {\text{sk,n}} - T _ {\text{skin}}, 0)$、$\text{WSIG} _ {\text{cr}} = \max(T _ {\text{core}} - T _ {\text{cr,n}}, 0)$、$\text{CSIG} _ {\text{cr}} = \max(T _ {\text{cr,n}} - T _ {\text{core}}, 0)$ 与 $\text{WSIG}_b = \max(T_b - T _ {b,\text{n}}, 0)$，血管舒缩、调节性出汗与寒战产热遵循下式。
+
+$$m_{\text{bl}} = \text{clip}\!\left(\frac{6.3 + 120.0\,\text{WSIG}_{\text{cr}}}{1 + 0.5\,\text{CSIG}_{\text{sk}}},\; 0.5,\; 90.0\right), \qquad \alpha = 0.0417737 + \frac{0.7451833}{m_{\text{bl}} + 0.585417}$$
+
+$$m_{\text{rsw}} = \min\!\left(170.0\,\text{WSIG}_b \exp\!\left(\frac{\text{WSIG}_{\text{sk}}}{10.7}\right),\; 500.0\right), \qquad E_{\text{rsw}} = 0.68\, m_{\text{rsw}}, \qquad M_{\text{shiv}} = 19.4\,\text{CSIG}_{\text{sk}}\,\text{CSIG}_{\text{cr}}$$
+
+式中血管舒张增益 $C _ {\text{dil}} = 120.0\text{ L/(h}\cdot\text{m}^2\cdot\text{K)}$，血管收缩增益 $C _ {\text{str}} = 0.5\text{ K}^{-1}$，出汗增益 $C _ {\text{sw}} = 170.0\text{ g/(h}\cdot\text{m}^2\cdot\text{K)}$，汗液汽化潜热系数 $0.68\text{ W}\cdot\text{h/g}$，每步更新总产热 $M = RM + M _ {\text{shiv}}$，其中净代谢率 $RM = (\text{met} - w _ {\text{me}}) \times 58.2\text{ W/m}^2$。
+
+显热与潜热传递由服装热阻 $R _ {\text{clo}} = 0.155\, I _ {\text{clo}}$、服装面积系数 $f _ {a,\text{cl}}$、对流换热系数 $h_c$ 与辐射换热系数 $h_r$ 共同决定。显热通量为 $Q _ {\text{sensible}} = (T _ {\text{skin}} - T _ {\text{op}})/(R_a + R _ {\text{clo}})$，其中 $R_a = 1/[f _ {a,\text{cl}}(h_r + h_c)]$，操作温度 $T _ {\text{op}} = (h_r T_r + h_c T_a)/(h_r + h_c)$。在 Lewis 比 $LR = 2.2 / (p _ {\text{atm}} / 101325)$ 与着装透湿效率 $i _ {\text{cl}} = 0.45$ 条件下，空气层与服装蒸发阻力分别为 $R _ {e,a} = 1/(LR\, f _ {a,\text{cl}}\, h_c)$ 与 $R _ {e,\text{cl}} = R _ {\text{clo}}/(LR\, i _ {\text{cl}})$，单位 $\text{m}^2\cdot\text{torr/W}$。最大蒸发能力 $E _ {\max} = [p _ {\text{sat}}(T _ {\text{skin}}) - p_a]/(R _ {e,a} + R _ {e,\text{cl}})$，皮肤湿润度 $w = \min(0.06 + 0.94\, E _ {\text{rsw}}/E _ {\max}, w _ {\max})$，着装时上限 $w _ {\max} = 0.59\, v _ {\text{eff}}^{-0.08}$，有效风速 $v _ {\text{eff}} = \max(\lvert \mathbf{u} \rvert, 0.10)\text{ m/s}$，扩散蒸发 $E _ {\text{diff}} = w E _ {\max} - E _ {\text{rsw}}$，皮肤总蒸发散热 $E _ {\text{skin}} = E _ {\text{rsw}} + E _ {\text{diff}}$。
+
+清醒模型取 $f _ {a,\text{cl}} = 1 + 0.15\, I _ {\text{clo}}$，对流系数为 $h_c = \max[3.0\, p _ {\text{rel}}^{0.53},\; 8.600001\,(v _ {\text{eff}}\, p _ {\text{rel}})^{0.53},\; 5.66\,(\text{met} - 0.85)^{0.39}]$，其中无量纲气压 $p _ {\text{rel}} = p _ {\text{atm}}/101325$，第三项活动对流仅在 $\text{met} > 0.85$ 时生效。辐射系数 $h_r = 4 \times 0.95\,\sigma [(T _ {\text{cl}} + T_r)/2 + 273.15]^3 (A_r/A_D)$，式中 $\sigma = 5.6697 \times 10^{-8}\text{ W/(m}^2\cdot\text{K}^4)$，坐姿有效辐射面积比 $A_r/A_D = 0.70$，站姿取 $0.73$，每分钟内循环迭代服装表面温度 $T _ {\text{cl}}$ 至步差不超过 $0.01\thinspace^\circ\text{C}$。标准有效温度 `SET` 由标准参考环境即 $\text{RH} = 50\%$、静风与标准着装 $I _ {\text{clo},s} = 1.52/(\text{met} - w _ {\text{me}}/58.2 + 0.6944) - 0.1835$ 下的等效皮肤总散热 $Q _ {\text{skin}} = Q _ {\text{sensible}} + E _ {\text{skin}} = h _ {d,s}(T _ {\text{skin}} - \text{SET}) + w\, h _ {e,s}[p _ {\text{sat}}(T _ {\text{skin}}) - 0.5\, p _ {\text{sat}}(\text{SET})]$ 割线法求解。清醒 `PMV_Gagge` 定义为 $(0.303 e^{-0.036 M} + 0.028)(E _ {\text{req}} - E _ {\text{comfort}} - E _ {\text{diff}})$，其中 $E _ {\text{req}} = RM - Q _ {\text{res}} - C _ {\text{res}} - Q _ {\text{sensible}}$，$E _ {\text{comfort}} = \max[0.42(RM - 58.2), 0]$。
+
+卧姿睡眠支路调用 `gagge_two_node_sleep`，对应 Yan et al. (2022) 针对睡眠态的五项精确修正。第一，尽管夜间深睡阶段人体代谢率可随睡眠时长逐步降至约 $0.7\text{ met}$，仓库实现与上游 `pythermalcomfort` 及 Carbonfly 对齐，在入睡起点 $\tau = -1/60\text{ h}$ 处默认取单步 `ltime = 1` 分钟，按 Yan et al. (2022) 五次代谢多项式与二次核心基准温度多项式求值。
+
+$$\text{met}(\tau) = -5.75\times 10^{-13}\tau^5 + 7.85521\times 10^{-10}\tau^4 - 3.9173563\times 10^{-7}\tau^3 + 8.7620232151\times 10^{-5}\tau^2 - 8.801558913211\times 10^{-3}\tau + 1.09952538864493$$
+
+$$T_{\text{cr,n}}(\tau) = 0.022234\,\tau^2 - 0.27677\,\tau + 37.02$$
+
+代入 $\tau = -1/60\text{ h}$ 得入睡初期代谢率 $\text{met} \approx 1.0997\text{ met}$ 与中性核心温度 $T _ {\text{cr,n}} \approx 37.0246\thinspace^\circ\text{C}$，皮肤与体温中性点维持 $33.7\thinspace^\circ\text{C}$ 与 $36.49\thinspace^\circ\text{C}$。第二，体表面积改用 Mosteller 公式 $A_D = \sqrt{H _ {\text{cm}} m_b / 3600}$，默认身高 $1.7\text{ m}$、体重 $65.0\text{ kg}$，对应 $A_D \approx 1.752\text{ m}^2$。第三，计入床垫接触遮蔽与被褥厚度 $d _ {\text{quilt}}$，厚度单位为 $\text{cm}$，将服装面积系数修正为 $f _ {a,\text{cl}} = \max(0.1,\; 0.0308\, d _ {\text{quilt}} + 0.7695)$，当 $d _ {\text{quilt}} = 3.0\text{ cm}$ 时 $f _ {a,\text{cl}} = 0.8619$，较清醒坐姿 `0.5 clo` 的 `1.075` 低约 `20%`，而热阻 $R _ {\text{clo}} = 0.155\, I _ {\text{clo}}$ 由 `_clo_` 输入指定，代码未另设床垫导热并联支路。第四，仰卧对流与辐射换热系数分别改为如下经验关系。
+
+$$h_c = \max\!\left(0.5,\; 4.4854\,\max\!\left(\lvert T_{\text{skin}} - T_a \rvert, 10^{-3}\right)^{0.2740} v_{\text{eff}}^{0.1242}\right), \qquad h_r = 4\sigma \left(\frac{T_{\text{cl}} + T_r}{2} + 273.15\right)^3 \times 0.72$$
+
+第五，在指标输出上，`gagge_two_node_sleep` 同样按标准参考环境迭代求解 `SET`，并按净代谢 $R_n = M - W$ 定义下界 $T _ {bm,l} = (0.194/58.15) R_n + 36.301$ 与上界 $T _ {bm,h} = (0.347/58.15) R_n + 36.669$，输出分段热感觉投票 `t_sens` 与不舒适度 `disc`。当 $T _ {bm,l} \le T_b < T _ {bm,h}$ 时 $t _ {\text{sens}} = 4.7\, w _ {\max}(T_b - T _ {bm,l})/(T _ {bm,h} - T _ {bm,l})$，超出区间则按斜率 $0.4685\text{ K}^{-1}$ 线性外推；不舒适度定义为 $\text{disc} = 4.7(E _ {\text{rsw}} - E _ {\text{comfort}})/(E _ {\max} w _ {\max} - E _ {\text{comfort}} - E _ {\text{diff}})$，若结果小于零则回退为 `t_sens`。`evaluate_spatial_gagge` 在睡眠模式下将 `pmv_gagge` 显式置空且不计算 Fanger PPD，以避免将清醒稳态 PMV 标度误用于睡眠热生理状态。
 
 ## 2. 卧姿与坐姿人体的几何和呼吸边界
 
@@ -253,12 +281,12 @@ $X = 2.35\text{ m}$ 切片均值较全室体均值高约 `20` 至 `32 ppm`，末
 | 卧姿睡眠皮肤温度 `T_skin` °C | `33.55` | `33.62` | `33.62` | `33.89` |
 | 卧姿睡眠核心温度 `T_core` °C | `37.03` | `37.03` | `37.03` | `37.03` |
 
-表中的 `22.77 °C` 和 `0.089 m/s` 是剖面气温和风速的空间均值。热舒适支路逐点计算，再汇总结果。清醒支路得到的平均皮肤温度为 `33.33 °C`，平均核心温度为 `36.86 °C`，`PMV_Gagge` 均值为 `−0.21`。这里的 `60 min` 是清醒双节点模型的积分时长，流场仍取自 `600.03 s` 这一帧。
+表中的 `22.77 °C` 和 `0.089 m/s` 是剖面气温和风速的空间均值。热舒适支路逐点计算，再汇总结果。清醒支路经 `60 min` 积分得到的平均皮肤温度为 `33.33 °C`，平均核心温度为 `36.86 °C`，`PMV_Gagge` 均值为 `-0.21`，其流场输入均取自 `600.03 s` 这一瞬态帧。
 
-睡眠支路考虑床垫遮蔽与 `3.0 cm` 被褥覆盖，面积系数为 `0.8619`。剖面平均皮肤温度为 `33.62 °C`，极差仅 `0.34 °C`。核心温度按表中精度均为 `37.03 °C`。睡眠模型的热感觉 `t_sens` 介于 `+1.04` 与 `+1.28`，均值为 `+1.09`。
+睡眠支路按 `ltime = 1` 分钟步评估入睡起点状态，在床垫遮蔽与 `3.0 cm` 被褥覆盖下取面积系数 `0.8619`。受核心层高热容与 $37.025\thinspace^\circ\text{C}$ 入睡中性核心设定点锚定，剖面各点核心温度按两位小数精度均保持在 `37.03 °C`，平均皮肤温度为 `33.62 °C` 且极差仅 `0.34 °C`。由此得到的平均体温 $T_b \approx 36.68\thinspace^\circ\text{C}$ 高于该代谢率下的下界 $T _ {bm,l} \approx 36.52\thinspace^\circ\text{C}$，因此睡眠热感觉 `t_sens` 处于 `+1.04` 至 `+1.28` 之间，均值为 `+1.09`，不舒适度 `disc` 均值为 `+0.87`。
 
 > [!NOTE]
-> 清醒和睡眠支路的剖面平均 `SET` 分别为 `22.08 °C` 和 `19.32 °C`，相差 `2.76 °C`。这两个值表示各模型按参考环境折算出的等效温度。睡眠支路同时给出了较高的皮肤温度和正的热感觉值，因此不能把这 `2.76 °C` 解释成床边实际空气更冷，或仅凭它判断睡眠者感觉更冷。
+> 清醒和睡眠支路的剖面平均 `SET` 分别为 `22.08 °C` 和 `19.32 °C`，相差 `2.76 °C`。两项指标各自在对应标准参考环境中由皮肤总散热 $Q _ {\text{skin}}$ 折算得出。睡眠支路因 $f _ {a,\text{cl}} = 0.8619$ 较小且仰卧对流系数较低，外表面干热通量较小，折算出的等效 `SET` 偏低，但体内同时维持了更高的皮肤温度 `33.62 °C` 与正向热感觉 `+1.09`，因此不能将这 `2.76 °C` 的 `SET` 差值误解为床边空气更冷或睡眠者感觉偏冷。
 
 ### 七套 IAQ 标准分级对照
 

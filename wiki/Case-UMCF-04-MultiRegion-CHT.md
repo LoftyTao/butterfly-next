@@ -18,31 +18,45 @@ Grasshopper 案例 [`UMCF_04_multiRegion_foamMultiRun_CHT.gh`](../examples/grass
 
 ### 空气区域微气候控制方程
 
-稳态多区域求解中，上部 `air` 区域运行 `urbanMicroclimate` 模块，采用 `heRhoThermo`、`incompressiblePerfectGas` 与带大气粗糙壁面处理的标准 $k\text{-}\varepsilon$ 湍流模型。方程组联立求解连续性、动量、显焓 $h$ 与空气水汽比湿 $w$。
+在 OpenFOAM Foundation v13 多区域求解器 `foamMultiRun` 框架下，根级 `system/controlDict` 通过 `regionSolvers` 将上部 `air` 区域映射至 `urbanMicroclimate` 模块，将下部 `ground_solid` 区域映射至 `solid` 模块，并由根级 `system/fvSolution` 中的外循环 `PIMPLE` 参数 `nOuterCorrectors` 与 `nEnergyCorrectors` 协调流固迭代耦合。上部 `air` 区域采用 `heRhoThermo`、`incompressiblePerfectGas` 与带大气粗糙壁面处理的标准 $k\text{-}\varepsilon$ 湍流模型，稳态下联立求解连续性、动量、显焓 $h$、水汽比湿 $w$ 与湍流输运方程。
 
 $$\nabla \cdot (\rho \mathbf{u}) = 0$$
 
 $$\nabla \cdot (\rho \mathbf{u}\mathbf{u}) = -\nabla p_{\text{rgh}} - (\mathbf{g} \cdot \mathbf{x})\nabla \rho + \nabla \cdot \left[\mu_{\text{eff}}\left(\nabla \mathbf{u} + (\nabla \mathbf{u})^T - \frac{2}{3}(\nabla \cdot \mathbf{u})\mathbf{I}\right)\right]$$
 
-$$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h) + S_{\text{solar}} + S_{\text{lat}}, \qquad \nabla \cdot (\rho \mathbf{u} w) = \nabla \cdot (D_{\text{eff}} \nabla w) + S_w$$
+$$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot (\alpha_{\text{eff}} \nabla h) + S_{h,\text{solar}} + S_{h,\text{grass}}, \qquad \nabla \cdot (\rho \mathbf{u} w) = \nabla \cdot (D_{\text{eff}} \nabla w) + S_{w,\text{grass}}$$
 
-贴近交界面 `air_to_ground_solid` 的第一层空气单元承受太阳短波加热与草地蒸腾冷却。`solarLoadModel` 将辐照度 $I _ {\text{solar}} = 500.0\text{ W/m}^2$ 按面元面积 $A_i$ 折算为体积热源 $P _ {\text{solar}, i} = I _ {\text{solar}} A_i$，`160 m²` 地表总短波功率为 `80,000 W`。`simpleGrass` 设定草高 $h_g = 0.1\text{ m}$、叶面积指数 $\text{LAI} = 2.0$、土壤含水率 $\theta_s = 0.5$ 与夏季典型草地气孔阻力参考值 $r_s = 200\text{ s/m}$，空气动力学阻力为 $r_a = 131.035\sqrt{h_g / |\mathbf{u} _ c|}$，其中 `131.035` 为基于叶片与冠层层流边界层传质关联式的经验常数（量纲 $\text{s}^{1/2}/\text{m}$）。汽化潜热取 $\lambda = 2.5 \times 10^6\text{ J/kg}$，蒸散公式前沿系数 `0.5` 为有效蒸发面积与单面气孔经验折减因子。
+上式采用一致的质量基动态扩散率量纲约定，其中动量方程有效动力黏度 $\mu_{\text{eff}} = \mu + \mu_t$，显焓方程质量基动态有效热扩散率 $\alpha_{\text{eff}}$ 与比湿方程质量基动态有效质量扩散率 $D_{\text{eff}}$ 分别为
 
-$$h_{cm} = \frac{\rho_a R_a}{p R_v (r_a + r_s)}, \qquad \dot{m}_{v,i} = 0.5\thinspace\theta_s\thinspace\text{LAI}\thinspace h_{cm}\max\big(p_{v,\text{sat}}(T_c) - p_v,\thinspace 0\big)\thinspace A_i, \qquad Q_{\text{lat}, i} = -\lambda \dot{m}_{v,i}$$
+$$\alpha_{\text{eff}} = \frac{\mu}{\text{Pr}} + \frac{\mu_t}{\text{Pr}_t} = \frac{\kappa}{c_p} + \frac{\rho \nu_t}{\text{Pr}_t}, \qquad D_{\text{eff}} = \rho D_m + \frac{\mu_t}{\text{Sc}_t} = \rho D_m + \frac{\rho \nu_t}{\text{Sc}_t} \qquad \left[\text{kg/(m}\cdot\text{s)}\right]$$
 
-### 固体导热与交界面连续条件
+式中水汽分子扩散系数 $D_m = 2.5 \times 10^{-5}\text{ m}^2/\text{s}$，湍流施密特数 $\text{Sc}_t = 0.7$，由此显焓方程各项量纲统一为 $\text{W/m}^3$，比湿方程各项统一为 $\text{kg}/(\text{m}^3\cdot\text{s})$。
 
-下部 `ground_solid` 区域运行 `solid` 模块，采用 `heSolidThermo`、`constIsoSolid` 与 `eConst` 热物性，稳态下求解傅里叶热传导方程。
+贴近交界面 `air_to_ground_solid` 的第一层空气控制体 $c$（体积为 $V_c$，本例 `1.0 m` 立方单元下 $V_c = 1.0\text{ m}^3$）承受短波太阳加热与草地蒸腾冷却。`solarLoadModel` 按补丁面元面积 $A_f$（单位 $\text{m}^2$）计算单面元短波注入功率 $Q_{\text{sol},f} = I_{\text{solar}} A_f$（单位 $\text{W}$），`160 m²` 地表在 $I_{\text{solar}} = 500.0\text{ W/m}^2$ 下总短波功率为 `80,000 W`。`simpleGrass` 设定草高 $h_g = 0.1\text{ m}$、叶面积指数 $\text{LAI} = 2.0$、土壤含水率 $\theta_s = 0.5$ 与气孔阻力 $r_s = 200\text{ s/m}$，空气动力学阻力 $r_a = 131.035\sqrt{\max(h_g,\thinspace 0.01) / \max(|\mathbf{u}_c|,\thinspace\epsilon_{\text{small}})}$（单位 $\text{s/m}$，经验常数 `131.035` 量纲 $\text{s}^{1/2}/\text{m}$）。饱和水汽压 $p_{v,\text{sat}}(T_c)$（单位 $\text{Pa}$）由 Hyland-Wexler 液态水关联式计算，当地水汽分压 $p_v(w_c) = p w_c / (R_a / R_v + w_c)$，参考热物性取 $p = 101{,}325\text{ Pa}$、$\rho_a = 1.225\text{ kg/m}^3$、$R_a = 287.042\text{ J/(kg}\cdot\text{K)}$、$R_v = 461.524\text{ J/(kg}\cdot\text{K)}$ 与汽化潜热 $\lambda = 2.5 \times 10^6\text{ J/kg}$。单面元蒸散质量流率 $\dot{m}_{v,f}$、潜热功率 $Q_{\text{lat},f}$ 及除以单元体积 $V_c$ 后注入微分控制方程右端的体积源项表达如下
 
-$$\nabla \cdot (\kappa_s \nabla T_s) = 0$$
+$$h_{cm} = \frac{\rho_a R_a}{p R_v (r_a + r_s)} \quad \left[\text{kg/(m}^2\cdot\text{s}\cdot\text{Pa)}\right], \qquad \dot{m}_{v,f} = 0.5\thinspace\theta_s\thinspace\text{LAI}\thinspace h_{cm}\max\left(p_{v,\text{sat}}(T_c) - p_v(w_c),\thinspace 0\right) A_f \quad [\text{kg/s}]$$
 
-在共形配对壁面 `air_to_ground_solid` 与 `ground_solid_to_air` 上， $z = 0\text{ m}$ 处的 `coupledTemperature` 边界条件强制维持两侧温度与法向热流连续。
+$$S_{h,\text{solar},c} = \frac{1}{V_c}\sum_{f \in \mathcal{F}_{\text{sol}}(c)} I_{\text{solar}} A_f, \qquad S_{h,\text{grass},c} = \frac{1}{V_c}\sum_{f \in \mathcal{F}_{\text{grass}}(c)} (-\lambda \dot{m}_{v,f}) \quad [\text{W/m}^3], \qquad S_{w,\text{grass},c} = \frac{1}{V_c}\sum_{f \in \mathcal{F}_{\text{grass}}(c)} \dot{m}_{v,f} \quad \left[\text{kg/(m}^3\cdot\text{s)}\right]$$
 
-$$T_{\text{air}}\big|_{z = 0^+} = T_{\text{solid}}\big|_{z = 0^-}, \qquad -\kappa_{\text{eff,air}} \frac{\partial T_{\text{air}}}{\partial z}\Big|_{z = 0^+} = -\kappa_s \frac{\partial T_{\text{solid}}}{\partial z}\Big|_{z = 0^-}$$
+### 固体导热与流固共轭交界面离散耦合机理
 
-界面温度由空气侧和土壤侧的热导权重共同决定。沿交界面检查温度时，需将同一位置的两个面配对，不能直接用界面上下两个单元中心的温差判断接触面是否连续。
+下部 `ground_solid` 区域运行 OpenFOAM v13 `solid` 模块，热物性组合为 `heSolidThermo`、`constIsoSolid`、`eConst`、`rhoConst` 与 `sensibleInternalEnergy`，以显内能 $e$（满足 $\mathrm{d}e = C_v\thinspace\mathrm{d}T_s$）为基本求解变量。一般瞬态工况下固体能量守恒方程为
 
-行人热舒适取样位于空气侧 `1.5 m` 高度。`BF Spatial UTCI` 读取气温和水汽含量换算相对湿度，按 $v_{10}=\max(0.5,1.5v_{\mathrm{ped}})$ 将局地风速折算到 `10 m` 高度，单位为 `m/s`。Bröde 等（2012）多项式所需的平均辐射温度在此统一取 `42.0 °C`。这是人体所处环境的辐射输入，地表温度则由两区的传热计算给出。气象数据的接入方式见[室外辐射联算](Case-Workflow-03-Outdoor-UMCF-HB-Radiance.md)。
+$$\frac{\partial (\rho_s e)}{\partial t} = \nabla \cdot (\kappa_s \nabla T_s) = \nabla \cdot \left(\frac{\kappa_s}{C_v}\nabla e\right) \qquad \Longleftrightarrow \qquad \rho_s C_v \frac{\partial T_s}{\partial t} = \nabla \cdot (\kappa_s \nabla T_s)$$
+
+其中 $\alpha_s = \kappa_s / C_v$（单位 $\text{kg/(m}\cdot\text{s)}$）为质量基固体热扩散率。本算例在 `system/ground_solid/fvSchemes` 中配置稳态时间格式 `steadyState`，非稳态蓄热项 $\rho_s C_v \partial T_s / \partial t$ 为零，方程退化为三维定常傅里叶导热方程 $\nabla \cdot (\kappa_s \nabla T_s) = 0$，并在离散阶段对显内能 $e$ 采用 `PCG + DIC` 求解（方程欠松弛因子 `0.7`）。这也是下文固体区残差表监测显内能 $e$ 的原因。
+
+经联合母块拆分后，空气侧 `air_to_ground_solid` 与土壤侧 `ground_solid_to_air` 在 $z = 0\text{ m}$ 交界面 $\Gamma$ 处构成一一共形配对的 `mappedWall` 补丁，双方均施加 `coupledTemperature` 边界条件以同时满足界面温度连续与法向热流密度守恒
+
+$$T_{\text{air}}\big|_{\Gamma} = T_{\text{solid}}\big|_{\Gamma} = T_\Gamma, \qquad -\kappa_{\text{eff,air}} \frac{\partial T_{\text{air}}}{\partial n}\Big|_{\Gamma} = -\kappa_s \frac{\partial T_{\text{solid}}}{\partial n}\Big|_{\Gamma}$$
+
+式中空气侧有效导热系数为 $\kappa_{\text{eff,air}} = c_p \alpha_{\text{eff}} = \kappa + c_p \mu_t / \text{Pr}_t$（单位 $\text{W/(m}\cdot\text{K)}$），近壁面结合 `compressible::alphatWallFunction` 计算壁面有效热导。在有限体积法离散中，设两侧相邻单元中心到交界面的法向距离分别为 $\delta_f$ 与 $\delta_s$（本例 `1.0 m` 立方单元下 $\delta_f = \delta_s = 0.5\text{ m}$），定义空气侧与土壤侧法向面热导分别为 $K_f = \kappa_{\text{eff,air}} / \delta_f$ 与 $K_s = \kappa_s / \delta_s$（单位 $\text{W/(m}^2\cdot\text{K)}$）。在无界面附加面热源（$q_s = 0$）条件下，由离散法向热流连续 $K_f (T_f - T_\Gamma) = K_s (T_\Gamma - T_s)$ 可解出交界面温度 $T_\Gamma$ 为两侧单元中心温度的热导加权平均
+
+$$T_\Gamma = \frac{K_f T_f + K_s T_s}{K_f + K_s} = (1 - f_f) T_f + f_f T_s, \qquad f_f = \frac{K_s}{K_f + K_s}, \qquad f_s = \frac{K_f}{K_f + K_s}$$
+
+上式中的无量纲热导权重 $f_f$ 与 $f_s$ 即对应 OpenFOAM `coupledTemperature` 混合边界条件在空气侧与土壤侧输出的 `valueFraction`，二者恒满足互补关系 $f_f + f_s = 1$。物理上，空气近壁控制体吸收的 `500.0 W/m²` 短波热源与草地蒸散潜热汇先改变空气单元温度 $T_f$，再经上述共轭热导加权确定界面温度 $T_\Gamma$，并以法向热流密度 $q_n = K_s (T_\Gamma - T_s)$ 驱动热量向深层 `20.0 °C` 土壤热汇传导。沿交界面检查连续性时，必须比对同一空间坐标上两侧配对面元的面温度，不能直接用上下两个单元中心的温差判断接触面是否连续。
+
+行人热舒适采样位于空气侧 `1.5 m` 高度。`BF Spatial UTCI` 由空气温度 $T_a$ 与水汽比湿 $w$ 经分压公式 $e = p w / (0.621945 + w)$ 换算相对湿度 $\text{RH}$，按 $v_{10} = \max(0.5,\thinspace 1.5 v_{\text{ped}})$ 将局地风速折算至 `10 m` 高度（单位 $\text{m/s}$），并取统一平均辐射温度 `_mrt_c_ = 42.0 °C` 代入 Bröde 等（2012）六阶多项式。该平均辐射温度代表人体所处辐射背景，而地表温度由流固共轭传热自然求解给出。气象数据接入方式见 [室外辐射联算](Case-Workflow-03-Outdoor-UMCF-HB-Radiance.md)。
 
 ## 2. 流体边界与土壤固体区构建
 
@@ -153,13 +167,13 @@ $$T_{\text{air}}\big|_{z = 0^+} = T_{\text{solid}}\big|_{z = 0^-}, \qquad -\kapp
 | `ground_solid` | `ground` | `wall` | `160` |
 | `ground_solid` | `ground_solid_to_air` | `mappedWall` | `160` |
 
-### 子模型激活与残差演变
+### 收敛条件界定与双区残差演变
 
-本例在第 146 步满足两个区域的停机判据。空气域横向速度初始残差为 `9.98e-5`，焓为 `1.24e-10`，固体内能为 `1.16e-11`。额外核对的空气域修正压力和比湿初始残差分别为 `2.77e-8` 与 `1.22e-10`。
+本案例同时记录了全收敛验证结果与早期短算归档基线，在核对界面传热闭合性与阅读下文云图时需区分二者的迭代阶段。当前画布配置 `linear_tolerance_ = 1e-10`、`residual_ = 1e-4`、`turbulence_residual_ = 5e-3` 与 `_end_time_ = 300`，求解器在第 `146` 步满足两个区域的全部停机判据。该步次下，空气域横向速度初始残差为 `9.98e-5`，显焓为 `1.24e-10`，固体显内能为 `1.16e-11`；额外核对的空气域修正压力与比湿初始残差分别降至 `2.77e-8` 与 `1.22e-10`。
 
-在各区域分别用 `wallHeatFlux` 对耦合面进行积分，第 146 步空气侧为 `-1777.56 W`，土壤侧为 `+1781.29 W`。两侧热流的代数和为 `3.73 W`，约占较大绝对值的 `0.21%`。地下只有一层单元，评价土壤内部温度梯度时仍需加密网格。以下保留第 20 步短算的分区结果与切片，用以说明早期迭代中的界面传热。
+在第 `146` 步收敛场上，分别对空气侧与土壤侧共轭壁面执行 `wallHeatFlux` 面积积分，测得空气侧交界面热流为 `-1777.56 W`，土壤侧为 `+1781.29 W`。两侧热流代数和仅 `3.73 W`，约占较大绝对值的 `0.21%`，验证了 `coupledTemperature` 边界在收敛态下的法向热流守恒精度。需要指出的是，本算例土壤域垂向仅划分为一层 `1.0 m` 单元，若需精细分辨土壤表层垂向温度梯度与瞬态蓄热渗透，仍应加密地下垂向网格。
 
-日志确认 `air` 区域加载了总短波功率 `80,000 W` 的 `solarLoadModel metadata` 与 `grassModel simpleGrass`，后者总潜热吸收 `-17,786.7 W`，总水汽释放速率 `0.007115 kg/s`。各变量在第 `1`、`10` 与 `20` 步的初始残差见下表。
+下文保留的残差演进表、质量通量校核以及第 `6` 节的纵剖温度云图、界面插值权重与行人高度水平切片，均对应早期 `20` 步短算归档基线，用以清晰展示多区域耦合初期界面传热与热边界层的形成特征。日志确认 `air` 区域加载了总短波功率 `80,000 W` 的 `solarLoadModel metadata` 与 `grassModel simpleGrass`，后者总潜热吸收 `-17,786.7 W`，总水汽释放速率 `0.007115 kg/s`。各变量在第 `1`、`10` 与 `20` 步的初始残差见下表。
 
 | 求解变量 | 所属区域 | 第 1 步残差 | 第 10 步残差 | 第 20 步残差 |
 | :--- | :---: | :---: | :---: | :---: |
@@ -191,7 +205,7 @@ $$T_{\text{air}}\big|_{z = 0^+} = T_{\text{solid}}\big|_{z = 0^-}, \qquad -\kapp
 
 ### 共享色标与热舒适切换
 
-下排值列表 `Colors` 选中索引 `1` 对应的 `Nuanced` 连续色带（区别于索引 `0` 的 `Original` 色带），经 `LB Color Range` 与 `LB Legend Parameters` 生成统一色标 `leg_par`。`BF Spatial UTCI` 读取 `BF Load Probe Result.result`，将 `_mrt_c_` 设为人为设定的辐射背景值 `42.0 °C`，风速折算系数保持默认 `1.5`，逐点计算相对湿度与空间 UTCI。
+下排值列表 `Colors` 选中索引 `1` 对应的 `Nuanced` 连续色带，经 `LB Color Range` 与 `LB Legend Parameters` 生成统一色标 `leg_par`。`BF Spatial UTCI` 读取 `BF Load Probe Result` 输出的 `result`，将 `_mrt_c_` 设为人为设定的辐射背景值 `42.0 °C`，风速折算系数保持默认 `1.5`，逐点计算相对湿度与空间 UTCI。
 
 原生 `Stream Filter` 标签为 `Layer`，在 `Show` 控制下切换图层并送入 `LB Preview VisualizationSet`，配合 `LB Legend 2D Parameters` 与 `Metric` 列表输出视口图像。
 
@@ -209,7 +223,7 @@ $$T_{\text{air}}\big|_{z = 0^+} = T_{\text{solid}}\big|_{z = 0^-}, \qquad -\kapp
 
 对 `air_to_ground_solid` 与 `ground_solid_to_air` 上 `160` 组配对共形面元进行核对，第 `20` 步两侧界面温差的区域均值仅 `0.020 K`。上游至中游 $x \in [0.5, 5.5]\text{ m}$ 差异低于 `0.001 K`，最大偏差 `0.079 K` 位于出口端 $x = 19.5\text{ m}$。
 
-空气侧与土壤侧的 `valueFraction` 均值分别为 `0.3422` 和 `0.6578`，相加为 `1.0000`。两侧的插值权重互补。权重同时受导热系数和单元中心到界面的距离影响。改动土壤层厚度或加密近地网格后，需要重新检查这两个量。
+空气侧与土壤侧的 `valueFraction` 均值分别为 `0.3422` 和 `0.6578`，相加严格等于 `1.0000`，与第 `1` 节推导的共轭热导互补关系 $f_f + f_s = 1$ 完全吻合。由于面热导权重同时取决于两侧有效导热系数与邻接单元中心至交界面的法向距离 $\delta_f$、$\delta_s$，改动土壤层厚度或加密近地网格后，须重新核对这两组权重分布。
 
 | 流向位置 $x$ | 土壤中心 $T_s$ | 界面 $T _ {\text{solid}}$ | 界面 $T _ {\text{air}}$ | 空气 $z = 0.5\text{ m}$ 气温 | 土壤导热 $q_s$ |
 | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -270,7 +284,7 @@ $$T_{\text{air}}\big|_{z = 0^+} = T_{\text{solid}}\big|_{z = 0^-}, \qquad -\kapp
 粗糙边界层持续消耗动量，行人高度风速由上游均值 `2.512 m/s` 衰减至下游 `2.240 m/s`。风速降低叠加下游气温升高 `0.56 °C`，使 `MRT = 42.0 °C` 背景下的 UTCI 由上游 `30.11 °C` 单调升至下游 `31.11 °C`，沿程增幅 `1.00 °C`。按 UTCI 热应激十级分类，全部 `320` 个采样点均处于 `26 °C` 至 `32 °C` 的 `Moderate Heat Stress` 区间。
 
 > [!NOTE]
-> 本例采用 `1.0 m` 各向同性背景网格，地下土壤垂向只有一层单元。第 20 步时热量、水汽与固体内能仍有 `1.26e-2` 至 `1.73e-2` 量级的残差，应以各区域达到判据后的场评价传热量。土壤按纯导热固体处理，未包含多孔介质液态水迁移与相变潜热过程。
+> 本例采用 `1.0 m` 各向同性背景网格，地下土壤垂向仅划分为一层单元。第 `20` 步归档短算基线中，热量、水汽与固体显内能初始残差仍位于 `1.26e-2` 至 `1.73e-2` 量级，定量评价界面传热量应以第 `146` 步达到双区停机判据后的收敛场为准。土壤域采用纯傅里叶导热固体模型，未计入多孔介质内的液态水迁移与相变潜热过程。
 
 ## 参考文献
 

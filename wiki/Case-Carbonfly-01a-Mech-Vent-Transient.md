@@ -16,25 +16,37 @@
 
 地板、四面侧墙与开洞天花板共六个外围壁面均为等温无滑移边界，壁温 $T _ {\text{wall}} = 22.0\thinspace^\circ\text{C}$，即 $295.15\text{ K}$。中央热体表面保持 $T _ {\text{body}} = 31.85\thinspace^\circ\text{C}$，即 $305.0\text{ K}$。初始时刻 $t = 0\text{ s}$ 全室空气静止，初始室温 $T_0 = 26.85\thinspace^\circ\text{C}$，即 $300.0\text{ K}$，初始二氧化碳浓度为 $C_0 = 1000\text{ ppm}$。热体温度 $31.85\thinspace^\circ\text{C}$ 与初始室温 $26.85\thinspace^\circ\text{C}$ 均源自上游 `RWTH-E3D/carbonfly` 示例直接采用整开尔文数值 $305.0\text{ K}$ 与 $300.0\text{ K}$ 的基准设定。全部壁面的红外发射率均为 $0.98$。
 
-### 1.2 多组分控制方程与稀释基准
+### 1.2 多组分控制方程与非等温稀释基准
 
-底层 OpenFOAM Foundation v13 `multicomponentFluid` 求解器将空气视为干空气与二氧化碳的二元理想气体混合物，热物性参考绝对压力采用 Carbonfly 默认值 $p _ {\text{ref}} = 100{,}000\text{ Pa}$（以 $1\text{ bar}$ 为工程基准，区别于海平面标准大气压 $101{,}325\text{ Pa}$）。计算在可压缩浮力框架下联立求解连续性方程、采用 RNG $k\text{-}\varepsilon$ 模型的雷诺平均动量方程、总焓能量方程、P1 辐射输运方程与二氧化碳组分质量分数 $Y _ {\text{CO} _ 2}$ 对流扩散方程。其中 P1 辐射模块沿用 Carbonfly 默认简化参数，将表面发射率与介质吸收率均设为 $0.98$，用于室内壁面灰体热交换近似并保障辐射方程数值耦合稳定，并不代表室温干燥洁净空气的真实红外吸收系数。
+底层 OpenFOAM Foundation v13 `multicomponentFluid` 求解器将室内空气建模为干空气与二氧化碳的二元理想气体混合物，热物性参考绝对压力采用 Carbonfly 默认工程基准 $p _ {\text{ref}} = 100{,}000\text{ Pa}$，区别于海平面标准大气压 $101{,}325\text{ Pa}$。干空气摩尔质量取 $M _ {\text{air}} = 28.9647\text{ kg/kmol}$，定压比热容 $c _ {p,\text{air}} = 1005\text{ J/(kg K)}$；二氧化碳摩尔质量取 $M _ {\text{CO} _ 2} = 44.01\text{ kg/kmol}$，定压比热容 $c _ {p,\text{CO} _ 2} = 844\text{ J/(kg K)}$，两组分动力黏度均按 Sutherland 公式随温度更新。在可压缩浮力框架下，求解器联立求解连续性方程、采用 RNG $k\text{-}\varepsilon$ 封闭的雷诺平均动量方程、显焓与动能耦合能量方程、二氧化碳质量分数 $Y _ {\text{CO} _ 2}$ 输运方程、二元理想气体混合物状态方程以及 P1 入射辐射 $G$ 输运方程。
 
 $$\frac{\partial \rho}{\partial t} + \nabla \cdot (\rho \mathbf{u}) = 0$$
 
-$$\frac{\partial (\rho \mathbf{u})}{\partial t} + \nabla \cdot (\rho \mathbf{u}\mathbf{u}) = -\nabla p_{\text{rgh}} - (\mathbf{g} \cdot \mathbf{x})\nabla \rho + \nabla \cdot \left(\mu_{\text{eff}}\left(\nabla \mathbf{u} + (\nabla \mathbf{u})^T - \frac{2}{3}(\nabla \cdot \mathbf{u})\mathbf{I}\right)\right)$$
+$$\frac{\partial (\rho \mathbf{u})}{\partial t} + \nabla \cdot (\rho \mathbf{u}\mathbf{u}) = -\nabla p_{\text{rgh}} - (\mathbf{g} \cdot \mathbf{x})\nabla \rho + \nabla \cdot \left[(\mu + \mu_t)\left(\nabla \mathbf{u} + (\nabla \mathbf{u})^T - \frac{2}{3}(\nabla \cdot \mathbf{u})\mathbf{I}\right)\right]$$
 
-$$\frac{\partial (\rho Y_{\text{CO}_2})}{\partial t} + \nabla \cdot (\rho \mathbf{u} Y_{\text{CO}_2}) = \nabla \cdot \left(\rho \left(D_{\text{CO}_2} + \frac{\nu_t}{Sc_t}\right) \nabla Y_{\text{CO}_2}\right)$$
+$$\frac{\partial (\rho h)}{\partial t} + \nabla \cdot (\rho \mathbf{u} h) + \frac{\partial (\rho K)}{\partial t} + \nabla \cdot (\rho \mathbf{u} K) - \frac{\partial p}{\partial t} = \nabla \cdot \left[\left(\alpha + \frac{\mu_t}{Pr_t}\right)\nabla h\right] + \rho \mathbf{u} \cdot \mathbf{g} + S_{\text{rad}}$$
 
-式中 $p _ {\text{rgh}} = p - \rho \mathbf{g} \cdot \mathbf{x}$ 为扣除静水压头后的修正压力。湍流施密特数取 $Sc_t = 0.7$，湍流普朗特数取 $Pr_t = 0.85$。求解器内部直接输运二氧化碳质量分数 $Y _ {\text{CO} _ 2}$。后处理阶段按空气摩尔质量 $M _ {\text{air}} = 28.9647\text{ g/mol}$ 与二氧化碳摩尔质量 $M _ {\text{CO} _ 2} = 44.01\text{ g/mol}$ 换算为体积分数浓度，单位 $\text{ppmv}$。
+$$\frac{\partial (\rho Y_{\text{CO}_2})}{\partial t} + \nabla \cdot (\rho \mathbf{u} Y_{\text{CO}_2}) = \nabla \cdot \left[\left(\rho D_{\text{CO}_2} + \frac{\mu_t}{Sc_t}\right)\nabla Y_{\text{CO}_2}\right]$$
+
+$$\rho = \frac{p}{R_u T \left(Y_{\text{CO}_2}/M_{\text{CO}_2} + (1 - Y_{\text{CO}_2})/M_{\text{air}}\right)}$$
+
+$$-\nabla \cdot \left(\frac{1}{3\kappa}\nabla G\right) = \kappa (4\sigma T^4 - G), \qquad S_{\text{rad}} = \kappa (G - 4\sigma T^4)$$
+
+式中 $p _ {\text{rgh}} = p - \rho \mathbf{g} \cdot \mathbf{x}$ 为扣除静水压头后的修正压力，重力加速度 $\mathbf{g} = (0, 0, -9.81)\text{ m/s}^2$，通用气体常数 $R_u = 8314.46\text{ J/(kmol K)}$，Stefan-Boltzmann 常数 $\sigma = 5.67037 \times 10^{-8}\text{ W/(m}^2\text{ K}^4\text{)}$。能量方程中 $h$ 为显焓，$K = \frac{1}{2}\lvert\mathbf{u}\rvert^2$ 为比动能，两者之和构成总焓。热扩散项中的层流热扩散率 $\alpha = \lambda / c_p$ 与湍流热扩散率 $\alpha_t = \mu_t / Pr_t$ 均采用质量基动态扩散率量纲 $\text{kg/(m}\cdot\text{s)}$，与 OpenFOAM 可压缩 `alphat` 场量纲一致，且 `nonUnityLewisEddyDiffusivity` 模型在求解热通量时一并计入组分互扩散焓通量。组分方程中有效质量扩散率 $\rho D _ {\text{CO} _ 2} + \mu_t / Sc_t$ 同样具有 $\text{kg/(m}\cdot\text{s)}$ 量纲，湍流施密特数取 $Sc_t = 0.7$，湍流普朗特数取 $Pr_t = 0.85$。P1 辐射模块沿用 Carbonfly 默认简化参数，将壁面 Marshak 发射率设为 $0.98$ 并将介质吸收系数 $\kappa$ 设为 $0.98\text{ m}^{-1}$，用于室内壁面灰体辐射换热近似并保持辐射源项耦合稳定，并不代表室温干燥洁净空气的真实红外吸收系数。
+
+求解器内部直接输运二氧化碳质量分数 $Y _ {\text{CO} _ 2}$，送风 $400\text{ ppm}$ 对应 $Y _ {\text{CO} _ 2,\text{in}} = 6.0765 \times 10^{-4}$，室内初始 $1{,}000\text{ ppm}$ 对应 $Y _ {\text{CO} _ 2,0} = 1.5186 \times 10^{-3}$。后处理阶段按摩尔质量加权换算为体积分数浓度，单位 $\text{ppmv}$。
 
 $$C_{\text{ppm}} = \frac{Y_{\text{CO}_2} / M_{\text{CO}_2}}{Y_{\text{CO}_2} / M_{\text{CO}_2} + (1 - Y_{\text{CO}_2}) / M_{\text{air}}} \times 10^6$$
 
-送风名义体积流量为 $Q _ {\text{in}} = A |\mathbf{u} _ {\text{in}}| = 0.36 \times 0.5 = 0.18\text{ m}^3/\text{s}$。由此得到名义换气频率 $n = Q _ {\text{in}} / V _ {\text{fluid}} = 6.8517 \times 10^{-3}\text{ s}^{-1}$，约合 $24.67\text{ h}^{-1}$，名义时间常数 $\tau_n = 1/n = 145.95\text{ s}$。在常密度且全室瞬时完全混合的无内源假设下，二氧化碳浓度按一阶指数曲线衰减，该曲线用作三维瞬态稀释结果的基准参照。
+送风名义体积流量为 $Q _ {\text{in}} = A \lvert\mathbf{u} _ {\text{in}}\rvert = 0.36 \times 0.5 = 0.18\text{ m}^3/\text{s}$，名义体积换气频率 $n _ {\text{vol}} = Q _ {\text{in}} / V _ {\text{fluid}} = 6.8517 \times 10^{-3}\text{ s}^{-1}$，约合 $24.67\text{ h}^{-1}$，名义时间常数 $\tau_n = 1/n _ {\text{vol}} = 145.95\text{ s}$。在常密度且全室瞬时完全混合的无内源假设下，二氧化碳浓度按一阶常微分方程的指数解衰减，该曲线用作三维瞬态稀释的基准参照。
 
-$$C_{\text{ideal}}(t) = C_{\text{sup}} + (C_0 - C_{\text{sup}}) e^{-n t} = 400 + 600\thinspace e^{-0.0068517\thinspace t}$$
+$$C_{\text{ideal}}(t) = C_{\text{sup}} + (C_0 - C_{\text{sup}}) e^{-n_{\text{vol}} t} = 400 + 600\thinspace e^{-0.0068517\thinspace t}$$
 
-这里按指数衰减的是超出送风背景的部分 $C-C_{\mathrm{sup}}$。经过一个时间常数，超额浓度从 `600 ppm` 降到 $600/e\approx221\ \mathrm{ppm}$，加回背景后约为 `621 ppm`。把送风速度减半，保持房间和风口面积不变，达到这个浓度的理论时间便加倍。这个估算可用来选择 `End Time` 和写盘间隔。
+此处按指数衰减的是超出送风背景的部分 $C - C _ {\text{sup}}$。经过一个时间常数，超额浓度从 `600 ppm` 降至 $600/e \approx 221\text{ ppm}$，叠加送风背景后约为 `621 ppm`，可据此确定仿真时长与写盘间隔。进一步考察非等温可压缩控制体，令室内空气总质量为 $M _ {\text{room}}(t) = \bar{\rho} _ {\text{room}}(t) V _ {\text{fluid}}$，全室质量加权平均二氧化碳质量分数为 $\bar{Y}(t)$。将全局组分守恒 $\frac{\mathrm{d}(M _ {\text{room}} \bar{Y})}{\mathrm{d}t} = \dot{m} _ {\text{in}} Y _ {\text{in}} - \dot{m} _ {\text{out}} Y _ {\text{out}}$ 与全局质量守恒 $\frac{\mathrm{d}M _ {\text{room}}}{\mathrm{d}t} = \dot{m} _ {\text{in}} - \dot{m} _ {\text{out}}$ 联立消去 $\mathrm{d}M _ {\text{room}}/\mathrm{d}t$，可得精确的控制体演化方程。
+
+$$M_{\text{room}}(t) \frac{\mathrm{d}\bar{Y}}{\mathrm{d}t} = -\dot{m}_{\text{in}}\left(\bar{Y} - Y_{\text{in}}\right) - \dot{m}_{\text{out}}\left(Y_{\text{out}} - \bar{Y}\right)$$
+
+由此可见，非等温三维流动相对常密度全混合基准存在两项叠加偏差来源。第一项是热密度差导致的质量换气率抬升，即使室内完全均匀混合使 $Y _ {\text{out}} = \bar{Y}$，瞬时质量换气率 $n _ {\text{mass}}(t) = \dot{m} _ {\text{in}} / M _ {\text{room}}(t) = (\rho _ {\text{in}} / \bar{\rho} _ {\text{room}}(t)) n _ {\text{vol}}$ 仍高于名义体积换气率 $n _ {\text{vol}}$。第二项是三维气流组织引起的置换效应，当冷射流下沉并将高浓度暖空气顶向顶棚回风口时，排风浓度高于全室均值即 $Y _ {\text{out}} > \bar{Y}$，右端第二项为负，进一步加快全室稀释。
 
 ## 2. 房间、中央热体与顶棚风口
 
@@ -60,7 +72,7 @@ $$C_{\text{ideal}}(t) = C_{\text{sup}} + (C_0 - C_{\text{sup}}) e^{-n t} = 400 +
 
 第二条支路配置顶送风口。滑块 `U_in (m/s)` 取值 `-0.5`，接入原生 `Unit Z` 输出向下射流矢量 `(0, 0, -0.5)` 并连入 `BF HVAC Inlet` 的 `_velocity_` 端口。
 
-`_role_` 面板设为 `supply`，滑块 `Supply T (C)` 设为 `10.0`，`co2_ppm_` 面板设为 `400`，入口湍流强度 $I$ 与湍流混合长度 $l$ 保持 `BF HVAC Inlet` 默认值 `0.08` 与 `0.05 m`（表征室内小型送风风口的典型脉动水平与特征尺度）。底层通过 `turbulentIntensityKineticEnergyInlet` 与 `turbulentMixingLengthDissipationRateInlet` 按 $k = 1.5(UI)^2$ 与 $\varepsilon = C_\mu^{3/4} k^{3/2} / l$（$C_\mu = 0.09$）换算入口湍动能与耗散率。生成的 `Supply BC` 接入 `BF Face`，`_name_` 设为 `inlet`，`_type_` 设为 `Inlet`，表面加密层级为 `2` 到 `3`。
+`_role_` 面板设为 `supply`，滑块 `Supply T (C)` 设为 `10.0`，`co2_ppm_` 面板设为 `400`，入口湍流强度 $I$ 与湍流混合长度 $l$ 保持 `BF HVAC Inlet` 默认值 `0.08` 与 `0.05 m`，表征室内小型送风风口的典型脉动水平与特征尺度。底层通过 `turbulentIntensityKineticEnergyInlet` 与 `turbulentMixingLengthDissipationRateInlet` 按 $k = 1.5(UI)^2$ 与 $\varepsilon = C_\mu^{3/4} k^{3/2} / l$ 换算入口湍动能与耗散率，其中 $C_\mu = 0.09$。生成的 `Supply BC` 接入 `BF Face`，`_name_` 设为 `inlet`，`_type_` 设为 `Inlet`，表面加密层级为 `2` 到 `3`。
 
 第三条支路配置顶回风口。文本面板 `return` 接入 `BF HVAC Inlet` 的 `_role_` 端口，组件自动构建零表压且带回流抑制的出口边界。随后接入 `BF Face`，`_name_` 设为 `outlet`，`_type_` 设为 `Outlet`，表面加密层级同样为 `2` 到 `3`。
 
@@ -89,7 +101,7 @@ $$C_{\text{ideal}}(t) = C_{\text{sup}} + (C_0 - C_{\text{sup}}) e^{-n t} = 400 +
 在 `BF Carbonfly Properties` 中，`_sim_mode_` 设为 `transient` 以启用瞬态 PIMPLE 求解器。初始状态 `_amb_co2_ppm_` 设为 `1000.0`，`_amb_temp_c_` 设为 `26.85`。`_radiation_` 连接布尔开关 `P1 Radiation` 取 `True`，全壁面发射率 `0.98`，`_turbulence_` 面板设为 `RNGkEpsilon`。
 
 > [!NOTE]
-> `End Time` 设为 300 秒，`_delta_t_` 输入 0.05 秒。当前默认方案 `transient-v13` 启用自适应步长，实际步长上限为 0.005 秒，目标最大库朗数为 0.5。`_write_int_` 设为 5 秒，控制保存流场的间隔。`_mass_frac_` 保持开启，将输入的 ppm 换算为二氧化碳质量分数。
+> 画布输入 `End Time` 为 300 秒、`_delta_t_` 为 0.05 秒、`_write_int_` 为 5 秒，`_mass_frac_` 保持开启以将输入 ppm 换算为质量分数。当 `BF Run Carbonfly` 的 `_numerics_` 留空时，面向 OpenFOAM Foundation v13 瞬态多组分算例的默认配置自动解析为 `transient-v13`，将初始步长与自适应步长上限收紧至 `0.005 s`、目标最大库朗数收紧至 `0.5`，并启用 `GAMG` 压力求解器、最多 50 轮 PIMPLE 外校正与 `1e-5` 逐步初始残差核查。
 
 ### 3.2 贴体网格形态与质量核对
 
@@ -142,9 +154,9 @@ $$C_{\text{ideal}}(t) = C_{\text{sup}} + (C_0 - C_{\text{sup}}) e^{-n t} = 400 +
 
 `Run Mesh` 与 `Stage ext4` 默认开启。先打开 `Write Case`，让 `Run Solver` 保持关闭，在 `BF Run Carbonfly` 的 `report` 中核对目录和方案。随后开启 `Run Solver` 进入交互监控，或向 `run_` 输入 `2` 静默求解。建网后从 `case_dir` 连接 `BF Check Mesh` 和 `BF Load Mesh`，对照中央热体与两个风口的位置。
 
-本例当前方案的启动检查覆盖前 3 步。下文的 300 秒时序和图件沿用早期时间步设置。复算时按[逐步收敛判据](Guide-Methodology.md)检查 `report`，末帧残差只能说明该时刻的求解情况。
+本例在两种数值配置之间具有明确边界。将 `_numerics_` 留空时，组件默认采用 `transient-v13` 严格步长方案，以 `maxDeltaT = 0.005 s`、`maxCo = 0.5`、`GAMG` 压力求解、每步最多 50 轮 PIMPLE 外校正以及 `prghUniformDensityHydrostaticPressure` 静压出口对每个时间步执行 `1e-5` 初始残差核查，适合逐时间步严格验证。下文 4.2 节与第 6 节给出的完整 300 秒稀释时序与切片图件则来自 `standard` 自适应步长配置，该配置采用 `maxCo = 1.0`、`maxDeltaT = 0.2 s`、`nOuterCorrectors = 2`、`nCorrectors = 2`、`PCG`/`PBiCGStab` 线性求解器及零表压 `fixedValue` 出口。复算时可按[建模与核验方法](Guide-Methodology.md)在 `report` 中核对逐步残差与终止时刻，避免仅凭末帧残差推断全过程收敛状态。
 
-早期四核并行求解经历 `5,467` 个自适应时间步，推进至末帧 $t = 299.98\text{ s}$，挂钟耗时约 `696 s`。时间步长在 `0.0374 s` 至 `0.0667 s` 区间调节，末步步长为 `0.0547 s`。启动初期射流冲击阶段峰值库朗数短暂达到 `1.428`，随后受控于 `1.0` 以内。末步全局最大库朗数为 `1.000`，平均库朗数为 `0.0947`。
+`standard` 配置下的四核并行求解经历 `5,467` 个自适应时间步，推进至末帧 $t = 299.98\text{ s}$，挂钟耗时约 `696 s`。时间步长在 `0.0374 s` 至 `0.0667 s` 区间调节，末步步长为 `0.0547 s`。启动初期射流冲击阶段峰值库朗数短暂达到 `1.428`，随后受控于 `1.0` 以内。末步全局最大库朗数为 `1.000`，平均库朗数为 `0.0947`。
 
 末步各方程初始残差为 $U_x = 3.36 \times 10^{-4}$、 $U_y = 3.35 \times 10^{-4}$、 $U_z = 3.57 \times 10^{-4}$、 $\text{CO} _ 2 = 1.06 \times 10^{-3}$、 $h = 1.53 \times 10^{-4}$、 $G = 2.53 \times 10^{-5}$、 $k = 1.68 \times 10^{-4}$、 $\varepsilon = 9.39 \times 10^{-5}$。
 
@@ -167,7 +179,9 @@ $$C_{\text{ideal}}(t) = C_{\text{sup}} + (C_0 - C_{\text{sup}}) e^{-n t} = 400 +
 
 在 `299.98 s`，全室体积平均浓度为 `444.6 ppm`，中央切片为 `443.2 ppm`，两者相差 `1.4 ppm`。若把全室读数减去送风背景，再除以初始超额浓度，得到 $(444.6-400)/600\approx7.4\%$。同一时刻，充分混合模型给出 `476.8 ppm`，约有 `12.8%` 的超额浓度尚未消散。
 
-两条曲线的末值相差 `32.2 ppm`。对照送回风密度可见，相同体积的冷送风比室内暖空气质量大。切片还显示冷射流先冲向地板，随后绕过热体流向回风口。要判断这种流动组织对稀释的贡献，可逐帧比较回风口的流量加权浓度与全室均值。若回风浓度更高，每单位排风带走的 CO₂ 也更多。
+两条曲线在 `299.98 s` 相差 `32.2 ppm`，这一偏差可由 1.2 节推导的非等温可压缩控制体方程定量分解为两部分。首先，`10.0 °C` 低温送风的入口平均密度达到 `1.2301 kg/m³`，明显高于初始 `26.85 °C` 室内空气密度 `1.161 kg/m³`，也高于降温后室内 `18.08 °C` 平均空气密度 `1.196 kg/m³` 与回风出口平均密度 `1.1907 kg/m³`。在相同送风体积流量 $Q _ {\text{in}} = 0.18\text{ m}^3/\text{s}$ 下，实际质量换气率 $n _ {\text{mass}}(t) = \dot{m} _ {\text{in}} / M _ {\text{room}}(t) = (\rho _ {\text{in}} / \bar{\rho} _ {\text{room}}(t)) n _ {\text{vol}}$ 在 300 秒内始终高于名义体积换气率 $n _ {\text{vol}}$，初期高出约 `5.9%`，热平衡后仍高出约 `2.8%` 至 `3.3%`。按表内室温历程对密度比作时间积分，300 秒内平均质量换气率增强系数约为 `1.034`，仅此热密度差一项就使完全混合理论末值由常密度的 `476.8 ppm` 降至约 `471.7 ppm`，贡献了约 `5.1 ppm` 的降幅。
+
+其余约 `27.1 ppm` 的额外稀释源于三维气流组织的活塞式置换效应。冷新风因负浮力直接下冲至地板，随后贴地铺展并绕过中央热体向上推升较暖、浓度较高的既有室内空气，使其先于新鲜空气到达顶棚回风口。这种流动结构在大部分时段维持了 $Y _ {\text{out}} > \bar{Y}$，令单位质量排风携带出高于全室均值的二氧化碳。若需进一步量化不同时刻的置换效率，可逐帧积分回风口质量加权平均浓度并与全室体均浓度对照。
 
 全室平均温度更早趋近准稳态。前 `100 s` 内体均温度由 `26.85 °C` 降至 `19.14 °C`。在 `200 s` 至 `300 s` 期间仅下降 `0.11 °C`，由 `18.19 °C` 降至 `18.08 °C`，说明 `10 °C` 冷风送入、`22 °C` 壁面补热与 `31.85 °C` 热体散热在约 `250 s` 后接近热平衡。
 
@@ -181,7 +195,7 @@ $$C_{\text{ideal}}(t) = C_{\text{sup}} + (C_0 - C_{\text{sup}}) e^{-n t} = 400 +
 
 网格送入 `BF Post Probe Grid`，`_name_` 设为 `cf_slice`，`_fields_` 为多行面板 `CO2`、`T`、`U`。探针云与求解目录 `solution` 接入 `BF Probe Series`，将 `Run Post` 切换为 `True` 后对全部 60 个写出时刻执行采样。落入中央热体 $[1.05, 1.95]^3\text{ m}$ 内部的 `64` 个面心在全部 60 帧中保持原索引位置置空，其余 `512` 个流体点返回有效数值。通过 `List Item` 与 `Frame Index` 滑块可读取任意时间帧。
 
-下游分流至两条并行分析支路，并共享左侧的 `LB Color Range` 索引 `0`（Ladybug 默认蓝绿黄红 `Original` 渐变色带）与 `LB Legend Parameters`。上方支路接入 `BF Load Probe Result`，由 `CFD Field` 值列表切换 `CO2`、`T_C` 与 `U`，`Arrow Scale` 控制速度矢量箭头，`color_mode_` 支持四种面片着色模式（`0` 为单元常色、`1` 为顶点连续平滑插值、`2` 为保留实测格心值着色、`3` 为邻域平滑显示配色），此处设为 `1`。
+下游分流至两条并行分析支路，并共享左侧的 `LB Color Range` 索引 `0` 与 `LB Legend Parameters`，前者对应 Ladybug 默认蓝绿黄红 `Original` 渐变色带。上方支路接入 `BF Load Probe Result`，由 `CFD Field` 值列表切换 `CO2`、`T_C` 与 `U`，`Arrow Scale` 控制速度矢量箭头，`color_mode_` 设为 `1` 以启用顶点连续平滑插值，该端口同时支持 `0` 单元常色、`2` 保留实测格心值着色与 `3` 邻域平滑显示配色。
 
 下方支路接入 `BF Carbonfly IAQ Comfort`，`co2_unit_` 设为 `mass_fraction` 以执行质量分数至 `ppmv` 换算。`IAQ Standard` 值列表覆盖七套国际标准，分别为 EN 16798-1、日本 LEHB、新加坡 SS 554、香港 HK EPD、德国 UBA、马来西亚 DOSH 与巴西 NBR，室外基准 `_outdoor_co2_` 设为 `400`。除本节给出的 EN 16798-1 统计外，其余六套国际标准的详细分级阈值汇总可参见 [垂直切片热力图与分级](Case-Carbonfly-08-Postprocessing-Heatmap.md)。
 
@@ -225,14 +239,9 @@ $$C_{\text{ideal}}(t) = C_{\text{sup}} + (C_0 - C_{\text{sup}}) e^{-n t} = 400 +
 
 ### 6.2 计算假设与边界条件限制
 
-> [!NOTE]
-> 本算例使用单一中等密度 `snappyHexMesh` 网格，总单元数为 `19,760`，未添加壁面棱柱边界层，且未开展网格无关性与时间步无关性加密对比。
+本算例采用单一中等密度 `snappyHexMesh` 网格，总单元数为 `19,760`，近壁区域依靠标准壁面函数处理对流换热而未生成棱柱边界层，尚未开展网格加密独立性与 `transient-v13` 全程 300 秒时间步无关性对照。
 
-> [!NOTE]
-> `BF Carbonfly IAQ Comfort` 默认未接入外部平均辐射温度场，计算时取局部空气温度近似平均辐射温度，对紧邻 `31.85 °C` 热体表面的局部辐射不对称效应作了简化。
-
-> [!NOTE]
-> 计算域不含持续产气人员源，因此 `300 s` 末帧的七套国际标准最优等级占比仅对应空室初始高浓度快速换气清洗工况。
+在热舒适后处理环节，`BF Carbonfly IAQ Comfort` 默认以各采样点的局部空气温度近似平均辐射温度，对紧邻 `31.85 °C` 中央热体表面的局部长波辐射不对称效应作了简化。此外，本构型设定为无室内人员产气的空室清洗工况，因此 300 秒末帧在七套国际 IAQ 标准下达到最优等级仅反映高换气次数对初始高浓度背景的清除能力。
 
 ## 参考文献
 

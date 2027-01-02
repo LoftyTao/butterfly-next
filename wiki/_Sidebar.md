@@ -1,7 +1,7 @@
 ## 导航
 
 - [手册首页](Home.md)
-- [建模与数值核验方法](Guide-Methodology.md)
+- [建模与核验方法](Guide-Methodology.md)
 - [案例总览](Case-Index.md)
 
 ## 通道与绕流基准

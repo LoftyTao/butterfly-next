@@ -14,37 +14,51 @@
 
 计算域为长 $L_x = 3.5\text{ m}$、宽 $L_y = 3.5\text{ m}$、高 $H = 3.0\text{ m}$ 的房间，覆盖 $[0, 3.5] \times [0, 3.5] \times [0, 3.0]\text{ m}^3$，总容积 $V _ {\text{room}} = 36.75\text{ m}^3$。天花板平面 $z = 3.0\text{ m}$ 沿 $X \in [1.75, 2.45]\text{ m}$ 对称开设两处 $0.70 \times 0.70 = 0.49\text{ m}^2$ 的方形风口。送风口 `inlet` 位于 $y \in [0.35, 1.05]\text{ m}$，回风口 `outlet` 位于 $y \in [2.10, 2.80]\text{ m}$。
 
-坐姿简化人体 LOD0 Manikin 的基点位于 $(2.0, 2.2, 0.2)\text{ m}$。肩宽 $W = 0.34\text{ m}$，厚度 $D = 0.17\text{ m}$，总高 $h = 1.08\text{ m}$，占据 $x \in [1.83, 2.17]\text{ m}$、 $y \in [2.115, 2.285]\text{ m}$、 $z \in [0.20, 1.28]\text{ m}$。绕 $Z$ 轴旋转 $180^\circ$ 后，面部正对 $-Y$ 方向。人体固体体积 $V _ {\text{body}} = 0.06242\text{ m}^3$，有效空气容积 $V _ {\text{air}} = 36.6876\text{ m}^3$。
+坐姿简化人体 LOD0 Manikin 的脚部基准点位于 $(2.0, 2.2, 0.2)\text{ m}$。`BF Carbonfly Manikin` 默认面向站姿成人设定肩宽 $0.40\text{ m}$、身高 $1.70\text{ m}$、体表温度 $34.0\ ^\circ\text{C}$ 与呼气浓度 $38{,}000\text{ ppm}$；本例画布对照上游 `RWTH-E3D/carbonfly` 稳态基准覆写为坐姿人体参数，肩宽 $W = 0.34\text{ m}$，胸厚由代码按 $D = \max(0.05, 0.5W)$ 自动取为 $0.17\text{ m}$，总高 $h = 1.08\text{ m}$，占据 $x \in [1.83, 2.17]\text{ m}$、 $y \in [2.115, 2.285]\text{ m}$、 $z \in [0.20, 1.28]\text{ m}$。绕 $Z$ 轴旋转 $180^\circ$ 后，面部正对 $-Y$ 方向。人体固体体积 $V _ {\text{body}} = 0.06242\text{ m}^3$，扣除后有效空气容积为 $V _ {\text{air}} = 36.6876\text{ m}^3$。
 
-体重取 $m_b = 60.0\text{ kg}$，按 Du Bois 体表面积公式得到参考面积，与九面水密几何面积吻合。
+体重取 $m_b = 60.0\text{ kg}$，按 Du Bois 体表面积经验式得到参考面积 $1.2199\text{ m}^2$，与棱柱外表面积扣除口部后九面水密几何总面积 $1.2147\text{ m}^2$ 高度吻合。
 
 $$\text{BSA} = 0.007184 \cdot H_{\text{cm}}^{0.725} \cdot m_b^{0.425} = 1.2199\text{ m}^2$$
 
-口部中心距头顶垂直距离 `stv_height` 为 $0.17\text{ m}$，坐标为 $(2.0, 2.115, 1.11)\text{ m}$。模型选取 `heavy` 活动等级以获得较大的基准未缩放口面积 $A _ {m,0} = 2.5 \times 10^{-4}\text{ m}^2$（高于 `light` 的 $1.2 \times 10^{-4}\text{ m}^2$ 与 `medium` 的 $1.8 \times 10^{-4}\text{ m}^2$），再取缩放系数 `mouth_scale = 10.0` 将口面积放大至 $A_m = 2.50 \times 10^{-3}\text{ m}^2$（宽 $61.2\text{ mm}$、高 $40.8\text{ mm}$），以便体网格稳定解析口腔射流。
+口部中心距头顶垂直距离 `stv_height` 为 $0.17\text{ m}$，世界坐标为 $(2.0, 2.115, 1.11)\text{ m}$。在 `BF Carbonfly Manikin` 中，`light`、`medium`、`heavy` 三档活动等级对应的未缩放基准口面积分别为 $1.2 \times 10^{-4}\text{ m}^2$、$1.8 \times 10^{-4}\text{ m}^2$ 与 $2.5 \times 10^{-4}\text{ m}^2$。模型选取 `heavy` 等级并设缩放系数 `mouth_scale = 10.0`，将矩形口孔按 `1.5` 宽高比放大至目标面积 $A_m = 2.50 \times 10^{-3}\text{ m}^2$，即宽 $61.2\text{ mm}$、高 $40.8\text{ mm}$，由前胸四块无重叠矩形面围绕封装，以确保体网格稳定解析口腔射流。
 
-分钟通气量显式覆写为静息典型值 $\dot{V} _ {\text{exh}} = 7.2\text{ L/min} = 1.20 \times 10^{-4}\text{ m}^3/\text{s}$ 并保持流量守恒，据此折算平均呼气风速 $U _ {\text{mouth}} = \dot{V} _ {\text{exh}} / A_m = 0.0480\text{ m/s}$；下游热舒适评估则另按办公静坐代谢率 `met = 1.2` 独立设定。口部沿 $(0, -1, 0)$ 呼出 $36.0\text{ °C}$、即 $309.15\text{ K}$ 及浓度 $C _ {\text{exh}} = 46,000\text{ ppm}$ 的气流。九面体表维持 $34.7\text{ °C}$、即 $307.85\text{ K}$ 恒温无滑移条件。
+肺分钟通气量显式覆写为静息典型值 $\dot{V} _ {\text{exh}} = 7.2\text{ L/min} = 1.20 \times 10^{-4}\text{ m}^3/\text{s}$ 并保持流量守恒，由此折算平均呼气风速 $U _ {\text{mouth}} = \dot{V} _ {\text{exh}} / A_m = 0.0480\text{ m/s}$，口部入口湍流强度与混合长度分别取 `0.1` 与 `0.015 m`；下游热舒适评估则另按办公静坐代谢率 `met = 1.2` 独立设定。口部沿 $(0, -1, 0)$ 呼出 $36.0\ ^\circ\text{C}$、即 $309.15\text{ K}$ 及体积分数 $C _ {\text{exh}} = 46{,}000\text{ ppm}$ 的气体，九面体表维持 $34.7\ ^\circ\text{C}$、即 $307.85\text{ K}$ 恒温无滑移边界。
 
-### 1.2 控制方程与单区箱式平衡
+### 1.2 控制方程、全局组分平衡与排污效率
 
-室内空气由干空气 $M _ {\text{air}} = 28.9647\text{ g/mol}$ 与二氧化碳 $M _ {\text{CO} _ 2} = 44.01\text{ g/mol}$ 组成，参考绝对压力取 Carbonfly 默认值 $p _ {\text{ref}} = 100,000\text{ Pa}$（以 $1\text{ bar}$ 为工程基准，区别于海平面标准大气压 $101,325\text{ Pa}$）。OpenFOAM Foundation v13 `multicomponentFluid` 在稳态 RANS 框架下联立 RNG $k\text{-}\varepsilon$ 湍流与 P1 辐射模型，表面发射率与介质吸收率均取 Carbonfly 默认简化参数 $0.98$（用于灰体表面辐射换热耦合近似，不代表干燥洁净空气的真实红外吸收系数）。
+室内空气由干空气 $M _ {\text{air}} = 28.9647\text{ kg/kmol}$、$c _ {p,\text{air}} = 1005\text{ J/(kg K)}$ 与二氧化碳 $M _ {\text{CO} _ 2} = 44.01\text{ kg/kmol}$、$c _ {p,\text{CO} _ 2} = 844\text{ J/(kg K)}$ 构成二元理想气体混合物，热物性参考绝对压力采用 Carbonfly 默认工程基准 $p _ {\text{ref}} = 100{,}000\text{ Pa}$，区别于海平面标准大气压 $101{,}325\text{ Pa}$，动力黏度遵循 Sutherland 公式。OpenFOAM Foundation v13 `multicomponentFluid` 在稳态 RANS 框架下联立 RNG $k\text{-}\varepsilon$ 湍流与 P1 辐射模型求解连续性、动量、显焓与动能耦合能量、二氧化碳质量分数、理想气体状态方程及入射辐射 $G$ 输运方程。
 
 $$\nabla \cdot (\rho \mathbf{u}) = 0$$
 
 $$\nabla \cdot (\rho \mathbf{u} \mathbf{u}) = -\nabla p_{\text{rgh}} - (\mathbf{g} \cdot \mathbf{x}) \nabla \rho + \nabla \cdot \left[(\mu + \mu_t)\left(\nabla \mathbf{u} + (\nabla \mathbf{u})^T - \frac{2}{3}(\nabla \cdot \mathbf{u})\mathbf{I}\right)\right]$$
 
-$$\nabla \cdot (\rho \mathbf{u} h) = \nabla \cdot \left[\left(\alpha + \frac{\mu_t}{Pr_t}\right)\nabla h\right] + \kappa (G - 4\sigma T^4)$$
+$$\nabla \cdot (\rho \mathbf{u} h) + \nabla \cdot (\rho \mathbf{u} K) = \nabla \cdot \left[\left(\alpha + \frac{\mu_t}{Pr_t}\right)\nabla h\right] + \rho \mathbf{u} \cdot \mathbf{g} + S_{\text{rad}}$$
 
 $$\nabla \cdot (\rho \mathbf{u} Y_{\text{CO}_2}) = \nabla \cdot \left[\left(\rho D_{\text{CO}_2} + \frac{\mu_t}{Sc_t}\right)\nabla Y_{\text{CO}_2}\right]$$
 
-式中 $Pr_t = 0.85$， $Sc_t = 0.7$。质量分数与体积浓度按如下关系换算。送风 $400\text{ ppm}$ 对应 $Y _ {\text{CO} _ 2,\text{in}} = 6.0765 \times 10^{-4}$，初始场 $1,000\text{ ppm}$ 对应 $Y _ {\text{CO} _ 2,0} = 1.5186 \times 10^{-3}$，呼气 $46,000\text{ ppm}$ 对应 $Y _ {\text{CO} _ 2,\text{exh}} = 6.8263 \times 10^{-2}$。
+$$\rho = \frac{p}{R_u T \left(Y_{\text{CO}_2}/M_{\text{CO}_2} + (1 - Y_{\text{CO}_2})/M_{\text{air}}\right)}$$
+
+$$-\nabla \cdot \left(\frac{1}{3\kappa}\nabla G\right) = \kappa (4\sigma T^4 - G), \qquad S_{\text{rad}} = \kappa (G - 4\sigma T^4)$$
+
+式中 $p _ {\text{rgh}} = p - \rho \mathbf{g} \cdot \mathbf{x}$，重力加速度 $\mathbf{g} = (0, 0, -9.81)\text{ m/s}^2$，通用气体常数 $R_u = 8314.46\text{ J/(kmol K)}$，Stefan-Boltzmann 常数 $\sigma = 5.67037 \times 10^{-8}\text{ W/(m}^2\text{ K}^4\text{)}$，$K = \frac{1}{2}\lvert\mathbf{u}\rvert^2$ 为比动能。能量方程中的有效热扩散率 $\alpha + \mu_t / Pr_t$ 与组分方程中的有效质量扩散率 $\rho D _ {\text{CO} _ 2} + \mu_t / Sc_t$ 均采用质量基动态扩散率量纲 $\text{kg/(m}\cdot\text{s)}$，湍流普朗特数 $Pr_t = 0.85$，湍流施密特数 $Sc_t = 0.7$。P1 辐射模块沿用 Carbonfly 默认简化参数，壁面 Marshak 发射率设为 $0.98$ 且介质吸收系数 $\kappa$ 设为 $0.98\text{ m}^{-1}$，用于灰体表面辐射换热近似，并不代表干燥洁净空气的真实红外吸收系数。
+
+质量分数与体积浓度按摩尔质量加权换算。送风 $400\text{ ppm}$ 对应 $Y _ {\text{CO} _ 2,\text{in}} = 6.0765 \times 10^{-4}$，初始场 $1{,}000\text{ ppm}$ 对应 $Y _ {\text{CO} _ 2,0} = 1.5186 \times 10^{-3}$，口部呼气 $46{,}000\text{ ppm}$ 对应 $Y _ {\text{CO} _ 2,\text{mouth}} = 6.8263 \times 10^{-2}$。
 
 $$Y_{\text{CO}_2} = \frac{x_{\text{CO}_2} M_{\text{CO}_2}}{x_{\text{CO}_2} M_{\text{CO}_2} + (1 - x_{\text{CO}_2}) M_{\text{air}}}, \qquad x_{\text{CO}_2} = C_{\text{ppm}} \times 10^{-6}$$
 
-送风口以 $\mathbf{u} _ {\text{in}} = (0, 0, -0.2)\text{ m/s}$ 送入 $20.0\text{ °C}$、即 $293.15\text{ K}$ 的 $400\text{ ppm}$ 新风，名义风量 $\dot{V} _ {\text{sup}} = 0.49 \times 0.2 = 0.098\text{ m}^3/\text{s}$，换气次数 $9.62\text{ ACH}$，时间常数 $\tau_n = V _ {\text{air}} / \dot{V} _ {\text{sup}} \approx 374.4\text{ s}$。六面围护壁面设为 $22.0\text{ °C}$、即 $295.15\text{ K}$，回风口为零参考表压 $p _ {\text{rgh}} = 0\text{ Pa}$。单区完全混合理论排风平衡浓度 $C _ \infty$ 如下。
+送风口以 $\mathbf{u} _ {\text{in}} = (0, 0, -0.2)\text{ m/s}$ 送入 $20.0\ ^\circ\text{C}$、即 $293.15\text{ K}$ 的 $400\text{ ppm}$ 新风，名义风量 $\dot{V} _ {\text{sup}} = 0.49 \times 0.2 = 0.098\text{ m}^3/\text{s}$，换气次数 $9.62\text{ ACH}$，标称时间常数 $\tau_n = V _ {\text{air}} / \dot{V} _ {\text{sup}} \approx 374.4\text{ s}$。六面围护壁面设为 $22.0\ ^\circ\text{C}$、即 $295.15\text{ K}$，回风口为零参考表压 $p _ {\text{rgh}} = 0\text{ Pa}$。
 
-$$C_{\infty,\text{vol}} = C_{\text{sup}} + \frac{\dot{V}_{\text{exh}} C_{\text{exh}}}{\dot{V}_{\text{sup}}} = 400 + \frac{1.20 \times 10^{-4} \times 46000}{0.098} = 456.33\text{ ppm}$$
+在忽略呼吸气流与新风温差密差的常密度简化假设下，单区体积平衡给出近似排风浓度 $C _ {\infty,\text{vol}} = C _ {\text{sup}} + \dot{V} _ {\text{exh}} C _ {\text{exh}} / \dot{V} _ {\text{sup}} = 456.33\text{ ppm}$；计入呼气体积流量对总排风量的贡献后为 $C _ {\infty,\text{net}} = (\dot{V} _ {\text{sup}} C _ {\text{sup}} + \dot{V} _ {\text{exh}} C _ {\text{exh}}) / (\dot{V} _ {\text{sup}} + \dot{V} _ {\text{exh}}) = 455.77\text{ ppm}$。在严格的可压缩稳态多组分控制体中，全部开放边界必须满足全局质量守恒与二氧化碳质量通量平衡，忽略充分对流进出口上的扩散项后，排风口质量流量加权平衡质量分数 $Y _ {\text{out,bulk}}$ 由边界输入唯一确定。
 
-计入呼气体积流量对总排风量的贡献后，体积平衡值为 $C _ {\infty,\text{net}} = (\dot{V} _ {\text{sup}} C _ {\text{sup}} + \dot{V} _ {\text{exh}} C _ {\text{exh}}) / (\dot{V} _ {\text{sup}} + \dot{V} _ {\text{exh}}) = 455.77\text{ ppm}$。按边界质量流量与组分对流通量估算，排风参考浓度为 $C _ {\infty,\text{mass}} = 454.70\text{ ppm}$。
+$$\dot{m}_{\text{in}} + \dot{m}_{\text{mouth}} = \dot{m}_{\text{out}}, \qquad Y_{\text{out,bulk}} = \frac{\dot{m}_{\text{in}} Y_{\text{in}} + \dot{m}_{\text{mouth}} Y_{\text{mouth}}}{\dot{m}_{\text{in}} + \dot{m}_{\text{mouth}}}$$
+
+将本例离散网格上的入口与口部质量流量及对应质量分数代入上式，得到稳态平衡质量分数 $Y _ {\text{out,bulk}} = 6.9072 \times 10^{-4}$，折算体积浓度为 $C _ {\text{out,bulk}} = 454.70\text{ ppm}$。该值略低于等温体积平衡的 $455.77\text{ ppm}$，物理根源在于 $36.0\ ^\circ\text{C}$ 温暖呼出气体的密度 $1.1536\text{ kg/m}^3$ 与摩尔密度 $p / (R_u T)$ 低于 $20.0\ ^\circ\text{C}$ 较冷送风的对应值。
+
+在真正收敛的稳态解中，排风口流量加权平均浓度 $C _ {\text{out,bulk}}$ 仅由全局质量与组分守恒决定，与室内流型无关；而房间体积加权平均浓度 $\bar{C} _ {\text{room}} = \frac{1}{V _ {\text{air}}} \int _ {V _ {\text{air}}} C\,\mathrm{d}V$ 则直接受气流组织支配。两者相对送风背景的比值定义了通风排污效率 $\varepsilon_c$。
+
+$$\varepsilon_c = \frac{C_{\text{out,bulk}} - C_{\text{sup}}}{\bar{C}_{\text{room}} - C_{\text{sup}}}$$
+
+当室内完全均匀混合时 $\bar{C} _ {\text{room}} = C _ {\text{out,bulk}}$，故 $\varepsilon_c = 1$；当热羽流与置换气流将高浓度污染团优先导入回风口使 $\bar{C} _ {\text{room}} < C _ {\text{out,bulk}}$ 时，$\varepsilon_c > 1$；若发生送回风短路或局部涡旋滞留导致污染团滞留室内，则 $\varepsilon_c < 1$。唯有在稳态边界组分通量收支闭合的前提下，排污效率 $\varepsilon_c$ 才具有严格的物理评价意义。
 
 ## 2. 开洞房间与简化人体搭建
 
@@ -58,7 +72,7 @@ $$C_{\infty,\text{vol}} = C_{\text{sup}} + \frac{\dot{V}_{\text{exh}} C_{\text{e
 
 第二条泳道将 `Room Walls (6)` 接入 `BF Face`，`_name_` 设为 `wall`，自动展开为 `wall_0` 至 `wall_5`。面板 `22.0` 接入 `BF Wall` 并连入 `_bc_`，加密范围 `_refine_min_` 与 `_refine_max_` 设为 `1` 与 `2`。
 
-第三条泳道配置顶送风口。滑块 `U_in (m/s)` 取值 `-0.20`，范围 `-1.50` 至 `-0.05`，经 `Unit Z` 输出矢量 `(0, 0, -0.2)` 连入 `BF HVAC Inlet`。`_role_` 设为 `supply`，`_supply_temp_c_` 设为 `20.0`，`co2_ppm_` 设为 `400`，入口湍流强度 $I$ 与混合长度 $l$ 保留默认 `0.08` 与 `0.05 m`（室内送风小风口特征尺度），底层按 $k = 1.5(UI)^2$ 与 $\varepsilon = C_\mu^{3/4} k^{3/2} / l$（$C_\mu = 0.09$）换算入口湍流边界。
+第三条泳道配置顶送风口。滑块 `U_in (m/s)` 取值 `-0.20`，范围 `-1.50` 至 `-0.05`，经 `Unit Z` 输出矢量 `(0, 0, -0.2)` 连入 `BF HVAC Inlet`。`_role_` 设为 `supply`，`_supply_temp_c_` 设为 `20.0`，`co2_ppm_` 设为 `400`，入口湍流强度 $I$ 与混合长度 $l$ 保留默认 `0.08` 与 `0.05 m` 以表征室内小型风口特征尺度，底层按 $k = 1.5(UI)^2$ 与 $\varepsilon = C_\mu^{3/4} k^{3/2} / l$ 换算入口湍流边界，其中 $C_\mu = 0.09$。
 
 生成边界与 `Inlet Patch`、`_name_ = inlet`、`_type_ = Inlet` 及 `2` 至 `3` 级加密接入 `BF Face`。第四条泳道设 `_role_ = return`，构建零表压防回流 `PressureOutletBC` 并绑定至 `outlet`，加密等级 `2` 至 `3`。
 
@@ -96,7 +110,7 @@ $$C_{\infty,\text{vol}} = C_{\text{sup}} + \frac{\dot{V}_{\text{exh}} C_{\text{e
 
 把 `BF Carbonfly Properties` 的 `_sim_mode_` 设为 `steady`。人体端保持恒定呼气，使口部的速度、温度和组分边界与求取定常解的目标一致。
 
-其余参数为 `_amb_co2_ppm_ = 1000.0`、`_amb_temp_c_ = 26.85`、`P1 Radiation = True`、`_turbulence_ = RNGkEpsilon`、`End Time = 2000`、`_delta_t_ = 1.0` 与 `_write_int_ = 100`。`BF Model.model` 另行连入 `BF Visualize by BC`。
+其余参数为 `_amb_co2_ppm_ = 1000.0`、`_amb_temp_c_ = 26.85`、`P1 Radiation = True`、`_turbulence_ = RNGkEpsilon`、`End Time = 2000`、`_delta_t_ = 1.0` 与 `_write_int_ = 100`。`BF Model` 的 `model` 输出端另行连入 `BF Visualize by BC`。
 
 ### 3.2 贴体网格形态与补丁统计
 
@@ -150,11 +164,11 @@ $$C_{\infty,\text{vol}} = C_{\text{sup}} + \frac{\dot{V}_{\text{exh}} C_{\text{e
 
 将 `CF Model` 分别接入 `BF Validate Model` 与 `BF Run Carbonfly`。先检查几何闭合性、补丁命名与模型属性，再开启 `Write Case`。`Run Mesh` 与 `Stage ext4` 保持开启。从 `case_dir` 连接 `BF Check Mesh` 和 `BF Load Mesh`，建网后核对三个开放边界。
 
-本例含人体呼气源。要核对稳态收敛，可按[建模与核验方法](Guide-Methodology.md)构建可选库，将 `BF Run Carbonfly` 的 `_numerics_` 设为 `steady-staged`。`BF Carbonfly Properties` 保持 `_delta_t_ = 1`，将 `_end_time_` 设为 5,000，给预热和后续迭代留出足够步数。在 `report` 中分别查看预热切换步和最终停机步。
+本例包含人体持续呼气源与高梯度热羽流。若直接以高阶对流格式从静止初场起步，浮力射流与微小口部加密区易出现数值振荡，而全程采用一阶迎风则会过度耗散呼气羽流梯度。为获得严格满足 `1e-5` 收敛标准的稳态解，可按[建模与核验方法](Guide-Methodology.md)编译可选求解库 `libbfCarbonflySteady.so`，将 `BF Run Carbonfly` 的 `_numerics_` 设为 `steady-staged`，并在 `BF Carbonfly Properties` 中保持 `_delta_t_ = 1`、将整型 `_end_time_` 提高至 `5000` 以覆盖两阶段共享迭代预算。
 
-确认写出目录和方案后，开启 `Run Solver` 观察交互监控窗口，或向 `run_` 输入 `2` 静默求解。预热阶段结束后，继续观察组分和压力残差在格式切换后的变化。
+`steady-staged` 分两阶段在同套网格与并行分区内自动接续执行。第一阶段为 `warm` 预热阶段，全部对流项均采用有界一阶迎风 `bounded Gauss upwind`，配合 `GAMG` 压力求解器与 $10^{-12}$ 容差、光滑壁面函数 `cfSmoothEpsilonWallFunction`、在法向口部网格面上严格保持 `7.2 L/min` 体积流量的 `flowRateInletVelocity` 以及静压出口 `prghUniformDensityHydrostaticPressure`，迭代至全部 9 个受检场初始残差低于 `1e-4` 后写盘并记录切换步。第二阶段为 `refine` 高阶精化阶段，从预热写盘步自动重启，将 `div(phi,Yi_h)` 切换为 `Gauss multivariateIndependent`，对二氧化碳与显焓启用带 `cellLimited Gauss linear 1` 梯度限制的二阶有界格式 `linearUpwind grad(CO2)` 与 `linearUpwind grad(h)`，对空气组分采用 `limitedLinear01 1` 并将 `CO2` 方程松弛因子调整为 `0.62`，在剩余迭代预算内继续推进至全部 9 个受检场初始残差收敛至 `1e-5` 以下。确认写出目录和方案后，开启 `Run Solver` 观察交互监控窗口，或向 `run_` 输入 `2` 静默求解，并在 `report` 中核对预热切换步与最终收敛停机步。
 
-下表和后续图件来自早期 2,000 步算例。该次计算在达到上限时仍有多项初始残差高于 `1e-5`，不能用这组浓度直接代表稳态平衡值。
+本节下表与第 6 节全部图件对应单阶段 `standard` 方案在 2,000 步固定迭代上限处截取的参照数据集，该算例在口部采用 `fixedValue` 固定流速 `0.0480 m/s` 并以单阶段 `limitedLinear01 1` 格式运行至迭代上限。表内第 2,000 步多项方程初始残差仍位于 `1e-3` 至 `1e-2` 量级，未达到 `1e-5` 稳态收敛判据，因此这组数值反映的是固定步数上限处的未收敛中间状态，不可直接当作稳态平衡浓度使用。
 
 | 物理场方程 | 初始步残差 | 第 2,000 步残差 |
 | :--- | :---: | :---: |
@@ -183,14 +197,12 @@ $$C_{\infty,\text{vol}} = C_{\text{sup}} + \frac{\dot{V}_{\text{exh}} C_{\text{e
 | $\text{CO} _ 2$ 质量通量 | `7.0626e-05 kg/s` | `9.7542e-06 kg/s` | `1.1733e-04 kg/s` | 净排出 `+45.97%` |
 | 反向回流面数 | `0 / 110` | `0 / 8` | `0 / 100` | 全部单向通过 |
 
-送风与呼气总质量流量为 `0.116372 kg/s`，回风出流为 `0.116599 kg/s`，相对偏差 `0.195%`。回风口全部 `100` 个面均保持单向出流。全室体平均气温为 `21.83 °C`，回风质量加权均温为 `22.11 °C`。按定压比热容 `1005 J/(kg K)` 计算，通风带走净显热负荷约 `247 W`。
+按全局质量守恒 $\dot{m} _ {\text{in}} + \dot{m} _ {\text{mouth}} = \dot{m} _ {\text{out}}$ 核对，送风与口部总流入质量流量为 `0.116372 kg/s`，回风出流为 `0.116599 kg/s`，相对偏差 `0.195%`，且回风口全部 `100` 个面均保持单向出流。注意 `standard` 方案在离散面积为 `0.002580 m²` 的口部补丁上施加定常流速 `0.0480 m/s`，乘以呼气密度 `1.1536 kg/m³` 得 `0.000143 kg/s`，较理论几何面积对应流量略高 `3.2%`，而 `steady-staged` 采用 `flowRateInletVelocity` 可在离散面上严格锁定目标体积流量。全室体平均气温为 `21.83 °C`，回风质量加权均温为 `22.11 °C`，按定压比热容 `1005 J/(kg K)` 计算，通风带走净显热负荷约 `247 W`。
 
-把表中的送风与呼气 CO₂ 对流通量相加，得到约 $8.0381\times10^{-5}\ \mathrm{kg/s}$。回风带出的量为 $1.1733\times10^{-4}\ \mathrm{kg/s}$，比两项之和高约 `46%`。相比之下，空气总质量流率只相差 `0.195%`。因此，空气收支接近并不足以判断 CO₂ 输运是否已达到稳态。
-
-回风浓度按质量流率加权为 `662.49 ppm`，按面积加权为 `665.46 ppm`，两者的差别远小于各自与 `454.70 ppm` 参考值的距离。重新核算时先确认收敛停机，再检查固定浓度边界上的扩散通量。只有将对流和扩散贡献都计入，才能评价完整的组分收支。
+再按全局二氧化碳质量通量平衡核对。送风与呼气两项输入对流通量之和为 $7.0626 \times 10^{-5} + 9.7542 \times 10^{-6} = 8.0380 \times 10^{-5}\text{ kg/s}$，由 1.2 节公式决定的稳态理论排风浓度应为 $C _ {\text{out,bulk}} = 454.70\text{ ppm}$。但第 2,000 步回风口实际带出的二氧化碳质量通量为 `1.1733e-04 kg/s`，高出总输入 `45.97%`，回风质量流量加权平均浓度 `662.49 ppm` 与面积加权平均浓度 `665.46 ppm` 均比理论平衡值高出约 `208` 至 `211 ppm`，表明初始 `1,000 ppm` 背景存量尚未清洗完毕。这直接印证了空气总质量流量偏差低至 `0.195%` 时，组分质量收支仍可能存在显著不平衡。
 
 > [!NOTE]
-> 稳态迭代次数不能换算为房间的实际通风时间。这里的排污效率根据早期第 2,000 步的浓度估算。全室体平均浓度 `615.49 ppm` 低于回风平均浓度 `662.49 ppm`，排污效率 $\varepsilon_c = (C _ {\text{out}} - C _ {\text{sup}}) / (\bar{C} _ {\text{room}} - C _ {\text{sup}}) = 1.22$。
+> 稳态伪时间步迭代次数不能换算为真实物理通风时间。在该 2,000 步未收敛参照场中，全室体平均浓度 `615.49 ppm` 低于回风质量流量加权平均浓度 `662.49 ppm`，对应瞬时比值 $\varepsilon_c = (C _ {\text{out,bulk}} - C _ {\text{sup}}) / (\bar{C} _ {\text{room}} - C _ {\text{sup}}) = 1.22$，仅定性体现人体热羽流向顶部回风口定向排污的空间趋势。严格意义上的稳态通风排污效率必须在 `steady-staged` 收敛至 `1e-5` 且排风口质量流量加权浓度闭合至 `454.70 ppm` 后再行评定，并同步计入固定浓度边界上的扩散通量贡献。
 
 ## 5. 人体中轴切片与分区统计
 
@@ -200,7 +212,7 @@ $$C_{\infty,\text{vol}} = C_{\text{sup}} + \frac{\dot{V}_{\text{exh}} C_{\text{e
 
 不同于 [机械通风与 LOD0 人体瞬态求解](Case-Carbonfly-02a-Mech-Vent-Human-Transient.md) 采用 `BF Probe Series` 按帧回放，本算例将 `solution` 与 `probe_cloud` 直接接入 `BF Run PostProcess`，开启 `Run Post` 提取第 `2,000` 步终态结果。落入人体内部的 `8` 个面心位于 $Y = 2.260\text{ m}$、 $Z = 0.313$ 至 $1.188\text{ m}$，保持原索引置空，其余 `568` 个流体点返回有效值。
 
-下方两条支路共享左侧 `LB Color Range` 索引 `0`（Ladybug 默认 `Original` 蓝绿黄红渐变色带）与 `LB Legend Parameters`。上方 `BF Load Probe Result` 配合 `CFD Field` 切换 `CO2 (mass frac)`、`Air Temp (C)` 与 `Velocity (U)`，`color_mode_` 设为 `1`（该端口支持 `0` 单元常色、`1` 连续平滑插值、`2` 格心点保留与 `3` 邻域平滑显示四种模式）。
+下方两条支路共享左侧 `LB Color Range` 索引 `0` 与 `LB Legend Parameters`，前者对应 Ladybug 默认 `Original` 蓝绿黄红渐变色带。上方 `BF Load Probe Result` 配合 `CFD Field` 切换 `CO2 (mass frac)`、`Air Temp (C)` 与 `Velocity (U)`，`color_mode_` 设为 `1` 以启用连续平滑插值，该端口支持 `0` 单元常色、`1` 连续平滑插值、`2` 格心点保留与 `3` 邻域平滑显示四种模式。
 
 下方 `BF Carbonfly IAQ Comfort` 设 `co2_unit_ = mass_fraction`，结合 `IAQ Standard` 切换七套国际标准，并在 `_outdoor_co2_ = 400`、相对湿度 `50.0%`、代谢率 `1.2 met`、服装热阻 `0.5 clo` 与 `sitting` 条件下计算 Gagge 双节点指标。右侧 `Stream Filter` 与 `LB Preview VisualizationSet` 切换边界着色、物理切片与派生指标。
 
@@ -254,14 +266,11 @@ $$C_{\infty,\text{vol}} = C_{\text{sup}} + \frac{\dot{V}_{\text{exh}} C_{\text{e
 
 ### 6.2 计算假设与边界限制
 
-> [!NOTE]
-> 本算例使用 `22,414` 单元贴体网格完成稳态求解，未开展网格独立性加密对比，也未在壁面与体表生成棱柱边界层，对流换热依赖标准壁面函数。
+本算例基于 `22,414` 单元单一贴体网格运行，未开展多套加密网格的独立性检验，且围护壁面与人体体表均未生成棱柱边界层，近壁对流换热由标准壁面函数估算。
 
-> [!NOTE]
-> LOD0 人体采用九面体几何与 `10` 倍缩放嘴部面积，呼气初速降为 $U _ {\text{mouth}} = 0.048\text{ m/s}$。近口气流比真实口腔射流更早受浮力主导向上偏转。
+LOD0 人体采用九面体几何与 `10` 倍缩放嘴部面积，呼气平均初速降至 $U _ {\text{mouth}} = 0.0480\text{ m/s}$，因此近口气流较真实高速口腔射流更早受正浮力主导向上偏转，模型主要表征房间尺度的热羽流卷吸与呼吸带宏观分层。
 
-> [!NOTE]
-> 这里的排污效率用于展示三个浓度读数如何组合。若需分析开机后的浓度衰减，可参考[机械通风瞬态案例](Case-Carbonfly-02a-Mech-Vent-Human-Transient.md)。若需分辨呼气与吸气阶段，可参考[正弦呼吸案例](Case-Carbonfly-05-Dynamic-Respiration.md)。
+第 4 节与第 6 节的流场切片与排污效率数值取自 `standard` 2,000 步固定上限参照数据集，用于示范排风口流量加权浓度、房间体均浓度与送风背景浓度的组合核验方法；获取严格收支闭合的稳态结果应切换至 `steady-staged` 方案并放宽迭代上限。若需追踪开机后的瞬态浓度衰减，见 [机械通风与 LOD0 人体瞬态求解](Case-Carbonfly-02a-Mech-Vent-Human-Transient.md)；若需分辨吸气与呼气交替相位，见 [正弦周期动态呼吸](Case-Carbonfly-05-Dynamic-Respiration.md)。
 
 ## 参考文献
 
